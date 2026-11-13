@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Penalty } from '../../lib/types'
+
+/**
+ * State machine của timer, giống csTimer:
+ *   idle ──(nhấn giữ)──▶ holding ──(đủ holdTime)──▶ ready ──(thả)──▶ running
+ *   Nếu bật inspection: idle ──(nhấn+thả)──▶ inspecting ──(nhấn giữ)──▶ holding … ▶ running
+ *   running ──(nhấn phím bất kỳ)──▶ stopped ──(thả)──▶ idle
+ */
+export type TimerPhase = 'idle' | 'inspecting' | 'holding' | 'ready' | 'running' | 'stopped'
+
+export interface TimerOptions {
+  inspection: boolean
+  holdTime: number
+  /** Cho phép bắt phím/chạm (tắt khi đang mở modal, đang gõ input…) */
+  enabled: boolean
+  onFinish: (time: number, penalty: Penalty) => void
+  onInspectionAlert?: (second: 8 | 12) => void
+}
+
+const INSPECTION_MS = 15000
+/** Quá 15s → +2, quá 17s → DNF (luật WCA A3c) */
+const DNF_MS = 17000
+
+export function useTimer(opts: TimerOptions) {
+  const [phase, setPhase] = useState<TimerPhase>('idle')
+  const [elapsed, setElapsed] = useState(0)
+  const [inspectionLeft, setInspectionLeft] = useState(INSPECTION_MS)
+
+  const phaseRef = useRef<TimerPhase>('idle')
+  const startRef = useRef(0)
+  const inspectStartRef = useRef(0)
+  const holdTimerRef = useRef<number | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const alertsRef = useRef<Set<number>>(new Set())
+  /** Penalty tính tại thời điểm kết thúc inspection, áp dụng khi dừng timer */
+  const pendingPenaltyRef = useRef<Penalty>('none')
+  const optsRef = useRef(opts)
+  optsRef.current = opts
+
+  const go = useCallback((p: TimerPhase) => {
+    phaseRef.current = p
+    setPhase(p)
+  }, [])
+
+  const stopRaf = () => {
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
+    rafRef.current = null
+  }
+
+  const tickRunning = useCallback(() => {
+    setElapsed(performance.now() - startRef.current)
+    rafRef.current = requestAnimationFrame(tickRunning)
+  }, [])
+
+  const tickInspection = useCallback(() => {
+    const used = performance.now() - inspectStartRef.current
+    setInspectionLeft(INSPECTION_MS - used)
+    for (const s of [8, 12] as const) {
+      if (used >= s * 1000 && !alertsRef.current.has(s)) {
+        alertsRef.current.add(s)
+        optsRef.current.onInspectionAlert?.(s)
+      }
+    }
+    rafRef.current = requestAnimationFrame(tickInspection)
+  }, [])
+
+  const inspectionPenalty = (): Penalty => {
+    if (!optsRef.current.inspection || !inspectStartRef.current) return 'none'
+    const used = performance.now() - inspectStartRef.current
+    if (used > DNF_MS) return 'DNF'
+    if (used > INSPECTION_MS) return '+2'
+    return 'none'
+  }
+
+  const startRunning = useCallback(() => {
+    stopRaf()
+    const penalty = inspectionPenalty()
+    if (penalty === 'DNF') {
+      // Quá 17 giây inspection: ghi DNF ngay, không chạy timer
+      inspectStartRef.current = 0
+      go('stopped')
+      setElapsed(0)
+      optsRef.current.onFinish(0, 'DNF')
+      return
+    }
+    pendingPenaltyRef.current = penalty
+    startRef.current = performance.now()
+    setElapsed(0)
+    go('running')
+    rafRef.current = requestAnimationFrame(tickRunning)
+  }, [go, tickRunning])
+
+  const stopRunning = useCallback(() => {
+    stopRaf()
+    const time = Math.round(performance.now() - startRef.current)
+    setElapsed(time)
+    inspectStartRef.current = 0
+    go('stopped')
+    optsRef.current.onFinish(time, pendingPenaltyRef.current)
+  }, [go])
+
+  const startInspection = useCallback(() => {
+    stopRaf()
+    alertsRef.current = new Set()
+    inspectStartRef.current = performance.now()
+    setInspectionLeft(INSPECTION_MS)
+    go('inspecting')
+    rafRef.current = requestAnimationFrame(tickInspection)
+  }, [go, tickInspection])
+
+  const clearHold = () => {
+    if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = null
+  }
+
+  /** Nhấn xuống (Space / chạm) */
+  const press = useCallback(() => {
+    const p = phaseRef.current
+    if (p === 'running') {
+      stopRunning()
+      return
+    }
+    if (p === 'idle' && optsRef.current.inspection) {
+      // Inspection bắt đầu khi thả phím, xem release()
+      go('holding')
+      return
+    }
+    if (p === 'idle' || p === 'inspecting') {
+      go('holding')
+      clearHold()
+      holdTimerRef.current = window.setTimeout(() => {
+        if (phaseRef.current === 'holding') go('ready')
+      }, optsRef.current.holdTime)
+    }
+  }, [go, stopRunning])
+
+  /** Thả ra */
+  const release = useCallback(() => {
+    const p = phaseRef.current
+    clearHold()
+    if (p === 'stopped') {
+      go('idle')
+      return
+    }
+    if (p === 'ready') {
+      startRunning()
+      return
+    }
+    if (p === 'holding') {
+      if (inspectStartRef.current) {
+        // Đang inspection mà thả sớm: quay lại inspection, đồng hồ vẫn chạy
+        go('inspecting')
+      } else if (optsRef.current.inspection) {
+        startInspection()
+      } else {
+        go('idle')
+      }
+    }
+  }, [go, startRunning, startInspection])
+
+  /** Huỷ lần giải đang làm (Esc) */
+  const cancel = useCallback(() => {
+    stopRaf()
+    clearHold()
+    inspectStartRef.current = 0
+    setElapsed(0)
+    go('idle')
+  }, [go])
+
+  // Bắt phím toàn cục
+  useEffect(() => {
+    if (!opts.enabled) return
+    const isTyping = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+    }
+    const down = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.repeat && phaseRef.current !== 'running') {
+        if (e.code === 'Space' && !isTyping(e)) e.preventDefault()
+        return
+      }
+      if (e.code === 'Escape') {
+        cancel()
+        return
+      }
+      if (phaseRef.current === 'running') {
+        // Phím bất kỳ dừng timer (trừ phím bổ trợ đứng một mình)
+        if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
+        e.preventDefault()
+        press()
+        return
+      }
+      if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault()
+        press()
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      if (isTyping(e)) return
+      const p = phaseRef.current
+      if (e.code === 'Space' || p === 'stopped') {
+        e.preventDefault()
+        release()
+      }
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+    }
+  }, [opts.enabled, press, release, cancel])
+
+  useEffect(() => () => {
+    stopRaf()
+    clearHold()
+  }, [])
+
+  /** Penalty sẽ áp dụng nếu bắt đầu ngay lúc này (để hiển thị "+2" trong inspection) */
+  const inspectionState: Penalty = inspectionLeft < -2000 ? 'DNF' : inspectionLeft < 0 ? '+2' : 'none'
+
+  // Đọc ref lúc render là an toàn ở đây: mọi thay đổi inspectStartRef đều đi kèm đổi phase
+  const inInspection = phase === 'inspecting' || ((phase === 'holding' || phase === 'ready') && inspectStartRef.current !== 0)
+
+  return { phase, elapsed, inspectionLeft, inspectionState, inInspection, press, release, cancel }
+}

@@ -1,0 +1,477 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useSearchParams } from 'react-router-dom'
+import { TwistyCube } from '../../components/cube/TwistyCube'
+import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
+import { db, uid } from '../../db/db'
+import { formatTime } from '../../lib/format'
+import type { AlgSetId } from '../../lib/types'
+import { useSettings } from '../../store/settings'
+import { TimerDisplay } from '../timer/TimerDisplay'
+import { useTimer } from '../timer/useTimer'
+import { AlgText, useAlgProgressMap } from '../learn/shared'
+import { buildChoices, pickWeighted, statsByCase, type CaseStat } from './trainerLogic'
+
+const SET_IDS: AlgSetId[] = ['f2l', 'oll', 'pll']
+const MODE_LABEL = { timed: 'Timed', recognition: 'Recognition' } as const
+type TrainerMode = keyof typeof MODE_LABEL
+
+export default function TrainerPage() {
+  const settings = useSettings()
+  const progressMap = useAlgProgressMap()
+  const [params, setParams] = useSearchParams()
+  const focusId = params.get('case')
+  const focusCase = focusId ? getCase(focusId) : undefined
+
+  const [setId, setSetId] = useState<AlgSetId>(() => (focusId ? (getCase(focusId)?.set ?? 'oll') : 'oll'))
+  const [group, setGroup] = useState('all')
+  const [onlyUnlearned, setOnlyUnlearned] = useState(false)
+  const [mode, setMode] = useState<TrainerMode>('timed')
+
+  const [current, setCurrent] = useState<AlgCase | null>(null)
+  const [choices, setChoices] = useState<AlgCase[]>([])
+  const [answer, setAnswer] = useState<string | null>(null)
+  const [lastResult, setLastResult] = useState<number | null>(null)
+  const [sessionTimes, setSessionTimes] = useState<number[]>([])
+  const [showAlg, setShowAlg] = useState(false)
+
+  const results = useLiveQuery(() => db.trainerResults.orderBy('createdAt').reverse().limit(5000).toArray(), [])
+  const stats = useMemo(() => statsByCase(results ?? []), [results])
+  const setCases = casesOfSet(setId)
+
+  // Lọc danh sách case theo bộ / nhóm / trạng thái học
+  const pool = useMemo(() => {
+    if (focusCase) return [focusCase]
+    let list = setCases
+    if (group !== 'all') list = list.filter((c) => c.group === group)
+    if (onlyUnlearned) list = list.filter((c) => (progressMap.get(c.id)?.status ?? 'unknown') !== 'learned')
+    return list
+  }, [focusCase, setCases, group, onlyUnlearned, progressMap])
+
+  // Đồng bộ bộ đang chọn khi mở từ trang chi tiết case
+  useEffect(() => {
+    const c = focusId ? getCase(focusId) : undefined
+    if (c) setSetId(c.set)
+  }, [focusId])
+
+  useEffect(() => {
+    setGroup('all')
+  }, [setId])
+
+  const poolRef = useRef(pool)
+  poolRef.current = pool
+  const statsRef = useRef(stats)
+  statsRef.current = stats
+  const currentRef = useRef(current)
+  currentRef.current = current
+  const answerRef = useRef(answer)
+  answerRef.current = answer
+
+  // Hẹn giờ chuyển case, huỷ khi đổi bộ lọc
+  const scheduled = useRef<number[]>([])
+  const clearScheduled = () => {
+    for (const id of scheduled.current) window.clearTimeout(id)
+    scheduled.current = []
+  }
+  const schedule = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      scheduled.current = scheduled.current.filter((x) => x !== id)
+      fn()
+    }, ms)
+    scheduled.current.push(id)
+  }
+  useEffect(() => clearScheduled, [])
+
+  const advance = useCallback(() => {
+    const p = poolRef.current
+    if (p.length === 0) {
+      setCurrent(null)
+      setChoices([])
+      return
+    }
+    const next = pickWeighted(p, statsRef.current, currentRef.current?.id) ?? p[0]
+    setCurrent(next)
+    setChoices(buildChoices(next, p, casesOfSet(next.set)))
+    setAnswer(null)
+  }, [])
+
+  // Danh sách case thay đổi: giữ case hiện tại nếu vẫn còn trong phạm vi
+  useEffect(() => {
+    if (pool.length === 0) {
+      setCurrent(null)
+      setChoices([])
+      return
+    }
+    const cur = currentRef.current
+    if (cur && pool.some((c) => c.id === cur.id)) return
+    clearScheduled()
+    advance()
+  }, [pool, advance])
+
+  const finishTimedRef = useRef<(time: number) => void>(() => {})
+  const timer = useTimer({
+    inspection: false,
+    holdTime: settings.holdTime,
+    enabled: mode === 'timed' && !!current,
+    onFinish: (time) => finishTimedRef.current(time),
+  })
+
+  // Reset khi đổi bộ / chế độ / case luyện riêng
+  useEffect(() => {
+    clearScheduled()
+    timer.cancel()
+    setLastResult(null)
+    setSessionTimes([])
+    setAnswer(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setId, mode, focusId])
+
+  finishTimedRef.current = (time: number) => {
+    const c = currentRef.current
+    if (!c) return
+    setLastResult(time)
+    setSessionTimes((prev) => [...prev, time].slice(-200))
+    void db.trainerResults.add({ id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'timed' })
+    timer.cancel()
+    schedule(() => advance(), 250)
+  }
+
+  const answerRecognition = useCallback(
+    (choice: AlgCase) => {
+      const c = currentRef.current
+      if (!c || answerRef.current) return
+      const correct = choice.id === c.id
+      answerRef.current = choice.id
+      setAnswer(choice.id)
+      void db.trainerResults.add({ id: uid(), caseId: c.id, time: 0, createdAt: Date.now(), mode: 'recognition', correct })
+      schedule(() => advance(), correct ? 550 : 1500)
+    },
+    [advance],
+  )
+
+  // Phím 1–4 chọn đáp án khi luyện nhận diện
+  useEffect(() => {
+    if (mode !== 'recognition' || !current) return
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      const n = Number(e.key)
+      if (n >= 1 && n <= choices.length) {
+        e.preventDefault()
+        answerRecognition(choices[n - 1])
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mode, current, choices, answerRecognition])
+
+  const chosenAlg = (c: AlgCase) => {
+    const p = progressMap.get(c.id)
+    if (p?.customAlg) return p.customAlg
+    return c.algs[Math.min(p?.chosenAlg ?? 0, c.algs.length - 1)]
+  }
+
+  const sessionMean = sessionTimes.length ? sessionTimes.reduce((a, b) => a + b, 0) / sessionTimes.length : 0
+  const sessionBest = sessionTimes.length ? Math.min(...sessionTimes) : 0
+
+  // Thống kê theo case trong bộ đang chọn
+  const rows = useMemo(() => {
+    const ids = new Set(setCases.map((c) => c.id))
+    const out: { c: AlgCase; s: CaseStat }[] = []
+    for (const [id, s] of stats) {
+      if (!ids.has(id)) continue
+      const c = getCase(id)
+      if (c) out.push({ c, s })
+    }
+    return out.sort((a, b) => b.s.attempts - a.s.attempts)
+  }, [stats, setCases])
+
+  const recognitionRow = useMemo(() => {
+    const ids = new Set(setCases.map((c) => c.id))
+    let attempts = 0
+    let correct = 0
+    for (const [id, s] of stats) {
+      if (!ids.has(id)) continue
+      attempts += s.recognition
+      correct += s.correct
+    }
+    return { attempts, correct, rate: attempts ? Math.round((correct / attempts) * 100) : 0 }
+  }, [stats, setCases])
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-bold">Algorithm trainer</h1>
+        {focusCase && (
+          <span className="chip flex items-center gap-2 bg-indigo-600 text-white">
+            Training: {focusCase.name}
+            <button onClick={() => setParams({})} aria-label="Clear case filter" className="font-bold">
+              ✕
+            </button>
+          </span>
+        )}
+      </header>
+
+      <section className="card flex flex-wrap items-center gap-2">
+        <span className="text-sm text-slate-500">Set:</span>
+        {SET_IDS.map((id) => (
+          <button
+            key={id}
+            disabled={!!focusCase}
+            onClick={() => setSetId(id)}
+            className={`chip ${setId === id ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'} disabled:opacity-50`}
+          >
+            {id.toUpperCase()}
+          </button>
+        ))}
+        <select
+          className="input"
+          value={group}
+          disabled={!!focusCase}
+          onChange={(e) => setGroup(e.target.value)}
+          aria-label="Case group"
+        >
+          <option value="all">All groups ({setCases.length})</option>
+          {groupsOfSet(setId).map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+        <label className={`flex items-center gap-1 text-sm ${focusCase ? 'opacity-50' : ''}`}>
+          <input
+            type="checkbox"
+            checked={onlyUnlearned}
+            disabled={!!focusCase}
+            onChange={(e) => setOnlyUnlearned(e.target.checked)}
+          />
+          Only unlearned cases
+        </label>
+        <div className="ml-auto flex items-center gap-1">
+          <span className="text-sm text-slate-500">Mode:</span>
+          {(Object.keys(MODE_LABEL) as TrainerMode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`chip ${mode === m ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
+            >
+              {MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-start">
+        <section className="card space-y-3">
+          {!current ? (
+            <div className="py-16 text-center text-slate-500">
+              <p>No cases match the current filters.</p>
+              <button
+                className="mt-2 text-indigo-500 underline"
+                onClick={() => {
+                  setOnlyUnlearned(false)
+                  setGroup('all')
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
+                <TwistyCube
+                  alg=""
+                  setupAlg={current.setup ?? ''}
+                  setupAnchor="end"
+                  stickering={current.stickering ?? stickeringOfSet(current.set)}
+                  visualization={current.set === 'f2l' ? '2D' : 'experimental-2D-LL'}
+                />
+              </div>
+
+              {mode === 'timed' ? (
+                <div className="text-center">
+                  <h2 className="text-lg font-semibold">{current.name}</h2>
+                  <p className="text-xs text-slate-500">{getGroupName(current.set, current.group)}</p>
+                </div>
+              ) : (
+                <p className="text-center text-sm text-slate-500">
+                  {answer
+                    ? answer === current.id
+                      ? 'Correct!'
+                      : `Wrong — answer: ${current.name}`
+                    : 'Which case is this?'}
+                </p>
+              )}
+
+              {mode === 'timed' ? (
+                <>
+                  <div
+                    className="no-select flex cursor-pointer flex-col items-center gap-2 py-2"
+                    onTouchStart={(e) => {
+                      e.preventDefault()
+                      timer.press()
+                    }}
+                    onTouchEnd={(e) => {
+                      e.preventDefault()
+                      timer.release()
+                    }}
+                  >
+                    <TimerDisplay
+                      phase={timer.phase}
+                      elapsed={timer.elapsed}
+                      inspectionLeft={0}
+                      inspectionState="none"
+                      precision={settings.precision}
+                      runningDisplay={settings.runningDisplay}
+                      lastResult={lastResult != null ? { time: lastResult, penalty: 'none' } : null}
+                      inInspection={false}
+                    />
+                    <p className="text-center text-xs text-slate-500">
+                      Hold <kbd className="rounded bg-slate-200 px-1 dark:bg-slate-800">Space</kbd> (or touch and hold) until
+                      the digits turn green, then release. Stop with any key.
+                    </p>
+                  </div>
+                  {sessionTimes.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2 text-sm">
+                      <span className="chip bg-slate-100 dark:bg-slate-800">{sessionTimes.length} solves</span>
+                      <span className="chip bg-slate-100 dark:bg-slate-800">Avg {formatTime(sessionMean, settings.precision)}</span>
+                      <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        Best {formatTime(sessionBest, settings.precision)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      className="btn-ghost"
+                      onClick={() => {
+                        clearScheduled()
+                        advance()
+                      }}
+                    >
+                      Next case
+                    </button>
+                    <button className="btn-ghost" onClick={() => setShowAlg((v) => !v)}>
+                      {showAlg ? 'Hide algorithm' : 'Show algorithm'}
+                    </button>
+                    <Link className="btn-ghost" to={`/learn/${current.set}/${current.id}`}>
+                      Details
+                    </Link>
+                  </div>
+                  {showAlg && (
+                    <p className="text-center">
+                      <AlgText alg={chosenAlg(current)} />
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {choices.map((c, i) => {
+                      const picked = answer === c.id
+                      const isCorrect = c.id === current.id
+                      const cls = !answer
+                        ? 'border-slate-200 hover:border-indigo-400 dark:border-slate-700'
+                        : isCorrect
+                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40'
+                          : picked
+                            ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40'
+                            : 'border-slate-200 opacity-60 dark:border-slate-700'
+                      return (
+                        <button
+                          key={c.id}
+                          disabled={!!answer}
+                          onClick={() => answerRecognition(c)}
+                          className={`rounded-lg border p-2 text-left transition-colors ${cls}`}
+                        >
+                          <span className="mr-1 text-xs text-slate-400">{i + 1}.</span>
+                          {c.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="flex justify-center gap-2">
+                    <button
+                      className="btn-ghost"
+                      onClick={() => {
+                        clearScheduled()
+                        advance()
+                      }}
+                    >
+                      Next case
+                    </button>
+                    <Link className="btn-ghost" to={`/learn/${current.set}/${current.id}`}>
+                      Details
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        <aside className="space-y-3">
+          <section className="card space-y-2 text-sm">
+            <h2 className="font-semibold">Training progress</h2>
+            <div className="flex flex-wrap gap-2">
+              <span className="chip bg-slate-100 dark:bg-slate-800">{rows.length} cases with data</span>
+              <span className="chip bg-slate-100 dark:bg-slate-800">
+                Recognition accuracy {recognitionRow.rate}% ({recognitionRow.correct}/{recognitionRow.attempts})
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Unlearned cases, frequently misrecognized cases, and cases slower than average are picked more often.
+            </p>
+            {results && results.length > 0 && (
+              <button
+                className="btn-ghost text-rose-500"
+                onClick={async () => {
+                  if (confirm('Delete all trainer history?')) await db.trainerResults.clear()
+                }}
+              >
+                Clear trainer history
+              </button>
+            )}
+          </section>
+
+          <section className="card">
+            <h2 className="mb-2 font-semibold">By case — {setId.toUpperCase()}</h2>
+            {rows.length === 0 ? (
+              <p className="py-4 text-center text-sm text-slate-500">No trainer data for this set yet.</p>
+            ) : (
+              <div className="max-h-96 overflow-y-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-white text-left text-slate-500 dark:bg-slate-900">
+                    <tr>
+                      <th className="py-1">Case</th>
+                      <th className="text-right">Attempts</th>
+                      <th className="text-right">Correct</th>
+                      <th className="text-right">Best</th>
+                      <th className="text-right">Avg</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ c, s }) => (
+                      <tr key={c.id} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="py-1">
+                          <Link to={`/learn/${c.set}/${c.id}`} className="hover:text-indigo-500 hover:underline">
+                            {c.name}
+                          </Link>
+                        </td>
+                        <td className="text-right font-mono">{s.attempts}</td>
+                        <td className="text-right font-mono">{s.recognition > 0 ? `${s.correct}/${s.recognition}` : '-'}</td>
+                        <td className="text-right font-mono text-emerald-500">
+                          {Number.isFinite(s.best) ? formatTime(s.best, settings.precision) : '-'}
+                        </td>
+                        <td className="text-right font-mono">{s.timed > 0 ? formatTime(s.mean, settings.precision) : '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
+  )
+}

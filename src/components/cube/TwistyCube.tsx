@@ -1,0 +1,92 @@
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { TwistyPlayer, type PuzzleID } from 'cubing/twisty'
+
+export interface TwistyCubeHandle {
+  player: TwistyPlayer | null
+  play: () => void
+  pause: () => void
+  jumpToStart: () => void
+  jumpToEnd: () => void
+  addMove: (move: string) => void
+}
+
+export interface TwistyCubeProps {
+  alg?: string
+  setupAlg?: string
+  /** 'start': setupAlg áp vào trạng thái giải xong; 'end': setupAlg là nghịch đảo của alg (dạng case) */
+  setupAnchor?: 'start' | 'end'
+  puzzle?: PuzzleID
+  visualization?: '3D' | '2D' | 'experimental-2D-LL' | 'PG3D'
+  stickering?: string
+  controlPanel?: 'auto' | 'none' | 'bottom-row'
+  background?: 'auto' | 'none' | 'checkered'
+  tempoScale?: number
+  hintFacelets?: 'floating' | 'none'
+  backView?: 'none' | 'side-by-side' | 'top-right'
+  className?: string
+  ref?: Ref<TwistyCubeHandle>
+}
+
+/**
+ * Wrapper React cho <twisty-player> của cubing.js.
+ * Tạo element một lần, sau đó chỉ cập nhật thuộc tính để không mất trạng thái animation.
+ */
+export function TwistyCube({
+  alg = '',
+  setupAlg = '',
+  setupAnchor = 'start',
+  puzzle = '3x3x3',
+  visualization = '3D',
+  stickering,
+  controlPanel = 'none',
+  background = 'none',
+  tempoScale = 1,
+  hintFacelets = 'none',
+  backView = 'none',
+  className,
+  ref,
+}: TwistyCubeProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const playerRef = useRef<TwistyPlayer | null>(null)
+
+  useEffect(() => {
+    const player = new TwistyPlayer({ puzzle, background: 'none', controlPanel: 'none', hintFacelets: 'none' })
+    playerRef.current = player
+    hostRef.current?.appendChild(player)
+    return () => {
+      player.remove()
+      playerRef.current = null
+    }
+    // Chỉ tạo một lần; các thuộc tính cập nhật ở effect bên dưới
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const p = playerRef.current
+    if (!p) return
+    p.puzzle = puzzle
+    p.visualization = visualization
+    p.experimentalStickering = (stickering ?? 'full') as never
+    p.controlPanel = controlPanel
+    p.background = background
+    p.tempoScale = tempoScale
+    p.hintFacelets = hintFacelets
+    p.backView = backView
+    p.experimentalSetupAnchor = setupAnchor
+    p.experimentalSetupAlg = setupAlg
+    p.alg = alg
+  }, [alg, setupAlg, setupAnchor, puzzle, visualization, stickering, controlPanel, background, tempoScale, hintFacelets, backView])
+
+  useImperativeHandle(ref, () => ({
+    get player() {
+      return playerRef.current
+    },
+    play: () => playerRef.current?.play(),
+    pause: () => playerRef.current?.pause(),
+    jumpToStart: () => playerRef.current?.jumpToStart({ flash: false }),
+    jumpToEnd: () => playerRef.current?.jumpToEnd({ flash: false }),
+    addMove: (m: string) => playerRef.current?.experimentalAddMove(m, { cancel: false }),
+  }))
+
+  return <div ref={hostRef} className={className ?? 'h-full w-full'} />
+}
