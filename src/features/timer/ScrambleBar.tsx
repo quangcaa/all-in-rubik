@@ -16,6 +16,13 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
+  const longScramble = (editing ? draft : scramble ?? '').trim().split(/\s+/).length > 60
+  const scrambleStyle = {
+    fontFamily: '"Roboto Mono Variable", monospace',
+    fontWeight: 400,
+    fontSize: longScramble ? Math.min(fontSize, 18) : fontSize,
+    lineHeight: longScramble ? 1.9 : 1.7,
+  }
 
   const copy = async () => {
     if (!scramble) return
@@ -46,7 +53,7 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
           rows={1}
           autoFocus
           className="mx-auto block max-w-full min-w-[min(100%,18rem)] resize-none border border-[var(--timer-border)] bg-transparent px-3 py-2 text-center font-mono leading-relaxed text-[var(--timer-ink)] transition-colors placeholder:text-[var(--timer-muted)] focus:border-[var(--timer-accent)]"
-          style={{ fontSize, fieldSizing: 'content', outline: 'none', boxShadow: 'none' }}
+          style={{ ...scrambleStyle, fieldSizing: 'content', outline: 'none', boxShadow: 'none' }}
           value={draft}
           placeholder="Paste or type a scramble"
           onChange={(e) => setDraft(e.target.value)}
@@ -77,9 +84,9 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
     <div className="scramble-display mx-auto w-full">
       <p
         className="text-center font-mono leading-relaxed break-words text-slate-700 dark:text-slate-200"
-        style={{ fontSize }}
+        style={scrambleStyle}
       >
-        {error ? <span role="alert" className="text-rose-400">{error}</span> : manual && !loading && !scramble ? <span>Other · use Edit to enter your scramble</span> : loading || !scramble ? <span className="text-slate-400 dark:text-slate-500">Generating scramble…</span> : scramble}
+        {error ? <span role="alert" className="text-rose-400">{error}</span> : manual && !loading && !scramble ? <span>Use Edit to enter your scramble</span> : loading || !scramble ? <span className="text-slate-400 dark:text-slate-500">Generating scramble…</span> : scramble.trim().split(/\s+/).map((move, index) => <span key={index} className="inline-block whitespace-nowrap">{move}{'\u00a0'}</span>)}
       </p>
       <div className="mt-1 flex items-center justify-center gap-0.5">
         <TinyButton onClick={onPrev} disabled={!canPrev} label="Previous scramble">
