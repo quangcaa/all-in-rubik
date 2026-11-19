@@ -187,7 +187,7 @@ export default function TimerPage() {
               onTouchEnd={(e) => e.stopPropagation()}
               onTouchCancel={(e) => e.stopPropagation()}
               onClick={() => settings.set('inspection', !settings.inspection)}
-            >Inspection <span>{settings.inspection ? 'On' : 'Off'}</span></button>}
+            >Inspection</button>}
             <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={lastSolve ? { time: lastSolve.time, penalty: lastSolve.penalty } : null} inInspection={timer.inInspection} />
             {!active && lastSolve && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as Penalty[]).map((p) => <button type="button" key={p} aria-pressed={lastSolve.penalty === p} className={p === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === p ? 'none' : p)}>{p}</button>)}

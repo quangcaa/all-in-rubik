@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* The app has one black theme, including portals outside the timer page. */
-@custom-variant dark (&:where(:root, :root *));
+/* Class-based themes also apply to portals outside the timer page. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 html { font-size: 112.5%; }
 
@@ -66,12 +66,23 @@ html { font-size: 112.5%; }
 }
 
 :root {
+  color-scheme: light;
+  --app-bg: #fff;
+  --app-surface: #fafafa;
+  --app-surface-raised: #ededed;
+  --app-border: #d5d5d5;
+  --app-muted: #666;
+  --app-ink: #202020;
+  --app-accent: #15803d;
+}
+
+:root.dark {
   color-scheme: dark;
   --app-bg: #000;
   --app-surface: #080808;
-  --app-surface-raised: #101510;
-  --app-border: #26362c;
-  --app-muted: #9aa99f;
+  --app-surface-raised: #171717;
+  --app-border: #303030;
+  --app-muted: #929292;
   --app-ink: #dedede;
   --app-accent: #46dc8b;
 }
@@ -363,13 +374,13 @@ select option {
 @media (max-width: 767px) {
   .solve-tools select, .solve-pagination button, .solve-quick-edit > div button { min-height: 44px; }
 }
-/* Screenshot-matched CubeDesk composition. Intentional black reference theme. */
+/* Screenshot-matched CubeDesk composition with shared theme colors. */
 .timer-page, .dark .timer-page {
-  --timer-bg: #000;
-  --timer-surface: #080808;
-  --timer-border: #202020;
-  --timer-muted: #929292;
-  --timer-ink: #dedede;
+  --timer-bg: var(--app-bg);
+  --timer-surface: var(--app-surface);
+  --timer-border: var(--app-border);
+  --timer-muted: var(--app-muted);
+  --timer-ink: var(--app-ink);
   --timer-accent: var(--app-accent);
   min-height: 100dvh;
   background: var(--timer-bg);
@@ -378,34 +389,34 @@ select option {
 .timer-page-header { flex-shrink: 0; padding: 8px 12px; gap: 16px; min-height: 48px; border: 0; }
 .cube-desk-brand { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .timer-page-header > div:nth-child(2) { flex: 0 1 auto; }
-.timer-page-header select { background: #000; color: #fff; font-weight: 650; border-color: #303030; height: 36px !important; font-size: 0.8125rem !important; }
-.timer-page-header .btn-ghost { color: #aaa; font-size: 0.75rem; }
+.timer-page-header select { background: var(--timer-bg); color: var(--timer-ink); font-weight: 650; border-color: var(--timer-border); height: 36px !important; font-size: 0.8125rem !important; }
+.timer-page-header .btn-ghost { color: var(--timer-muted); font-size: 0.75rem; }
 .timer-page-header > div:nth-child(3) { margin-left: auto; }
-.timer-input-switch { border-color: #242424; padding: 0; gap: 0; }
+.timer-input-switch { border-color: var(--timer-border); padding: 0; gap: 0; }
 .timer-input-switch button { min-height: 36px; padding-inline: 10px; font-size: 0.75rem; }
-.timer-input-switch .is-selected { background: #171717; }
-.cube-desk-nav { display: flex; gap: 12px; font-size: 0.75rem; color: #aaa; }
-.cube-desk-nav a:hover { color: #fff; }
+.timer-input-switch .is-selected { background: var(--app-surface-raised); }
+.cube-desk-nav { display: flex; gap: 12px; font-size: 0.75rem; color: var(--timer-muted); }
+.cube-desk-nav a:hover { color: var(--timer-ink); }
 .cube-desk { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 48px); }
 .cube-desk-stage { flex: 1; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px 24px 24px; }
 .cube-desk-scramble { align-self: stretch; width: 100%; }
 .cube-desk-scramble > div { padding: 0 !important; }
-.cube-desk-scramble p { color: #dedede; font-size: clamp(1.125rem, 1.8vw, 1.5rem) !important; line-height: 1.7; }
-.cube-desk-scramble button { color: #aaa; font-size: 0.875rem; min-height: 44px; padding: 8px 14px; }
+.cube-desk-scramble p { color: var(--timer-ink); font-size: clamp(1.125rem, 1.8vw, 1.5rem) !important; line-height: 1.7; }
+.cube-desk-scramble button { color: var(--timer-muted); font-size: 0.875rem; min-height: 44px; padding: 8px 14px; }
 .cube-desk-clock { flex: 1; justify-content: center; width: min(100%, 800px); display: flex; flex-direction: column; }
 .cube-desk-clock > div { min-height: 0; }
 .cube-desk-clock .no-select { gap: 16px; padding: 16px 0; }
 .timer-digits { font-family: var(--font-sans); font-feature-settings: "tnum" 1, "zero" 0; }
-.cube-desk-clock .font-mono.leading-none { font-size: clamp(4rem, 11vw, 9rem) !important; color: #dedede; font-weight: 400; letter-spacing: 0; }
+.cube-desk-clock .font-mono.leading-none { font-size: clamp(4rem, 11vw, 9rem) !important; color: var(--timer-ink); font-weight: 400; letter-spacing: 0; }
 .cube-desk-clock .font-mono.text-rose-500 { color: #ed5555; }
 .cube-desk-clock .font-mono.text-emerald-500 { color: #35bd6b; }
 .cube-desk-clock .timer-state-label, .cube-desk-clock .timer-start-hint, .cube-desk-clock .no-select > div.flex { display: none; }
-.cube-desk-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; height: clamp(200px, 24vh, 280px); margin: 0 8px 8px; border: 1px solid #191919; border-radius: 0; overflow: hidden; }
+.cube-desk-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; height: clamp(200px, 24vh, 280px); margin: 0 8px 8px; border: 1px solid var(--timer-border); border-radius: 0; overflow: hidden; }
 .cube-desk-panels > section { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
-.cube-desk-panels > section + section { border-left: 1px solid #191919; }
-.cube-desk-stats { background: #090909; }
+.cube-desk-panels > section + section { border-left: 1px solid var(--timer-border); }
+.cube-desk-stats { background: var(--timer-surface); }
 .cube-desk-preview > div { padding: 8px; }
-.cube-desk-preview twisty-player { color-scheme: dark; }
+.cube-desk-preview twisty-player { color-scheme: inherit; }
 .cube-desk-solves .solve-summary, .cube-desk-solves .solve-tools, .cube-desk-solves .solve-quick-edit, .cube-desk-solves .solve-pb-label { display: none; }
 .timer-fraction { font-size: 0.62em; }
 .cube-desk-clock .timer-digits { white-space: nowrap; }
@@ -419,10 +430,10 @@ select option {
 .solve-table-scroll::-webkit-scrollbar-track { background: transparent; }
 .solve-table-scroll::-webkit-scrollbar-thumb { background: #414141; border: 0; border-radius: 8px; }
 .solve-table-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-.cube-desk-solves { padding: 0; background: #000; }
-.cube-desk-solves .solve-browser, .cube-desk-solves .solve-table-scroll { padding: 0; margin: 0; background: #000; }
+.cube-desk-solves { padding: 0; background: var(--timer-bg); }
+.cube-desk-solves .solve-browser, .cube-desk-solves .solve-table-scroll { padding: 0; margin: 0; background: var(--timer-bg); }
 .cube-desk-solves .solve-table { width: 100%; }
-.cube-desk-solves .solve-table th { padding: 0; height: 28px; font-size: 0.6875rem; background: #000; border: 0; }
+.cube-desk-solves .solve-table th { padding: 0; height: 28px; font-size: 0.6875rem; background: var(--timer-bg); border: 0; }
 .cube-desk-solves .solve-table th:nth-child(2) { text-align: left; }
 .cube-desk-solves .solve-table td:nth-child(2) button { padding-left: 0; }
 .cube-desk-solves .solve-table .cube-solve-average button { font-size: 0.6875rem; text-align: right; }
@@ -439,19 +450,19 @@ select option {
 .cube-desk-solves .solve-table td:nth-child(2) button { font-weight: 500; }
 .cube-desk-solves .solve-table .cube-solve-actions { text-align: right; white-space: nowrap; }
 .cube-desk-solves .cube-solve-actions button { display: inline-block; width: auto; padding-inline: 6px; color: #666; }
-.cube-desk-solves .cube-solve-actions button:hover, .cube-desk-solves .cube-solve-actions button[aria-pressed=true] { color: #ddd; }
+.cube-desk-solves .cube-solve-actions button:hover, .cube-desk-solves .cube-solve-actions button[aria-pressed=true] { color: var(--timer-ink); }
 .cube-desk-solves .solve-row-latest td, .cube-desk-solves .solve-table tr:hover td { background: transparent; }
 .cube-desk-solves .solve-pagination { border: 0; padding: 0; font-size: 0.75rem; }
 .cube-desk-solves .solve-pagination button { min-height: 24px; }
 .cube-desk-solves .solve-empty { padding: 24px 12px; }
 .cube-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; overflow: auto; }
-.cube-stats-grid > div { min-width: 0; border: 1px solid #141414 !important; padding: 8px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; }
-.cube-stats-grid > div > div:first-child { align-self: stretch; margin: 0; text-align: left; font-size: 0.75rem; line-height: 1.2; color: #999; }
-.cube-stats-grid .font-mono { color: #ccc; font-family: var(--font-sans); }
+.cube-stats-grid > div { min-width: 0; border: 1px solid var(--timer-border) !important; padding: 8px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; }
+.cube-stats-grid > div > div:first-child { align-self: stretch; margin: 0; text-align: left; font-size: 0.75rem; line-height: 1.2; color: var(--timer-muted); }
+.cube-stats-grid .font-mono { color: var(--timer-ink); font-family: var(--font-sans); }
 .cube-stats-grid .text-base { font-size: 1rem; }
 .cube-stats-grid > div:first-child .text-base { color: #35bd6b; }
 .cube-desk-active .cube-desk-scramble, .cube-desk-active .cube-desk-panels { visibility: hidden; }
-.cube-desk-active .cube-desk-clock { position: fixed; inset: 0; width: 100%; max-width: none; justify-content: center; background: #000; z-index: 30; }
+.cube-desk-active .cube-desk-clock { position: fixed; inset: 0; width: 100%; max-width: none; justify-content: center; background: var(--timer-bg); z-index: 30; }
 .timer-page > .timer-shortcuts { display: none; }
 @media (max-width: 767px) {
   .timer-page-header { gap: 8px; padding: 8px; }
@@ -462,36 +473,36 @@ select option {
   .cube-desk-stage { min-height: 320px; padding: 12px 12px 24px; }
   .cube-desk-panels { height: auto; grid-template-columns: 1fr 1fr; }
   .cube-desk-solves, .cube-desk-stats { height: 240px; }
-  .cube-desk-panels .cube-desk-preview { grid-column: 1 / -1; height: 160px; border-left: 0; border-top: 1px solid #191919; justify-content: center; }
+  .cube-desk-panels .cube-desk-preview { grid-column: 1 / -1; height: 160px; border-left: 0; border-top: 1px solid var(--timer-border); justify-content: center; }
   .cube-desk-preview > div { width: 280px; }
   .cube-desk-solves .cube-solve-actions button { min-height: 44px; padding-inline: 4px; }
   .cube-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* airTimer identity and compact, edge-to-edge controls. */
-.timer-page, .dark .timer-page { --timer-accent: #46dc8b; }
+.timer-page, .dark .timer-page { --timer-accent: var(--app-accent); }
 .cube-desk-brand { display: inline-flex; align-items: center; gap: 8px; }
 .cube-desk-brand img { flex-shrink: 0; }
 .timer-page :focus-visible { outline-color: var(--timer-accent); }
 .timer-page-header select, .timer-input-switch, .timer-input-switch button, .cube-desk-panels { border-radius: 0; }
-.timer-input-switch .is-selected { color: var(--timer-accent); background: #101b15; }
+.timer-input-switch .is-selected { color: var(--timer-accent); background: var(--app-surface-raised); }
 .cube-desk-nav a:hover { color: var(--timer-accent); }
 .cube-stats-grid { display: flex; flex-wrap: wrap; align-content: stretch; gap: 0; overflow: auto; }
-.cube-stats-grid > div { flex: 1 0 calc(100% / var(--stat-count)); min-width: 72px; min-height: 76px; border: 1px solid #191919 !important; }
+.cube-stats-grid > div { flex: 1 0 calc(100% / var(--stat-count)); min-width: 72px; min-height: 76px; border: 1px solid var(--timer-border) !important; }
 @media (min-width: 768px) {
   .cube-stats-grid > div { flex-basis: calc(100% / 3); }
   .cube-stats-grid > div:nth-last-child(1):nth-child(3n + 1) { flex-basis: 100%; }
 }
-.scramble-editor { padding: 12px !important; border: 1px solid #26362c; background: #070c09; text-align: left; }
-.scramble-editor > label { display: block; margin-bottom: 8px; font-size: 0.6875rem; color: #9aa99f; }
-.scramble-editor-input { width: 100%; resize: vertical; min-height: 72px; border: 1px solid #28372e; border-radius: 0; background: #000; padding: 12px; color: #d5e7dc; font-family: var(--font-mono); font-size: 1rem; line-height: 1.6; }
+.scramble-editor { padding: 12px !important; border: 1px solid var(--timer-border); background: var(--timer-surface); text-align: left; }
+.scramble-editor > label { display: block; margin-bottom: 8px; font-size: 0.6875rem; color: var(--timer-muted); }
+.scramble-editor-input { width: 100%; resize: vertical; min-height: 72px; border: 1px solid var(--timer-border); border-radius: 0; background: var(--timer-bg); padding: 12px; color: var(--timer-ink); font-family: var(--font-mono); font-size: 1rem; line-height: 1.6; }
 .scramble-editor-input:focus { outline: 1px solid #46dc8b; outline-offset: 0; }
 .scramble-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.scramble-editor-actions > span { margin-right: auto; color: #93a198; font-size: 0.625rem; }
-.cube-desk-scramble .scramble-editor-actions button { min-height: 36px; padding: 8px 12px; border: 1px solid #28372e; border-radius: 0; color: #b7c5bc; font-size: 0.6875rem; }
+.scramble-editor-actions > span { margin-right: auto; color: var(--timer-muted); font-size: 0.625rem; }
+.cube-desk-scramble .scramble-editor-actions button { min-height: 36px; padding: 8px 12px; border: 1px solid var(--timer-border); border-radius: 0; color: var(--timer-ink); font-size: 0.6875rem; }
 .cube-desk-scramble .scramble-editor-actions .scramble-editor-save { background: #46dc8b; color: #06130c; border-color: #46dc8b; font-weight: 600; }
 .scramble-editor-actions button:disabled { opacity: 0.35; }
-.cube-desk-solves .cube-solve-actions button { color: #484848; transition: color 150ms, background-color 150ms; border-radius: 0; }
-.cube-desk-solves tr:hover .cube-solve-actions button { color: #909090; }
+.cube-desk-solves .cube-solve-actions button { color: var(--timer-muted); transition: color 150ms, background-color 150ms; border-radius: 0; }
+.cube-desk-solves tr:hover .cube-solve-actions button { color: var(--timer-ink); }
 .cube-desk-solves .cube-solve-actions button[aria-pressed=true]:first-child { color: #dfb460; background: #2c2312; }
 .cube-desk-solves .cube-solve-actions button[aria-pressed=true]:nth-child(2) { color: #ff7979; background: #351717; }
 .cube-desk-solves .cube-solve-actions button:last-child:hover { color: #ff7979; background: #351717; }
@@ -500,11 +511,10 @@ select option {
   .cube-stats-grid > div:last-child:nth-child(odd) { flex-basis: 100%; }
 }
 /* Shared square surfaces also apply to portalled dialogs and nested controls. */
-:root { color-scheme: dark; }
 .card, .panel, .input, .select, button, input, select, textarea,
 [class*="rounded-"] { border-radius: 0 !important; }
-.card, .panel { background-color: #080808; border-color: #252525; }
-.input, .select { background-color: #000; color: #ededed; border-color: #303030; }
+.card, .panel { background-color: var(--app-surface); border-color: var(--app-border); }
+.input, .select { background-color: var(--app-bg); color: var(--app-ink); border-color: var(--app-border); }
 .btn-primary { background-color: #46dc8b; color: #06130c; }
 .btn-primary:hover { background-color: #70e8a5; }
 .btn-primary:active { background-color: #2fc775; }
@@ -517,10 +527,9 @@ select option {
 }
 
 .cube-desk-scramble .scramble-display { max-width: 1600px; }
-.cube-desk-clock .timer-inspection-toggle { min-height: 36px; padding: 4px 12px; color: #808080; font-size: 0.75rem; background: transparent; }
-.timer-inspection-toggle span { margin-left: 6px; font-weight: 600; }
-.cube-desk-clock .timer-inspection-toggle[aria-pressed=true] { color: #46dc8b; }
-.cube-desk-clock .timer-inspection-toggle:hover { color: #dedede; }
+.cube-desk-clock .timer-inspection-toggle { min-height: 36px; padding: 4px 12px; color: var(--timer-muted); font-size: 0.75rem; background: transparent; }
+.cube-desk-clock .timer-inspection-toggle[aria-pressed=true] { color: var(--timer-accent); }
+.cube-desk-clock .timer-inspection-toggle[aria-pressed=false] { color: var(--timer-muted); }
 
 /* Timer is a viewport workspace: only its individual docks can scroll. */
 body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
@@ -553,8 +562,8 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
   .cube-desk-panels .cube-desk-preview { display: none; }
 }
 .cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.timer-last-penalties button { min-height: 40px; padding: 4px 10px; background: transparent; color: #777; font-size: 0.875rem; transition: color 150ms; }
-.timer-last-penalties button:hover { color: #dedede; }
+.timer-last-penalties button { min-height: 40px; padding: 4px 10px; background: transparent; color: var(--timer-muted); font-size: 0.875rem; transition: color 150ms; }
+.timer-last-penalties button:hover { color: var(--timer-ink); }
 .timer-last-penalties button[aria-pressed=true] { font-weight: 750; }
 .timer-last-penalties .penalty-plus-two[aria-pressed=true] { color: #dfb460; }
 .timer-last-penalties .penalty-dnf[aria-pressed=true] { color: #ff7979; }
