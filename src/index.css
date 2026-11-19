@@ -534,9 +534,6 @@ select option {
 }
 
 .cube-desk-scramble .scramble-display { max-width: 1600px; }
-.cube-desk-clock .timer-inspection-toggle { min-height: 36px; padding: 4px 12px; color: var(--timer-muted); font-size: 0.75rem; background: transparent; }
-.cube-desk-clock .timer-inspection-toggle[aria-pressed=true] { color: var(--timer-accent); }
-.cube-desk-clock .timer-inspection-toggle[aria-pressed=false] { color: var(--timer-muted); }
 
 /* Timer is a viewport workspace: only its individual docks can scroll. */
 body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
