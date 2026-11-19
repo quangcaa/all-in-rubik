@@ -25,30 +25,49 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   }
 
   if (editing) {
+    const save = () => {
+      const value = draft.trim().replace(/\s+/g, ' ')
+      if (!value) return
+      onSetCustom(value)
+      setEditing(false)
+    }
+
     return (
       <form
-        className="scramble-editor mx-auto w-full max-w-4xl"
+        className="mx-auto w-full max-w-4xl"
         onSubmit={(e) => {
           e.preventDefault()
-          if (draft.trim()) onSetCustom(draft.trim().replace(/\s+/g, ' '))
-          setEditing(false)
+          save()
         }}
       >
-        <label htmlFor="custom-scramble">Edit scramble</label>
         <textarea
           id="custom-scramble"
-          rows={2}
+          aria-label="Edit scramble"
+          rows={1}
           autoFocus
-          className="scramble-editor-input"
+          className="mx-auto block max-w-full min-w-[min(100%,18rem)] resize-none border border-[var(--timer-border)] bg-transparent px-3 py-2 text-center font-mono leading-relaxed text-[var(--timer-ink)] transition-colors placeholder:text-[var(--timer-muted)] focus:border-[var(--timer-accent)]"
+          style={{ fontSize, fieldSizing: 'content', outline: 'none', boxShadow: 'none' }}
           value={draft}
           placeholder="Paste or type a scramble"
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              setEditing(false)
+            } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              save()
+            }
+          }}
         />
-        <div className="scramble-editor-actions">
-          <span>Esc to cancel</span>
-          <button type="button" onClick={() => setEditing(false)}>Cancel</button>
-          <button className="scramble-editor-save" type="submit" disabled={!draft.trim()}>Use scramble</button>
+        <div className="mt-1 flex items-center justify-center gap-0.5">
+          <TinyButton label="Cancel editing (Esc)" onClick={() => setEditing(false)}>
+            <path d="m6 6 12 12M6 18 18 6" />
+          </TinyButton>
+          <TinyButton label="Save scramble (Enter)" onClick={save} disabled={!draft.trim()}>
+            <path d="m5 12 4 4L19 6" />
+          </TinyButton>
         </div>
       </form>
     )
