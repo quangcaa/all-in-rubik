@@ -27,7 +27,14 @@ html { font-size: 112.5%; }
   --radius-4xl: 0px;
   --radius-panel: 0px;
 
-  /* Legacy accent utilities share the emerald palette until JSX is migrated. */
+  --color-brand: #178757;
+  --color-emerald-300: var(--color-brand);
+  --color-emerald-400: var(--color-brand);
+  --color-emerald-500: var(--color-brand);
+  --color-emerald-600: var(--color-brand);
+  --color-emerald-700: var(--color-brand);
+
+  /* Legacy accent utilities share the brand palette; soft surfaces retain their tint. */
   --color-indigo-50: var(--color-emerald-50);
   --color-indigo-100: var(--color-emerald-100);
   --color-indigo-200: var(--color-emerald-200);
@@ -73,7 +80,7 @@ html { font-size: 112.5%; }
   --app-border: #d5d5d5;
   --app-muted: #666;
   --app-ink: #202020;
-  --app-accent: #15803d;
+  --app-accent: var(--color-brand);
 }
 
 :root.dark {
@@ -84,7 +91,7 @@ html { font-size: 112.5%; }
   --app-border: #303030;
   --app-muted: #929292;
   --app-ink: #dedede;
-  --app-accent: #46dc8b;
+  --app-accent: var(--color-brand);
 }
 
 html,
@@ -236,7 +243,7 @@ twisty-player {
 .select:focus,
 .session-select:focus {
   border-color: var(--app-accent);
-  --tw-ring-color: rgb(70 220 139 / 0.2);
+  --tw-ring-color: color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 select option {
   background: var(--app-surface);
@@ -250,7 +257,7 @@ select option {
   --timer-border: oklch(0.9 0.008 260);
   --timer-muted: oklch(0.48 0.025 260);
   --timer-ink: oklch(0.24 0.02 260);
-  --timer-accent: oklch(0.56 0.17 260);
+  --timer-accent: var(--app-accent);
   --timer-radius: 12px;
   --timer-space: 16px;
   background: var(--timer-bg);
@@ -262,7 +269,7 @@ select option {
   --timer-border: oklch(0.29 0.018 260);
   --timer-muted: oklch(0.7 0.02 260);
   --timer-ink: oklch(0.93 0.008 260);
-  --timer-accent: oklch(0.73 0.12 260);
+  --timer-accent: var(--app-accent);
 }
 .timer-page-header {
   display: flex;
@@ -302,7 +309,7 @@ select option {
 .timer-state-label { color: var(--timer-muted); font-size: 0.75rem; font-weight: 500; }
 .timer-desk-clock .font-mono.leading-none { color: inherit; font-weight: 500; letter-spacing: -0.04em; }
 .timer-desk-clock .font-mono.text-rose-500 { color: oklch(0.65 0.2 25); }
-.timer-desk-clock .font-mono.text-emerald-500 { color: oklch(0.7 0.16 160); }
+.timer-desk-clock .font-mono.text-emerald-500 { color: var(--app-accent); }
 .timer-start-hint { margin-top: 8px; text-align: center; font-size: 0.75rem; color: var(--timer-muted); }
 .timer-start-hint > span { display: block; font-size: 0.6875rem; margin-top: 8px; }
 .timer-page kbd { display: inline-block; border: 1px solid var(--timer-border); border-radius: 0; padding: 2px 8px; font-family: var(--font-sans); font-size: 0.6875rem; color: var(--timer-ink); background: var(--timer-surface); }
@@ -358,8 +365,8 @@ select option {
 .solve-table tr:hover td, .solve-row-latest td { background: var(--timer-bg); }
 .solve-table td button:hover:not(:disabled) { color: var(--timer-accent); text-decoration: underline; text-underline-offset: 4px; }
 .solve-table td button:disabled { cursor: default; }
-.solve-table .solve-pb { color: oklch(0.62 0.14 160); }
-.dark .solve-table .solve-pb { color: oklch(0.76 0.14 160); }
+.solve-table .solve-pb { color: var(--app-accent); }
+.dark .solve-table .solve-pb { color: var(--app-accent); }
 .solve-pb-label { display: inline-block; margin-left: 4px; font-family: var(--font-sans); font-size: 0.5625rem; font-weight: 500; }
 .solve-note-marker { margin-left: 2px; color: var(--timer-accent); }
 .solve-empty { padding: 48px 16px; text-align: center; font-size: 0.75rem; }
@@ -409,7 +416,7 @@ select option {
 .timer-digits { font-family: var(--font-sans); font-feature-settings: "tnum" 1, "zero" 0; }
 .cube-desk-clock .font-mono.leading-none { font-size: clamp(4rem, 11vw, 9rem) !important; color: var(--timer-ink); font-weight: 400; letter-spacing: 0; }
 .cube-desk-clock .font-mono.text-rose-500 { color: #ed5555; }
-.cube-desk-clock .font-mono.text-emerald-500 { color: #35bd6b; }
+.cube-desk-clock .font-mono.text-emerald-500 { color: var(--app-accent); }
 .cube-desk-clock .timer-state-label, .cube-desk-clock .timer-start-hint, .cube-desk-clock .no-select > div.flex { display: none; }
 .cube-desk-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; height: clamp(200px, 24vh, 280px); margin: 0 8px 8px; border: 1px solid var(--timer-border); border-radius: 0; overflow: hidden; }
 .cube-desk-panels > section { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
@@ -423,8 +430,8 @@ select option {
 .cube-desk-scramble .scramble-text-action,
 .cube-desk-scramble .scramble-text-action:hover,
 .cube-desk-scramble .scramble-text-action:active { background: transparent; }
-.cube-desk-scramble .scramble-text-action:hover { color: #46dc8b; }
-.cube-desk-scramble .scramble-text-action:active { color: #8aefb6; }
+.cube-desk-scramble .scramble-text-action:hover { color: var(--app-accent); }
+.cube-desk-scramble .scramble-text-action:active { color: var(--app-accent); }
 .solve-table-scroll { scrollbar-width: thin; scrollbar-color: #414141 transparent; scrollbar-gutter: stable; }
 .solve-table-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
 .solve-table-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -460,7 +467,7 @@ select option {
 .cube-stats-grid > div > div:first-child { align-self: stretch; margin: 0; text-align: left; font-size: 0.75rem; line-height: 1.2; color: var(--timer-muted); }
 .cube-stats-grid .font-mono { color: var(--timer-ink); font-family: var(--font-sans); }
 .cube-stats-grid .text-base { font-size: 1rem; }
-.cube-stats-grid > div:first-child .text-base { color: #35bd6b; }
+.cube-stats-grid > div:first-child .text-base { color: var(--app-accent); }
 .cube-desk-active .cube-desk-scramble, .cube-desk-active .cube-desk-panels { visibility: hidden; }
 .cube-desk-active .cube-desk-clock { position: fixed; inset: 0; width: 100%; max-width: none; justify-content: center; background: var(--timer-bg); z-index: 30; }
 .timer-page > .timer-shortcuts { display: none; }
@@ -495,11 +502,11 @@ select option {
 .scramble-editor { padding: 12px !important; border: 1px solid var(--timer-border); background: var(--timer-surface); text-align: left; }
 .scramble-editor > label { display: block; margin-bottom: 8px; font-size: 0.6875rem; color: var(--timer-muted); }
 .scramble-editor-input { width: 100%; resize: vertical; min-height: 72px; border: 1px solid var(--timer-border); border-radius: 0; background: var(--timer-bg); padding: 12px; color: var(--timer-ink); font-family: var(--font-mono); font-size: 1rem; line-height: 1.6; }
-.scramble-editor-input:focus { outline: 1px solid #46dc8b; outline-offset: 0; }
+.scramble-editor-input:focus { outline: 1px solid var(--app-accent); outline-offset: 0; }
 .scramble-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .scramble-editor-actions > span { margin-right: auto; color: var(--timer-muted); font-size: 0.625rem; }
 .cube-desk-scramble .scramble-editor-actions button { min-height: 36px; padding: 8px 12px; border: 1px solid var(--timer-border); border-radius: 0; color: var(--timer-ink); font-size: 0.6875rem; }
-.cube-desk-scramble .scramble-editor-actions .scramble-editor-save { background: #46dc8b; color: #06130c; border-color: #46dc8b; font-weight: 600; }
+.cube-desk-scramble .scramble-editor-actions .scramble-editor-save { background: var(--app-accent); color: #fff; border-color: var(--app-accent); font-weight: 600; }
 .scramble-editor-actions button:disabled { opacity: 0.35; }
 .cube-desk-solves .cube-solve-actions button { color: var(--timer-muted); transition: color 150ms, background-color 150ms; border-radius: 0; }
 .cube-desk-solves tr:hover .cube-solve-actions button { color: var(--timer-ink); }
@@ -515,11 +522,11 @@ select option {
 [class*="rounded-"] { border-radius: 0 !important; }
 .card, .panel { background-color: var(--app-surface); border-color: var(--app-border); }
 .input, .select { background-color: var(--app-bg); color: var(--app-ink); border-color: var(--app-border); }
-.btn-primary { background-color: #46dc8b; color: #06130c; }
-.btn-primary:hover { background-color: #70e8a5; }
-.btn-primary:active { background-color: #2fc775; }
-:focus-visible { outline-color: #46dc8b; }
-.input:focus, .select:focus { border-color: #46dc8b; }
+.btn-primary { background-color: var(--app-accent); color: #fff; }
+.btn-primary:hover { background-color: var(--app-accent); }
+.btn-primary:active { background-color: var(--app-accent); }
+:focus-visible { outline-color: var(--app-accent); }
+.input:focus, .select:focus { border-color: var(--app-accent); }
 
 /* Tailwind's full/none radii are literal utilities rather than radius tokens. */
 @utility rounded-full {
