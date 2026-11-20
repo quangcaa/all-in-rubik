@@ -94,10 +94,32 @@ describe('formatTime', () => {
 describe('statistics regression cases', () => {
   it('session mean excludes DNF, but mo3 still counts it', () => {
     const times = [10000, D, 14000]
-    expect(sessionSummary(times)).toMatchObject({ count: 3, solved: 2, mean: 12000 })
+    expect(sessionSummary(times)).toMatchObject({ count: 3, solved: 2, best: 10000, worst: 14000, mean: 12000 })
     expect(currentAverage(times, 3)).toBe(D)
-    expect(sessionSummary([]).mean).toBeNaN()
-    expect(sessionSummary([D, D]).mean).toBeNaN()
+    expect(averageStat(times, 3)).toEqual({ n: 3, current: D, best: D, bestIndex: 2 })
+    for (const empty of [[], [D, D]]) {
+      const summary = sessionSummary(empty)
+      expect(summary.count).toBe(empty.length)
+      expect(summary.solved).toBe(0)
+      expect(summary.best).toBeNaN()
+      expect(summary.worst).toBeNaN()
+      expect(summary.mean).toBeNaN()
+    }
+  })
+
+  it.each([5, 12])('ao%i trims one DNF but not two', (n) => {
+    const times = [1000, ...Array<number>(n - 2).fill(10000), D]
+    expect(currentAverage(times, n)).toBe(10000)
+    expect(averageStat(times, n)).toMatchObject({ current: 10000, best: 10000, bestIndex: n - 1 })
+    times[1] = D
+    expect(currentAverage(times, n)).toBe(D)
+    expect(averageStat(times, n)).toMatchObject({ current: D, best: D, bestIndex: n - 1 })
+  })
+
+  it.each([3, 5, 12])('best rolling %i remains earlier when the current window slows down', (n) => {
+    const times = [...Array<number>(n).fill(10000), ...Array<number>(n).fill(20000)]
+    expect(averageStat(times, n)).toEqual({ n, current: 20000, best: 10000, bestIndex: n - 1 })
+    expect(currentAverage(times, n)).toBe(20000)
   })
 
   it('applies +2 before sorting and trimming the average', () => {
