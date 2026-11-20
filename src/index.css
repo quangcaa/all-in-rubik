@@ -421,25 +421,31 @@ select option {
 .solve-table-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .cube-desk-solves { padding: 0; background: var(--timer-bg); }
 .cube-desk-solves .solve-browser, .cube-desk-solves .solve-table-scroll { padding: 0; margin: 0; background: var(--timer-bg); }
-.cube-desk-solves .solve-table { width: 100%; }
-.cube-desk-solves .solve-table th { padding: 0; height: 28px; font-size: 0.6875rem; background: var(--timer-bg); border: 0; }
-.cube-desk-solves .solve-table th:nth-child(2) { text-align: left; }
-.cube-desk-solves .solve-table td:nth-child(2) button { padding-left: 0; }
-.cube-desk-solves .solve-table .cube-solve-average button { font-size: 0.6875rem; text-align: right; }
-.cube-desk-solves .solve-table .cube-solve-actions { width: 1%; }
-@media (max-width: 1100px) {
-  .cube-desk-solves .cube-solve-actions button { padding-inline: 2px; font-size: 0.625rem; }
-}
-.cube-desk-solves .solve-table td { border: 0; }
-.cube-desk-solves .solve-table td:first-child { width: 32px; padding-left: 0; text-align: center; }
-.cube-desk-solves .solve-table th:first-child { padding-left: 0; text-align: center; }
-.cube-desk-solves .solve-table .solve-index-delete { text-align: center; }
-.cube-desk-solves .solve-table td:nth-child(2) { text-align: left; }
-.cube-desk-solves .solve-table td button { min-height: 34px; font-family: var(--font-sans); font-size: 0.8125rem; padding: 5px 4px; text-align: left; }
+.cube-desk-solves .solve-table { width: 100%; min-width: 320px; table-layout: fixed; }
+.cube-desk-solves .solve-table th,
+.cube-desk-solves .solve-table td { padding: 0 4px; border: 0; vertical-align: middle; }
+.cube-desk-solves .solve-table th { height: 28px; font-size: 0.6875rem; background: var(--timer-bg); }
+.cube-desk-solves .solve-table th:nth-child(n+2):nth-child(-n+4),
+.cube-desk-solves .solve-table td:nth-child(n+2):nth-child(-n+4) { width: 18%; white-space: nowrap; text-align: center; }
+.cube-desk-solves .solve-table th:first-child,
+.cube-desk-solves .solve-table td:first-child { width: 32px; padding-inline: 4px; text-align: center; }
+.solve-table .solve-number-icon { display: block; margin-inline: auto; }
+.cube-desk-solves .solve-table td button { min-height: 34px; font-family: var(--font-sans); font-size: 0.8125rem; padding: 5px 0; text-align: left; }
 .cube-desk-solves .solve-table td:nth-child(2) button { font-weight: 500; }
+.cube-desk-solves .solve-table td:nth-child(2) button,
+.cube-desk-solves .solve-table .cube-solve-average button { display: flex; align-items: center; justify-content: center; font-size: 0.9375rem; font-weight: 500; text-align: center; }
 .cube-desk-solves .solve-table .cube-solve-actions { text-align: right; white-space: nowrap; }
-.cube-desk-solves .cube-solve-actions button { display: inline-block; width: auto; padding-inline: 6px; color: #666; }
-.cube-desk-solves .cube-solve-actions button:hover, .cube-desk-solves .cube-solve-actions button[aria-pressed=true] { color: var(--timer-ink); }
+.cube-desk-solves .solve-table .cube-solve-actions button { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: auto; padding-inline: 4px; color: var(--timer-muted); opacity: 0.3; font-weight: 300; background: transparent; transition: opacity 150ms, color 150ms; }
+.cube-desk-solves .solve-table .cube-solve-actions .solve-delete { width: 24px; padding-inline: 4px; }
+.cube-desk-solves .solve-delete svg { display: block; flex-shrink: 0; }
+.cube-desk-solves .solve-table .cube-solve-actions button:hover:not(:disabled),
+.cube-desk-solves .solve-table .cube-solve-actions button:focus-visible,
+.cube-desk-solves .solve-table .cube-solve-actions button:active,
+.cube-desk-solves .solve-table .cube-solve-actions button[aria-pressed=true] { color: var(--timer-ink); opacity: 1; font-weight: 300; background: transparent; text-decoration: none; }
+.cube-desk-solves .solve-table .cube-solve-actions button[aria-pressed=true]:first-child { color: #dfb460; }
+.cube-desk-solves .solve-table .cube-solve-actions button[aria-pressed=true]:nth-child(2),
+.cube-desk-solves .solve-table .cube-solve-actions .solve-delete:hover:not(:disabled),
+.cube-desk-solves .solve-table .cube-solve-actions .solve-delete:focus-visible { color: #ff7979; }
 .cube-desk-solves .solve-row-latest td, .cube-desk-solves .solve-table tr:hover td { background: transparent; }
 .cube-desk-solves .solve-pagination { border: 0; padding: 0; font-size: 0.75rem; }
 .cube-desk-solves .solve-pagination button { min-height: 24px; }
@@ -465,7 +471,7 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
   .cube-desk-solves, .cube-desk-stats { height: 240px; }
   .cube-desk-panels .cube-desk-preview { grid-column: 1 / -1; height: 160px; border-left: 0; border-top: 1px solid var(--timer-border); justify-content: center; }
   .cube-desk-preview > div { width: 280px; }
-  .cube-desk-solves .cube-solve-actions button { min-height: 44px; padding-inline: 4px; }
+  .cube-desk-solves .solve-table td button { min-height: 44px; }
 }
 /* airTimer identity and compact, edge-to-edge controls. */
 .timer-page, .dark .timer-page { --timer-accent: var(--app-accent); }
@@ -475,11 +481,6 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
 .timer-page-header select, .timer-input-switch, .timer-input-switch button, .cube-desk-panels { border-radius: 0; }
 .timer-input-switch .is-selected { color: var(--timer-accent); background: var(--app-surface-raised); }
 .cube-desk-nav a:hover { color: var(--timer-accent); }
-.cube-desk-solves .cube-solve-actions button { color: var(--timer-muted); transition: color 150ms, background-color 150ms; border-radius: 0; }
-.cube-desk-solves tr:hover .cube-solve-actions button { color: var(--timer-ink); }
-.cube-desk-solves .cube-solve-actions button[aria-pressed=true]:first-child { color: #dfb460; background: #2c2312; }
-.cube-desk-solves .cube-solve-actions button[aria-pressed=true]:nth-child(2) { color: #ff7979; background: #351717; }
-.cube-desk-solves .cube-solve-actions button:last-child:hover { color: #ff7979; background: #351717; }
 /* Shared square surfaces also apply to portalled dialogs and nested controls. */
 .card, .panel, .input, .select, button, input, select, textarea,
 [class*="rounded-"] { border-radius: 0 !important; }
@@ -511,33 +512,21 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .cube-desk-panels { flex: 0 0 clamp(190px, 27dvh, 300px); min-height: 0; height: auto; }
 .cube-desk-solves .solve-table-scroll { scrollbar-width: none; overscroll-behavior: contain; }
 .cube-desk-solves .solve-table-scroll::-webkit-scrollbar { display: none; }
-.solve-table .solve-index { position: relative; }
-.solve-table .solve-index-delete { position: absolute; inset: 0; opacity: 0; color: #a1a1a1; text-align: center; transition: opacity 150ms, color 150ms; }
-.solve-index:hover .solve-index-number, .solve-index:focus-within .solve-index-number { opacity: 0; }
-.solve-index:hover .solve-index-delete, .solve-index:focus-within .solve-index-delete { opacity: 0.65; }
-.solve-table .solve-index-delete:hover { opacity: 1; color: #ff7979; }
+.solve-table .solve-delete { opacity: 0.45; color: var(--timer-muted); text-align: center; transition: opacity 150ms, color 150ms; }
+.solve-table .solve-delete:hover, .solve-table .solve-delete:focus-visible { opacity: 1; color: #ff7979; }
 .cube-desk-solves .solve-table td button:hover:not(:disabled),
 .cube-desk-solves .solve-table td button:active { text-decoration: none; background: transparent; font-weight: 700; }
-.cube-desk-solves .cube-solve-actions button[aria-pressed=true] { background: transparent; font-weight: 750; }
-.cube-desk-solves .cube-solve-actions button[aria-pressed=true]:first-child { color: #dfb460; background: transparent; }
-.cube-desk-solves .cube-solve-actions button[aria-pressed=true]:nth-child(2) { color: #ff7979; background: transparent; }
-.cube-desk-solves .cube-solve-actions button:last-child:hover { background: transparent; }
-@media (hover: none) { .solve-table .solve-index-delete { opacity: 0.45; } .solve-index-number { visibility: hidden; } }
 @media (max-width: 767px) {
   .cube-desk-panels { grid-template-columns: 1fr 1fr; }
   .cube-desk-solves, .cube-desk-stats { height: auto; min-height: 0; }
   .cube-desk-panels .cube-desk-preview { display: none; }
 }
 .cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.timer-last-penalties button { min-height: 40px; padding: 4px 10px; background: transparent; color: var(--timer-muted); font-size: 0.875rem; transition: color 150ms; }
-.timer-last-penalties button:hover { color: var(--timer-ink); }
-.timer-last-penalties button[aria-pressed=true] { font-weight: 750; }
+.timer-last-penalties button { min-height: 40px; padding: 4px 10px; background: transparent; color: var(--timer-muted); opacity: 0.45; font-size: 0.875rem; transition: opacity 150ms, color 150ms; }
+.timer-last-penalties button:hover, .timer-last-penalties button:focus-visible { color: var(--timer-ink); opacity: 1; }
+.timer-last-penalties button[aria-pressed=true] { font-weight: 750; opacity: 1; }
 .timer-last-penalties .penalty-plus-two[aria-pressed=true] { color: #dfb460; }
 .timer-last-penalties .penalty-dnf[aria-pressed=true] { color: #ff7979; }
-.cube-desk-solves .solve-table tr:has(.solve-index-delete:hover) td,
-.cube-desk-solves .solve-table tr:has(.solve-index-delete:focus-visible) td { background: #271010; color: #ff7979; }
-.cube-desk-solves .solve-table tr:has(.solve-index-delete:hover) td button,
-.cube-desk-solves .solve-table tr:has(.solve-index-delete:focus-visible) td button { color: #ff7979; }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-page * { transition: none !important; }

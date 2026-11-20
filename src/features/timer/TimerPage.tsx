@@ -183,9 +183,6 @@ export default function TimerPage() {
           {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }}>
             <p className="timer-state-label">{timer.phase === 'running' ? 'Solving' : timer.inInspection ? 'Inspection' : timer.phase === 'ready' ? 'Release to start' : timer.phase === 'holding' ? 'Keep holding' : lastSolve ? 'Last solve' : 'Ready when you are'}</p>
             <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={lastSolve ? { time: lastSolve.time, penalty: lastSolve.penalty } : null} inInspection={timer.inInspection} />
-            {!active && lastSolve && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()}>
-              {(['+2', 'DNF'] as Penalty[]).map((p) => <button type="button" key={p} aria-pressed={lastSolve.penalty === p} className={p === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === p ? 'none' : p)}>{p}</button>)}
-            </div>}
             {!active && <div className="timer-start-hint"><p>Hold <kbd>Space</kbd> until green, then release</p><span>or touch and hold the timer</span></div>}
           </div>}
           {mode === 'typing' && <TypingInput precision={settings.precision} onSubmit={(t, p) => saveSolve(t, p)} />}

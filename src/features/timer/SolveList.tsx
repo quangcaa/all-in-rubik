@@ -54,17 +54,17 @@ export function SolveList({ solves, times, precision, event }: Props) {
       </div>}
       <div className="solve-table-scroll">
         <table className="solve-table">
-          <thead><tr><th scope="col">#</th><th scope="col">Time (s)</th><th scope="col" className="solve-actions-heading"><span className="sr-only">Actions</span></th><th scope="col">ao5</th><th scope="col">ao12</th></tr></thead>
+          <thead><tr><th scope="col"><svg className="solve-number-icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><span className="sr-only">Solve number</span></th><th scope="col">Time</th><th scope="col">ao5</th><th scope="col">ao12</th><th scope="col" className="solve-actions-heading"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{visible.map((i) => {
             const s = solves[i]
             const isBest = Number.isFinite(times[i]) && times[i] === best
             return <tr key={s.id} className={i === solves.length - 1 ? 'solve-row-latest' : ''}>
-              <td className="solve-index"><span className="solve-index-number">{i + 1}</span><button className="solve-index-delete" aria-label={`Delete solve ${i + 1}`} onClick={() => { if (confirm('Delete this solve?')) void db.solves.delete(s.id) }}>×</button>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}</td>
+              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}</td>
               <td><button onClick={() => setSelected(s.id)} className={isBest ? 'solve-pb' : ''} aria-label={`Open solve ${i + 1}: ${formatSolve(s, precision)}${isBest ? ', session best' : ''}`}>
                 {formatSolve(s, precision)}{isBest && <span className="solve-pb-label">PB</span>}
               </button></td>
-              <td className="cube-solve-actions">{(['+2', 'DNF'] as Penalty[]).map((p) => <button key={p} aria-label={`${p} for solve ${i + 1}`} aria-pressed={s.penalty === p} onClick={() => setPenalty(s.id, s.penalty === p ? 'none' : p)}>{p}</button>)}</td>
               {[{ n: 5, value: ao5[i] }, { n: 12, value: ao12[i] }].map(({ n, value }) => <td className="cube-solve-average" key={n}><button disabled={Number.isNaN(value)} onClick={() => setAverage({ end: i, n })} aria-label={`View ao${n} ending at solve ${i + 1}: ${formatAverage(value, precision)}`}>{formatAverage(value, precision)}</button></td>)}
+              <td className="cube-solve-actions">{(['+2', 'DNF'] as Penalty[]).map((p) => <button key={p} aria-label={`${p} for solve ${i + 1}`} aria-pressed={s.penalty === p} onClick={() => setPenalty(s.id, s.penalty === p ? 'none' : p)}>{p}</button>)}<button className="solve-delete" aria-label={`Delete solve ${i + 1}`} onClick={() => { if (confirm('Delete this solve?')) void db.solves.delete(s.id) }}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
             </tr>
           })}</tbody>
         </table>
