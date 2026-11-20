@@ -4,6 +4,7 @@ import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
 import { useModalCount } from '../../components/Modal'
+import { confirmDialog } from '../../components/dialogs'
 import { formatTime, parseTimeInput } from '../../lib/format'
 import type { Penalty, Solve } from '../../lib/types'
 import { useCurrentSession } from './useCurrentSession'
@@ -153,7 +154,7 @@ export default function TimerPage() {
         setPenalty(lastSolve.id, map[e.key])
       } else if (e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        if (!settings.confirmBeforeDelete || confirm('Delete the most recent solve?')) db.solves.delete(lastSolve.id)
+        void (async () => { if (!settings.confirmBeforeDelete || await confirmDialog('Delete the most recent solve? This cannot be undone.')) await db.solves.delete(lastSolve.id) })()
       }
     }
     window.addEventListener('keydown', onKey)

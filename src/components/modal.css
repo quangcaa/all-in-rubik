@@ -1,0 +1,160 @@
+/* Shared AIR dialog surfaces, including portals outside the timer workspace. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgb(0 0 0 / 56%);
+  animation: modal-fade-in 160ms ease-out both;
+}
+.modal-surface {
+  --dialog-bg: var(--app-surface);
+  --dialog-tint: var(--app-surface-raised);
+  --dialog-border: var(--app-border);
+  --dialog-ink: var(--app-ink);
+  --dialog-muted: var(--app-muted);
+  --dialog-accent: var(--app-accent);
+  --dialog-on-accent: #fff;
+  --dialog-danger: #be123c;
+  --dialog-space: 24px;
+  --dialog-ease: cubic-bezier(0.25, 1, 0.5, 1);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 432px;
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+  min-width: 0;
+  border: 1px solid var(--dialog-border);
+  border-radius: 0;
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  animation: modal-enter 160ms var(--dialog-ease) both;
+}
+.dark .modal-surface { --dialog-danger: #fb7185; }
+.modal-surface:has(.solve-detail) { max-width: 608px; }
+.modal-surface.modal-wide { max-width: 800px; }
+.modal-surface .modal-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px var(--dialog-space);
+  border-bottom: 1px solid var(--dialog-border);
+}
+.modal-surface .modal-header h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.modal-surface .modal-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.modal-surface .modal-header-actions .btn-ghost:not(.modal-close) { padding-inline: 12px; background: transparent; border-color: var(--dialog-border); white-space: nowrap; }
+.modal-surface .modal-header-actions .btn-ghost:hover { background: var(--dialog-tint); }
+.modal-surface .modal-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--dialog-space); }
+.modal-surface .modal-stack { display: flex; flex-direction: column; gap: 24px; }
+.modal-surface .modal-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.modal-surface .modal-label { font-size: 0.875rem; font-weight: 500; color: var(--dialog-ink); }
+.modal-surface :is(.btn-primary, .btn-ghost, .btn-danger, .btn-subtle, .solve-detail-penalty) {
+  min-height: 44px;
+  height: auto;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 160ms var(--dialog-ease), color 160ms var(--dialog-ease), transform 140ms var(--dialog-ease);
+}
+.modal-surface :is(.btn-ghost, .btn-subtle) { background: transparent; border-color: var(--dialog-border); color: var(--dialog-ink); }
+.modal-surface :is(.btn-ghost, .btn-subtle):hover { background: color-mix(in srgb, var(--dialog-tint) 85%, var(--dialog-ink)); }
+.modal-surface .btn-primary { background: var(--dialog-accent); color: var(--dialog-on-accent); }
+.modal-surface .btn-primary:hover { background: color-mix(in srgb, var(--dialog-accent) 88%, #000); }
+.modal-surface .btn-danger { background: #be123c; color: var(--dialog-on-accent); }
+.modal-surface .btn-danger:hover { background: #9f1239; }
+.modal-surface .modal-delete { margin-right: auto; background: transparent; color: var(--dialog-danger); }
+.modal-surface .modal-delete:hover { background: color-mix(in srgb, var(--dialog-danger) 10%, var(--dialog-bg)); }
+.modal-surface :is(button, a):focus-visible { outline: 2px solid var(--dialog-accent); outline-offset: 3px; }
+.modal-surface button:active:not(:disabled) { transform: translateY(1px); }
+.modal-surface button:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
+.modal-surface .modal-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; padding: 0; margin-right: -12px; background: transparent; border-color: transparent; color: var(--dialog-muted); }
+.modal-surface .modal-close:hover { color: var(--dialog-ink); background: var(--dialog-tint); }
+.modal-surface :is(.input, .select) { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--dialog-border); border-radius: 0; background: var(--dialog-bg); color: var(--dialog-ink); font-family: inherit; font-size: 1rem; line-height: 1.5; }
+.modal-surface :is(.input, .select):hover { border-color: var(--dialog-muted); }
+.modal-surface :is(.input, .select)::placeholder { color: var(--dialog-muted); }
+.modal-surface :is(.input, .select, .session-select):is(:focus, :focus-visible) { border-color: var(--dialog-accent); outline: none; box-shadow: none; --tw-ring-shadow: 0 0 #0000; }
+.modal-surface :is(.input, .select):disabled { opacity: 0.55; cursor: not-allowed; }
+.modal-surface textarea.input { height: auto; min-height: 96px; resize: vertical; }
+.modal-surface .modal-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--dialog-border); }
+.modal-surface .modal-action-group { display: flex; gap: 8px; min-width: 0; }
+.modal-surface .modal-muted { color: var(--dialog-muted); }
+.modal-surface .modal-muted:not(span) { line-height: 1.6; overflow-wrap: anywhere; }
+.modal-surface .modal-status { margin: 0; font-size: 0.75rem; }
+.modal-surface .modal-status:empty { display: none; }
+.modal-surface .modal-status:not(:empty) { padding-block: 8px; }
+.modal-surface .modal-error { color: var(--dialog-danger); }
+.modal-surface .solve-detail-time { padding: 8px 0 0; text-align: center; font-size: clamp(2.5rem, 12vw, 4rem); line-height: 1.15; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.modal-surface .solve-detail-overview { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0 24px; text-align: center; }
+.modal-surface .solve-detail-overview .solve-detail-time { padding: 0; font-size: clamp(3rem, 12vw, 4.5rem); font-weight: 400; letter-spacing: -0.04em; }
+.modal-surface .solve-detail-session { max-width: 100%; overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 500; }
+.modal-surface .solve-detail-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.modal-surface .solve-detail-event { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; background: var(--dialog-tint); font-size: 0.8125rem; }
+.modal-surface .solve-detail-penalties { display: flex; gap: 4px; }
+.modal-surface .solve-detail-penalty { min-width: 48px; padding-inline: 12px; border-color: var(--dialog-border); background: transparent; color: var(--dialog-muted); }
+.modal-surface .solve-detail-penalty:hover { background: var(--dialog-tint); color: var(--dialog-ink); }
+.modal-surface .solve-detail-penalty[aria-pressed=true] { background: var(--dialog-tint); color: var(--dialog-ink); border-color: var(--dialog-muted); }
+.modal-surface .solve-detail-date, .modal-surface .solve-detail-original { color: var(--dialog-muted); font-size: 0.75rem; }
+.modal-surface .solve-detail-original { margin-top: -8px; }
+.modal-surface .solve-detail-tabs { display: flex; gap: 8px; padding-top: 16px; border-top: 1px solid var(--dialog-border); }
+.modal-surface .solve-detail-tabs .btn-ghost { border-color: transparent; color: var(--dialog-muted); }
+.modal-surface .solve-detail-tabs [aria-selected=true] { background: var(--dialog-tint); color: var(--dialog-ink); }
+.modal-surface .solve-detail-unsaved { margin-left: 4px; color: var(--dialog-accent); }
+.modal-surface .solve-detail [role=tabpanel] { padding-block: 16px 24px; outline-offset: -2px; }
+.modal-surface .solve-detail [role=tabpanel][hidden] { display: none; }
+.modal-surface .solve-detail-preview { display: flex; align-items: center; justify-content: center; height: 208px; margin-bottom: 16px; }
+.modal-surface .solve-detail-preview twisty-player { color-scheme: inherit; }
+.modal-surface .solve-detail-scramble { margin: 0; padding: 0; text-align: center; font-size: 0.875rem; line-height: 1.8; overflow-wrap: anywhere; }
+.modal-surface .solve-detail-copy { display: flex; justify-content: center; margin-top: 16px; }
+.modal-surface .solve-detail-no-preview { padding: 32px 0; text-align: center; font-size: 0.875rem; }
+.modal-surface .solve-detail-notes { padding-top: 8px; }
+.modal-surface .solve-detail-notes-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.modal-surface .solve-detail-notes-footer p { margin: 0; font-size: 0.75rem; }
+.modal-surface .solve-detail-notes-footer button { flex-shrink: 0; }
+.modal-surface .solve-detail-actions { justify-content: space-between; }
+.modal-surface .average-summary { margin: 16px 0 24px; text-align: center; font-size: 0.875rem; }
+.modal-surface .average-list { display: flex; flex-direction: column; margin-bottom: 24px; }
+.modal-surface .average-list li { display: grid; grid-template-columns: 24px 112px minmax(0, 1fr); gap: 4px 16px; padding: 16px 0; border-top: 1px solid var(--dialog-border); align-items: baseline; }
+.modal-surface .average-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.modal-surface .average-index { color: var(--dialog-muted); font-size: 0.75rem; text-align: right; font-variant-numeric: tabular-nums; }
+.modal-surface .average-time { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.modal-surface .average-scramble { color: var(--dialog-muted); font-size: 0.8125rem; line-height: 1.8; }
+.modal-surface .average-date { grid-column: 3; color: var(--dialog-muted); font-size: 0.75rem; }
+.modal-backdrop[data-state=closing] { animation: modal-fade-out 140ms ease-in both; }
+.modal-backdrop[data-state=closing] .modal-surface { animation: modal-exit 140ms ease-in both; pointer-events: none; }
+@keyframes modal-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modal-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes modal-exit { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 480px) {
+  .modal-surface { --dialog-space: 16px; }
+  .modal-surface .modal-header { gap: 8px; padding-block: 8px; }
+  .modal-surface .modal-header-actions { gap: 4px; }
+  .modal-surface .modal-header-actions .btn-ghost:not(.modal-close) { padding-inline: 8px; font-size: 0.75rem; }
+  .modal-surface .average-list li { grid-template-columns: 24px minmax(0, 1fr); gap: 8px 16px; }
+  .modal-surface :is(.average-scramble, .average-date) { grid-column: 2; }
+  .modal-surface .modal-actions > button { flex: 1; }
+  .modal-surface .solve-detail-notes-footer { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .modal-surface .modal-action-group { width: 100%; }
+  .modal-surface .modal-action-group > button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .modal-backdrop, .modal-backdrop *, .modal-backdrop[data-state=closing], .modal-backdrop[data-state=closing] .modal-surface { animation: none !important; transition: none !important; } }

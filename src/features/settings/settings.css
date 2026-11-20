@@ -38,7 +38,6 @@
 .settings-page input[type=range]:focus-visible, .settings-page input[type=checkbox]:focus-visible { outline: 1px solid var(--app-accent); outline-offset: 0; }
 .cube-desk-clock .font-mono.leading-none.timer-digits { font-size: min(var(--timer-fit, 100cqw), clamp(calc(4.25rem * var(--timer-scale, 1)), min(calc(15vw * var(--timer-scale, 1)), calc(25dvh * var(--timer-scale, 1))), calc(12rem * var(--timer-scale, 1)))) !important; }
 .cube-desk-clock .smart-timer-digits { font-size: min(var(--timer-fit), clamp(1rem, calc(10cqw * var(--timer-scale, 1)), calc(8rem * var(--timer-scale, 1)))); white-space: nowrap; }
-.cube-desk-scramble p[style] { font-size: var(--scramble-font-size, 22px) !important; }
 @media (max-width: 767px) {
   .settings-page { padding: 16px 12px; }
   .settings-layout { grid-template-columns: 1fr; gap: 12px; }

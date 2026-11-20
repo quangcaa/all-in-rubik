@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { effectiveTime, formatDate, formatSolve, formatAverage } from '../../lib/format'
 import type { Solve } from '../../lib/types'
-import { trimCount, trimmedAverage } from '../stats/averages'
+import { mean, trimCount, trimmedAverage } from '../stats/averages'
 
 /** Chi tiết một average: liệt kê các lần giải, đánh dấu (ngoặc) các giá trị bị bỏ, có thể sao chép */
 export function AverageDetailModal({
@@ -20,10 +20,12 @@ export function AverageDetailModal({
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
+  const [open, setOpen] = useState(true)
+  const [copyError, setCopyError] = useState(false)
   const times = solves.map(effectiveTime)
   const n = solves.length
   const k = n === 3 ? 0 : trimCount(n)
-  const avg = value ?? trimmedAverage(times)
+  const avg = value ?? (n === 3 ? mean(times) : trimmedAverage(times))
 
   // Xác định chỉ số bị bỏ: k nhỏ nhất và k lớn nhất (theo thứ tự ổn định)
   const order = times.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t || a.i - b.i)
@@ -38,25 +40,29 @@ export function AverageDetailModal({
   ].join('\n')
 
   return (
-    <Modal open title={`${title}: ${formatAverage(avg, precision)}`} onClose={onClose} wide>
-      <ol className="space-y-1 text-sm">
+    <Modal open={open} title={title} onClose={() => setOpen(false)} onExited={onClose} wide>
+      <div className="solve-detail-time font-mono">{formatAverage(avg, precision)}</div>
+      <p className="average-summary modal-muted">{n} solves · {k ? 'Parentheses mark excluded results.' : 'Mean of all three results.'}</p>
+      <ol className="average-list">
         {solves.map((s, i) => (
-          <li key={s.id} className="flex gap-3">
-            <span className="w-6 text-right text-slate-500">{i + 1}.</span>
-            <span className="w-24 font-mono font-semibold tabular-nums">
+          <li key={s.id}>
+            <span className="average-index">{i + 1}.</span>
+            <span className="average-time font-mono">
               {trimmed.has(i) ? `(${formatSolve(s, precision)})` : formatSolve(s, precision)}
             </span>
-            <span className="flex-1 font-mono text-xs break-words text-slate-500">{s.scramble}</span>
-            <span className="hidden text-xs whitespace-nowrap text-slate-400 sm:inline">{formatDate(s.createdAt)}</span>
+            <span className="average-scramble font-mono">{s.scramble}</span>
+            <span className="average-date">{formatDate(s.createdAt)}</span>
           </li>
         ))}
       </ol>
-      <div className="mt-4 flex justify-end">
+      <p role="status" className="modal-status modal-muted">{copyError ? 'Could not copy. Please try again.' : copied ? 'Results copied.' : ''}</p>
+      <div className="modal-actions">
+        <button className="btn-ghost" onClick={() => setOpen(false)}>Done</button>
         <button
           className="btn-primary"
           onClick={async () => {
-            await navigator.clipboard.writeText(text)
-            setCopied(true)
+            try { await navigator.clipboard.writeText(text); setCopied(true); setCopyError(false) }
+            catch { setCopyError(true) }
           }}
         >
           {copied ? 'Copied' : 'Copy results'}

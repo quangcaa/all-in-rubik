@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { averageStat, mean, sessionSummary } from '../stats/averages'
+import { averageStat, sessionSummary } from '../stats/averages'
+import { resolveAverage, selectAverage } from './averageSelection'
 import { formatAverage, formatTime } from '../../lib/format'
 import type { Solve } from '../../lib/types'
 import { AverageDetailModal } from './AverageDetailModal'
@@ -12,7 +13,9 @@ interface Props {
 }
 
 export function StatsPanel({ solves, times, precision }: Props) {
-  const [detail, setDetail] = useState<{ title: string; from: number; to: number } | null>(null)
+  const [detail, setDetail] = useState<{ title: string; selection: ReturnType<typeof selectAverage> } | null>(null)
+  const detailSolves = resolveAverage(solves, detail?.selection ?? null)
+  if (detail && !detailSolves) setDetail(null)
 
   const rows = useMemo(() => [3, 5, 12].map((n) => ({
     ...averageStat(times, n),
@@ -22,7 +25,7 @@ export function StatsPanel({ solves, times, precision }: Props) {
 
   const open = (label: string, n: number, endIndex: number) => {
     if (endIndex < n - 1 || endIndex >= times.length || endIndex >= solves.length) return
-    setDetail({ title: label, from: endIndex - n + 1, to: endIndex })
+    setDetail({ title: label, selection: selectAverage(solves, endIndex, n) })
   }
 
   return (
@@ -67,11 +70,10 @@ export function StatsPanel({ solves, times, precision }: Props) {
           </button>
         ))}
       </div>
-      {detail && (
+      {detail && detailSolves && (
         <AverageDetailModal
           title={detail.title}
-          solves={solves.slice(detail.from, detail.to + 1)}
-          value={detail.to - detail.from + 1 === 3 ? mean(times.slice(detail.from, detail.to + 1)) : undefined}
+          solves={detailSolves}
           precision={precision}
           onClose={() => setDetail(null)}
         />

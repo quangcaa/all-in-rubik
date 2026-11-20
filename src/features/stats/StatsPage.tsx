@@ -16,6 +16,7 @@ import { formatDate, formatSolve, formatTime, formatAverage } from '../../lib/fo
 import { averageStat, pbHistory, rollingAverages, sessionSummary } from './averages'
 import { downloadJson, exportAll, exportSessionCsTimer, importFile, solvesToCsv } from '../../db/importExport'
 import { eventInfo } from '../../lib/events'
+import { confirmDialog } from '../../components/dialogs'
 
 const AVG_SIZES = [5, 12, 50, 100, 1000]
 const toNum = (v: number) => (Number.isFinite(v) ? v / 1000 : null)
@@ -341,7 +342,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
 
   const onFile = (file: File) =>
     run(async () => {
-      if (mode === 'replace' && !confirm('Replace mode will delete all existing data. Continue?')) return
+      if (mode === 'replace' && !await confirmDialog('Replace mode will delete all existing data. Continue?', 'Replace all data')) return
       const r = await importFile(await file.text(), mode)
       setMsg({ ok: true, text: `Imported ${r.sessions} sessions, ${r.solves} solves.` })
     })

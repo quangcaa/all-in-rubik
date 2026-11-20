@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TwistyCube } from '../../components/cube/TwistyCube'
+import { confirmDialog } from '../../components/dialogs'
+import { useModalCount } from '../../components/Modal'
 import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
 import { db, uid } from '../../db/db'
 import { formatTime } from '../../lib/format'
@@ -18,6 +20,7 @@ type TrainerMode = keyof typeof MODE_LABEL
 
 export default function TrainerPage() {
   const settings = useSettings()
+  const modalOpen = useModalCount((s) => s.count > 0)
   const progressMap = useAlgProgressMap()
   const [params, setParams] = useSearchParams()
   const focusId = params.get('case')
@@ -112,7 +115,7 @@ export default function TrainerPage() {
   const timer = useTimer({
     inspection: false,
     holdTime: settings.holdTime,
-    enabled: mode === 'timed' && !!current,
+    enabled: mode === 'timed' && !!current && !modalOpen,
     onFinish: (time) => finishTimedRef.current(time),
   })
 
@@ -151,7 +154,7 @@ export default function TrainerPage() {
 
   // Phím 1–4 chọn đáp án khi luyện nhận diện
   useEffect(() => {
-    if (mode !== 'recognition' || !current) return
+    if (mode !== 'recognition' || !current || modalOpen) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
@@ -163,7 +166,7 @@ export default function TrainerPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, current, choices, answerRecognition])
+  }, [mode, current, choices, answerRecognition, modalOpen])
 
   const chosenAlg = (c: AlgCase) => {
     const p = progressMap.get(c.id)
@@ -425,7 +428,7 @@ export default function TrainerPage() {
               <button
                 className="btn-ghost text-rose-500"
                 onClick={async () => {
-                  if (confirm('Delete all trainer history?')) await db.trainerResults.clear()
+                  if (await confirmDialog('Delete all trainer history? This cannot be undone.', 'Clear trainer history')) await db.trainerResults.clear()
                 }}
               >
                 Clear trainer history

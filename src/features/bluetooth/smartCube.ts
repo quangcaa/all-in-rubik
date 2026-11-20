@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { promptDialog } from '../../components/dialogs'
 import type { KPattern, KPuzzle } from 'cubing/kpuzzle'
 
 /**
@@ -103,7 +104,7 @@ async function connectGan() {
     // Một số trình duyệt không đọc được MAC: hỏi người dùng (được lưu lại cho lần sau)
     const key = `air-mac-${device.name ?? device.id}`
     const saved = localStorage.getItem(key)
-    const mac = prompt('Enter the cube MAC address (see the GAN app), format AA:BB:CC:DD:EE:FF', saved ?? '')
+    const mac = await promptDialog('Enter the cube MAC address (see the GAN app), format AA:BB:CC:DD:EE:FF', saved ?? '')
     if (mac) localStorage.setItem(key, mac.trim())
     return mac?.trim() || null
   })

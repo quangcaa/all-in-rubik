@@ -14,6 +14,7 @@ type Action = 'create' | 'rename' | 'clear' | 'delete' | 'up' | 'down'
 
 export function SessionSelector({ sessions, session, onSelect }: Props) {
   const [action, setAction] = useState<Action | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [target, setTarget] = useState<Session | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,6 +43,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
     setTarget(session)
     setName(next === 'rename' ? session?.name ?? '' : `Session ${sessions.length + 1}`)
     setAction(next)
+    setDialogOpen(true)
   }
 
   const submit = async () => {
@@ -63,7 +65,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
           onSelect(remaining.id)
         }
       }
-      setAction(null)
+      setDialogOpen(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save changes. Please try again.')
     } finally {
@@ -111,21 +113,21 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
       </select>
       {error && !action && <span role="alert" className="w-full text-xs text-rose-400">{error}</span>}
       {action && (
-        <Modal open title={title} onClose={() => { if (!busy) setAction(null) }}>
-          <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="space-y-4">
+        <Modal open={dialogOpen} title={title} closeDisabled={busy} onClose={() => { if (!busy) setDialogOpen(false) }} onExited={() => setAction(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="modal-stack">
             {editingName ? (
-              <label className="block space-y-2 text-sm">
-                <span>Session name</span>
+              <label className="modal-field">
+                <span className="modal-label">Session name</span>
                 <input autoFocus className="input w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required disabled={busy} />
               </label>
             ) : (
-              <p className="text-sm text-slate-300">
+              <p className="text-sm modal-muted">
                 {action === 'delete' ? `Delete “${target?.name}” and all its solves?` : `Delete all solves in “${target?.name}”?`} This cannot be undone.
               </p>
             )}
             {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn-ghost" disabled={busy} onClick={() => setAction(null)}>Cancel</button>
+            <div className="modal-actions">
+              <button type="button" className="btn-ghost" disabled={busy} onClick={() => setDialogOpen(false)}>Cancel</button>
               <button type="submit" className={editingName ? 'btn-primary' : 'btn-danger'} disabled={busy || (editingName && !name.trim())}>
                 {busy ? 'Saving…' : action === 'create' ? 'Create' : action === 'rename' ? 'Save' : action === 'delete' ? 'Delete session' : 'Clear solves'}
               </button>
