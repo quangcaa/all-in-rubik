@@ -301,17 +301,13 @@ select option {
   .timer-storage-note { margin-inline: auto; }
 }
 /* Solve history is a data table: averages stay chronological when sorted or filtered. */
-.solve-browser { --history-inset: 6px; container-type: inline-size; min-width: 0; color: var(--timer-ink); }
-.solve-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; flex-shrink: 0; align-items: center; gap: var(--history-inset); padding: var(--history-inset); border-bottom: 1px solid var(--timer-border); background: var(--timer-bg); }
+.solve-browser { --history-inset: 6px; min-width: 0; color: var(--timer-ink); }
+.solve-search { flex-shrink: 0; padding: var(--history-inset); border-bottom: 1px solid var(--timer-border); background: var(--timer-bg); }
 .solve-search input { min-width: 0; min-height: 32px; width: 100%; border: 1px solid var(--timer-border); background: var(--timer-surface); color: var(--timer-ink); padding: var(--history-inset); font-size: 0.75rem; }
-.solve-search button { min-height: 32px; padding: var(--history-inset); color: var(--timer-muted); font-size: 0.6875rem; }
-.solve-search button:disabled { opacity: 0.4; cursor: default; }
-.solve-search button:hover:not(:disabled) { color: var(--timer-ink); }
-.solve-search-meta { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--history-inset); }
-.solve-search-help { color: var(--timer-muted); font-size: 0.625rem; overflow-wrap: anywhere; }
+.solve-search input:focus, .solve-search input:focus-visible { border-color: var(--timer-accent); outline: none; box-shadow: none; }
 .solve-table .solve-search-toggle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 28px; color: var(--timer-muted); }
 .solve-search-toggle[aria-expanded=true], .solve-search-toggle:hover { color: var(--timer-ink); }
-.solve-search input:focus-visible, .solve-search button:focus-visible, .solve-search-toggle:focus-visible { outline: 1px solid var(--timer-accent); outline-offset: 1px; }
+.solve-search-toggle:focus-visible { outline: 1px solid var(--timer-accent); outline-offset: 1px; }
 .solve-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 16px; color: var(--timer-muted); font-size: 0.6875rem; }
 .solve-summary strong { color: var(--timer-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .solve-tools { display: flex; gap: 8px; padding: 0 4px 12px; }
@@ -456,11 +452,6 @@ select option {
 .cube-desk-solves .solve-empty { padding: var(--history-inset); }
 .cube-desk-solves .solve-empty p,
 .cube-desk-solves .solve-empty button { margin-top: var(--history-inset); }
-@container (max-width: 260px) {
-  .solve-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .solve-search input { grid-column: 1 / -1; }
-  .solve-search-meta { grid-template-columns: minmax(0, 1fr); }
-}
 .cube-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); width: 100%; min-height: 0; overflow: auto; gap: 1px; background: var(--timer-border); }
 .cube-stat-cell { min-width: 0; padding: 8px 4px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; background: var(--timer-surface); color: var(--timer-ink); text-align: center; }
 .cube-stat-label { font-size: 0.6875rem; line-height: 1.2; color: var(--timer-muted); }
@@ -486,8 +477,7 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
   .cube-desk-solves .solve-table th { height: 44px; }
   .cube-desk-solves .solve-table td button,
   .cube-desk-solves .solve-search-toggle,
-  .solve-search input,
-  .solve-search button { min-height: 44px; min-width: 44px; }
+  .solve-search input { min-height: 44px; min-width: 44px; }
   .solve-search input { min-width: 0; }
 }
 /* airTimer identity and compact, edge-to-edge controls. */

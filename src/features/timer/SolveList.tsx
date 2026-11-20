@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../db/db'
 import { formatDate, formatSolve, formatTime, formatAverage } from '../../lib/format'
 import type { Penalty, Solve } from '../../lib/types'
@@ -31,7 +31,17 @@ export function SolveList({ solves, times, precision, event }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchButton = useRef<HTMLButtonElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
+  const searchWrapper = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!searchOpen || query.trim()) return
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !searchWrapper.current?.contains(e.target) && !searchButton.current?.contains(e.target)) {
+        setSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [searchOpen, query])
   const closeSearch = () => {
     setQuery('')
     setSearchOpen(false)
@@ -70,15 +80,9 @@ export function SolveList({ solves, times, precision, event }: Props) {
         <button className="solve-latest" onClick={() => setSelected(latest.id)} title="Open latest solve">Latest <strong>{formatSolve(latest, precision)}</strong></button>
         <div role="group" aria-label="Latest solve penalty">{(['none', '+2', 'DNF'] as Penalty[]).map((p) => <button key={p} aria-pressed={latest.penalty === p} onClick={() => setPenalty(latest.id, p)}>{p === 'none' ? 'OK' : p}</button>)}</div>
       </div>}
-      {searchOpen && <div id="solve-search" className="solve-search" role="search" aria-label="Search current session" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }} onKeyUp={(e) => e.stopPropagation()}>
+      {searchOpen && <div ref={searchWrapper} id="solve-search" className="solve-search" role="search" aria-label="Search current session" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }} onKeyUp={(e) => e.stopPropagation()}>
         <label className="sr-only" htmlFor="solve-search-input">Search solves in current session</label>
-        <input ref={searchInput} id="solve-search-input" type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Time, #solve, notes, scramble…" aria-describedby="solve-search-help solve-search-count" />
-        <button type="button" onClick={() => { setQuery(''); searchInput.current?.focus() }} disabled={!query} aria-label="Clear solve search">Clear</button>
-        <button type="button" onClick={closeSearch} aria-label="Close solve search">Close</button>
-        <div className="solve-search-meta">
-          <span id="solve-search-help" className="solve-search-help">Use * or ? as wildcards.</span>
-          <span id="solve-search-count" className="solve-search-help" role="status">{rows.length} of {solves.length} solves</span>
-        </div>
+        <input id="solve-search-input" type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter pattern: 23*, 15.1*, comments, scrambles, date" />
       </div>}
       <div className="solve-table-scroll">
         <table className="solve-table">
