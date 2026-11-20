@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 
 interface Props {
   scramble: string | null
@@ -21,8 +21,9 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
     fontFamily: '"Roboto Mono Variable", monospace',
     fontWeight: 400,
     fontSize: longScramble ? Math.min(fontSize, 18) : fontSize,
+    '--scramble-font-size': `${longScramble ? Math.min(fontSize, 18) : fontSize}px`,
     lineHeight: longScramble ? 1.9 : 1.7,
-  }
+  } as CSSProperties
 
   const copy = async () => {
     if (!scramble) return

@@ -42,7 +42,7 @@ export function formatSolve(s: Pick<Solve, 'time' | 'penalty'>, precision: 2 | 3
  * - "1234" (kiểu csTimer: 2 số cuối là phần trăm giây) → 12.34
  * - "DNF", "12.34+" (+2)
  */
-export function parseTimeInput(raw: string): { time: number; penalty: Penalty } | null {
+export function parseTimeInput(raw: string, requireDecimal = false): { time: number; penalty: Penalty } | null {
   const str = raw.trim().toUpperCase()
   if (!str) return null
   if (str === 'DNF') return { time: 0, penalty: 'DNF' }
@@ -52,6 +52,7 @@ export function parseTimeInput(raw: string): { time: number; penalty: Penalty } 
     penalty = '+2'
     body = body.slice(0, -1)
   }
+  if (requireDecimal && !/^\d+(?::\d+){0,2}\.\d+$/.test(body)) return null
   if (/^\d+$/.test(body)) {
     // csTimer typing: 1234 → 12.34, 10234 → 1:02.34
     const digits = body.padStart(3, '0')

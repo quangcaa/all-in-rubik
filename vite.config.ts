@@ -34,6 +34,6 @@ export default defineConfig({
   optimizeDeps: { exclude: ['cubing'] },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
@@ -138,6 +138,8 @@ export default function TimerPage() {
     return () => setFocus(false)
   }, [active, setFocus])
   const lastSolve = solves[solves.length - 1]
+  const smartTime = smart.phase === 'scrambling' || smart.phase === 'ready' || (smart.phase === 'done' && settings.zeroOutAfterSolve) ? 0 : smart.elapsed
+  const smartText = smart.phase === 'running' && settings.runningDisplay === 'hidden' ? 'Solving' : smart.phase === 'running' && settings.runningDisplay === 'seconds' ? String(Math.floor(smartTime / 1000)) : formatTime(smartTime, settings.precision)
 
   // Shortcuts: Ctrl+1/2/3 set the last solve penalty, Ctrl+Z deletes it
   useEffect(() => {
@@ -151,12 +153,12 @@ export default function TimerPage() {
         setPenalty(lastSolve.id, map[e.key])
       } else if (e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        if (confirm('Delete the most recent solve?')) db.solves.delete(lastSolve.id)
+        if (!settings.confirmBeforeDelete || confirm('Delete the most recent solve?')) db.solves.delete(lastSolve.id)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lastSolve, modalOpen])
+  }, [lastSolve, modalOpen, settings.confirmBeforeDelete])
 
   return (
     <div className="timer-page min-h-full min-w-0">
@@ -181,18 +183,18 @@ export default function TimerPage() {
         scramble: <div className="p-4"><ScrambleBar scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={settings.scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
           {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }}>
-            <p className="timer-state-label">{timer.phase === 'running' ? 'Solving' : timer.inInspection ? 'Inspection' : timer.phase === 'ready' ? 'Release to start' : timer.phase === 'holding' ? 'Keep holding' : lastSolve ? 'Last solve' : 'Ready when you are'}</p>
-            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={lastSolve ? { time: lastSolve.time, penalty: lastSolve.penalty } : null} inInspection={timer.inInspection} />
+            <p className="timer-state-label">{timer.phase === 'running' ? 'Solving' : timer.inInspection ? 'Inspection' : timer.phase === 'ready' ? 'Release to start' : timer.phase === 'holding' ? 'Keep holding' : lastSolve && !settings.zeroOutAfterSolve ? 'Last solve' : 'Ready when you are'}</p>
+            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={lastSolve ? { time: lastSolve.time, penalty: lastSolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
             {lastSolve && !active && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as const).map((penalty) => <button key={penalty} type="button" className={penalty === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} aria-pressed={lastSolve.penalty === penalty} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === penalty ? 'none' : penalty)}>{penalty}</button>)}
             </div>}
             {!active && <div className="timer-start-hint"><p>Hold <kbd>Space</kbd> until green, then release</p><span>or touch and hold the timer</span></div>}
           </div>}
-          {mode === 'typing' && <TypingInput precision={settings.precision} onSubmit={(t, p) => saveSolve(t, p)} />}
+          {mode === 'typing' && <TypingInput precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
           {mode === 'smartcube' && <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8">
             <SmartCubeConnect />
             {smart.connected && <>
-              <div className={`max-w-full font-mono text-[clamp(1rem,10cqw,8rem)] font-semibold tabular-nums tracking-tight ${smart.phase === 'ready' ? 'text-emerald-500' : smart.phase === 'scrambling' ? 'text-slate-400' : ''}`}>{formatTime(smart.phase === 'scrambling' || smart.phase === 'ready' ? 0 : smart.elapsed, settings.precision)}</div>
+              <div style={{ '--timer-scale': settings.timerSize / 100, '--timer-fit': `${140 / smartText.length}cqw` } as CSSProperties} className={`smart-timer-digits max-w-full font-mono font-semibold tabular-nums tracking-tight ${smart.phase === 'ready' ? 'text-emerald-500' : smart.phase === 'scrambling' ? 'text-slate-400' : ''}`}>{smartText}</div>
               <p className="text-center text-sm text-slate-500">
                 {smart.phase === 'scrambling' && 'Scramble the cube as shown above. The timer is ready when the state matches.'}
                 {smart.phase === 'ready' && 'Ready! The timer starts on your first move.'}
@@ -215,13 +217,13 @@ export default function TimerPage() {
   )
 }
 
-function TypingInput({ precision, onSubmit }: { precision: 2 | 3; onSubmit: (time: number, penalty: Penalty) => void }) {
+function TypingInput({ precision, requireDecimal, timerSize, onSubmit }: { precision: 2 | 3; requireDecimal: boolean; timerSize: number; onSubmit: (time: number, penalty: Penalty) => void }) {
   const [value, setValue] = useState('')
-  const parsed = parseTimeInput(value)
+  const parsed = parseTimeInput(value, requireDecimal)
   return (
     <form className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-10" onSubmit={(e) => { e.preventDefault(); if (!parsed) return; onSubmit(parsed.time, parsed.penalty); setValue('') }}>
-      <input autoFocus className="input h-auto w-72 max-w-full py-2 text-center font-mono text-4xl" inputMode="decimal" placeholder="12.34" value={value} onChange={(e) => setValue(e.target.value)} />
-      <p className="max-w-md text-center text-xs text-slate-500">{value && !parsed ? 'Invalid' : parsed ? `Will save: ${parsed.penalty === 'DNF' ? 'DNF' : formatTime(parsed.time + (parsed.penalty === '+2' ? 2000 : 0), precision)}${parsed.penalty === '+2' ? '+' : ''}` : 'Enter as 12.34, 1234, 1:02.34, add "+" for +2, or DNF. Press Enter to save.'}</p>
+      <input autoFocus aria-label="Manual solve time" aria-describedby="manual-time-hint" aria-invalid={!!value && !parsed} style={{ fontSize: `${2.25 * timerSize / 100}rem` }} className="input h-auto w-72 max-w-full py-2 text-center font-mono" inputMode="decimal" placeholder="12.34" value={value} onChange={(e) => setValue(e.target.value)} />
+      <p id="manual-time-hint" className="max-w-md text-center text-xs text-slate-500">{value && !parsed ? requireDecimal ? 'Enter a time with a decimal point, or DNF.' : 'Invalid' : parsed ? `Will save: ${parsed.penalty === 'DNF' ? 'DNF' : formatTime(parsed.time + (parsed.penalty === '+2' ? 2000 : 0), precision)}${parsed.penalty === '+2' ? '+' : ''}` : `Enter as 12.34, ${requireDecimal ? '' : '1234, '}1:02.34, add "+" for +2, or DNF. Press Enter to save.`}</p>
     </form>
   )
 }

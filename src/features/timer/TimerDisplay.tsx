@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react'
 import { formatTime } from '../../lib/format'
 import type { Penalty } from '../../lib/types'
 import type { TimerPhase } from './useTimer'
+import '../settings/settings.css'
 
 interface Props {
   phase: TimerPhase
@@ -9,11 +11,11 @@ interface Props {
   inspectionState: Penalty
   precision: 2 | 3
   runningDisplay: 'full' | 'seconds' | 'hidden'
-  /** Last solve result shown while idle (includes penalty) */
   lastResult?: { time: number; penalty: Penalty } | null
-  /** true while inspecting, including holding to start */
   inInspection: boolean
   containerSized?: boolean
+  zeroOutAfterSolve?: boolean
+  timerSize?: number
 }
 
 export function TimerDisplay({
@@ -26,6 +28,8 @@ export function TimerDisplay({
   lastResult,
   inInspection,
   containerSized = false,
+  zeroOutAfterSolve = false,
+  timerSize = 100,
 }: Props) {
   let text: string
   let color = 'text-slate-900 dark:text-slate-100'
@@ -45,7 +49,7 @@ export function TimerDisplay({
             ? 'text-amber-500'
             : 'text-slate-900 dark:text-slate-100'
         : 'text-rose-500'
-  } else if (lastResult && phase !== 'holding' && phase !== 'ready') {
+  } else if (lastResult && !zeroOutAfterSolve && phase !== 'holding' && phase !== 'ready') {
     const { time, penalty } = lastResult
     text = penalty === 'DNF' ? 'DNF' : formatTime(penalty === '+2' ? time + 2000 : time, precision) + (penalty === '+2' ? '+' : '')
     color = 'text-slate-600 dark:text-slate-300'
@@ -58,10 +62,11 @@ export function TimerDisplay({
   if (phase === 'ready') color = 'text-emerald-500'
 
   const decimal = text.match(/^([\d:]+)(\.\d+)(\+?)$/)
+  const scale = timerSize / 100
 
   return (
     <div
-      style={containerSized ? { fontSize: `clamp(1rem, ${Math.min(13, 140 / text.length)}cqw, 8rem)` } : undefined}
+      style={{ '--timer-scale': scale, '--timer-fit': `${140 / text.length}cqw`, ...(containerSized ? { fontSize: `clamp(1rem, ${Math.min(13 * scale, 140 / text.length)}cqw, ${8 * scale}rem)` } : {}) } as CSSProperties}
       className={`timer-digits max-w-full font-mono leading-none font-semibold tabular-nums tracking-tight transition-colors ${containerSized ? '' : phase === 'running' && runningDisplay === 'hidden' ? 'text-4xl sm:text-5xl md:text-6xl' : 'text-[clamp(3.5rem,13vw,8rem)]'} ${color}`}
     >
       {decimal ? <><span>{decimal[1]}</span><span className="timer-fraction">{decimal[2]}</span>{decimal[3] && <span className="timer-fraction">{decimal[3]}</span>}</> : text}

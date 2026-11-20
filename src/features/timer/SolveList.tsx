@@ -7,6 +7,7 @@ import { Modal } from '../../components/Modal'
 import { SolveReplay } from './SolveReplay'
 import type { EventId } from '../../lib/events'
 import { AverageDetailModal } from './AverageDetailModal'
+import { useSettings } from '../../store/settings'
 
 interface Props {
   solves: Solve[]
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function SolveList({ solves, times, precision, event }: Props) {
+  const confirmBeforeDelete = useSettings((s) => s.confirmBeforeDelete)
   const [selected, setSelected] = useState<string | null>(null)
   const mo3 = useMemo(() => rollingAverages(times, 3), [times])
   const ao5 = useMemo(() => rollingAverages(times, 5), [times])
@@ -91,7 +93,7 @@ export function SolveList({ solves, times, precision, event }: Props) {
             const s = solves[i]
             const isBest = Number.isFinite(times[i]) && times[i] === best
             return <tr key={s.id} className={i === solves.length - 1 ? 'solve-row-latest' : ''}>
-              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}<button type="button" className="solve-delete" aria-label={`Delete solve ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => { if (confirm('Delete this solve?')) void db.solves.delete(s.id) }}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
+              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}<button type="button" className="solve-delete" aria-label={`Delete solve ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => { if (!confirmBeforeDelete || confirm('Delete this solve?')) void db.solves.delete(s.id) }}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
               <td><button onClick={() => setSelected(s.id)} className={isBest ? 'solve-pb' : ''} aria-label={`Open solve ${i + 1}: ${formatSolve(s, precision)}${isBest ? ', session best' : ''}`}>
                 {formatSolve(s, precision)}{isBest && <span className="solve-pb-label">PB</span>}
               </button></td>
@@ -133,11 +135,12 @@ function SolveDetailModal({
   event: EventId
   onClose: () => void
 }) {
+  const confirmBeforeDelete = useSettings((s) => s.confirmBeforeDelete)
   const [comment, setComment] = useState(solve.comment ?? '')
   const [showReplay, setShowReplay] = useState(false)
 
   const remove = async () => {
-    if (!confirm('Delete this solve?')) return
+    if (confirmBeforeDelete && !confirm('Delete this solve?')) return
     await db.solves.delete(solve.id)
     onClose()
   }
