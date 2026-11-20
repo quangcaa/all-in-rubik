@@ -23,7 +23,17 @@ export default function App() {
 
   return (
     <Layout>
-      <Suspense fallback={<div className="p-8 text-center text-slate-500">Loading…</div>}>
+      <Suspense
+        fallback={
+          <div className="grid h-full min-h-64 place-items-center" role="status" aria-label="Loading">
+            <span
+              className="size-8 animate-spin rounded-full border-2 border-brand/20 border-t-brand motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <span className="sr-only">Loading…</span>
+          </div>
+        }
+      >
         <Routes>
           <Route path="/" element={<TimerPage />} />
           <Route path="/stats" element={<StatsPage />} />

@@ -48,10 +48,14 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
   return (
     <div className="flex h-full flex-col">
       <div className={`flex h-14 items-center gap-2.5 px-3 ${collapsed ? 'justify-center' : ''}`}>
-        <NavLink to="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
-          <img src="/favicon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
-          {!collapsed && (
-            <span className="truncate text-sm font-semibold tracking-tight">airTimer</span>
+        <NavLink to="/" onClick={onNavigate} aria-label="AIR — All in Rubik" className="flex min-w-0 items-center">
+          {collapsed ? (
+            <img src="/brand/cube-responsive-3x3-color.svg" alt="" width="500" height="580" className="h-8 w-auto shrink-0" />
+          ) : (
+            <>
+              <img src="/brand/air-horizontal-light.svg" alt="" width="613" height="304" className="h-9 w-auto max-w-full object-contain dark:hidden" />
+              <img src="/brand/air-horizontal-dark.svg" alt="" width="613" height="304" className="hidden h-9 w-auto max-w-full object-contain dark:block" />
+            </>
           )}
         </NavLink>
       </div>
@@ -184,9 +188,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <button className="btn-ghost px-2" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <MenuIcon className="h-5 w-5" />
           </button>
-          <NavLink to="/" className="flex items-center gap-2 text-sm font-semibold">
-            <img src="/favicon.svg" alt="" className="h-6 w-6" />
-            airTimer
+          <NavLink to="/" aria-label="AIR — All in Rubik" className="flex min-w-0 items-center">
+            <img src="/brand/air-horizontal-light.svg" alt="" width="613" height="304" className="h-9 w-auto max-w-full object-contain dark:hidden" />
+            <img src="/brand/air-horizontal-dark.svg" alt="" width="613" height="304" className="hidden h-9 w-auto max-w-full object-contain dark:block" />
           </NavLink>
           <NavLink to="/settings" className="btn-ghost ml-auto px-2" aria-label="Settings">
             <SettingsIcon className="h-5 w-5" />

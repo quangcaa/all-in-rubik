@@ -161,7 +161,10 @@ export default function TimerPage() {
   return (
     <div className="timer-page min-h-full min-w-0">
       <header inert={active} className={`timer-page-header ${active ? 'invisible' : ''}`}>
-        <Link className="cube-desk-brand" to="/learn" aria-label="airTimer home"><img src="/favicon.svg" alt="" width="24" height="24" />airTimer</Link>
+        <Link className="cube-desk-brand" to="/learn" aria-label="AIRTimer">
+          <img src="/brand/air-timer-horizontal-light.svg" alt="" width="1123" height="304" className="h-8 w-auto dark:hidden" />
+          <img src="/brand/air-timer-horizontal-dark.svg" alt="" width="1123" height="304" className="hidden h-8 w-auto dark:block" />
+        </Link>
         <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="timer-input-switch" role="group" aria-label="Timer input method">

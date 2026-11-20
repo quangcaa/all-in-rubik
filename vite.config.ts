@@ -10,15 +10,18 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['brand/*.svg', 'brand/*.png'],
       manifest: {
-        name: 'airTimer',
-        short_name: 'airTimer',
+        name: 'AIR — All in Rubik',
+        short_name: 'AIR',
         description: 'Bấm giờ Rubik, học công thức CFOP và luyện tập',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
