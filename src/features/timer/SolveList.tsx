@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { db } from '../../db/db'
 import { formatDate, formatSolve, formatTime, formatAverage } from '../../lib/format'
 import type { Penalty, Solve } from '../../lib/types'
@@ -17,6 +17,7 @@ interface Props {
 
 export function SolveList({ solves, times, precision, event }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
+  const mo3 = useMemo(() => rollingAverages(times, 3), [times])
   const ao5 = useMemo(() => rollingAverages(times, 5), [times])
   const ao12 = useMemo(() => rollingAverages(times, 12), [times])
   const best = useMemo(() => Math.min(...times.filter((t) => t !== Infinity)), [times])
@@ -27,10 +28,27 @@ export function SolveList({ solves, times, precision, event }: Props) {
   const [filter, setFilter] = useState<'all' | 'DNF' | '+2' | 'notes'>('all')
   const [sort, setSort] = useState<'newest' | 'oldest' | 'fastest'>('newest')
   const [average, setAverage] = useState<{ end: number; n: number } | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const closeSearch = () => {
+    setQuery('')
+    setSearchOpen(false)
+    searchButton.current?.focus()
+  }
   const rows = useMemo(() => {
-    const indices = solves.map((_, i) => i).filter((i) => filter === 'all' || (filter === 'notes' ? !!solves[i].comment : solves[i].penalty === filter))
+    const text = query.trim()
+    const pattern = new RegExp(text.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'), 'i')
+    const indices = solves.map((_, i) => i).filter((i) => {
+      const solve = solves[i]
+      if (filter !== 'all' && (filter === 'notes' ? !solve.comment : solve.penalty !== filter)) return false
+      if (!text) return true
+      if (/^#\d+$/.test(text)) return i + 1 === Number(text.slice(1))
+      return [String(i + 1), formatSolve(solve, precision), solve.penalty === 'none' ? 'OK' : solve.penalty, solve.scramble, solve.comment ?? '', formatDate(solve.createdAt)].some((value) => pattern.test(value))
+    })
     return indices.sort((a, b) => sort === 'oldest' ? a - b : sort === 'fastest' ? times[a] - times[b] || b - a : b - a)
-  }, [solves, times, filter, sort])
+  }, [solves, times, filter, sort, query, precision])
   const visible = rows
   const latest = solves[solves.length - 1]
   const dnfCount = solves.filter((s) => s.penalty === 'DNF').length
@@ -52,25 +70,34 @@ export function SolveList({ solves, times, precision, event }: Props) {
         <button className="solve-latest" onClick={() => setSelected(latest.id)} title="Open latest solve">Latest <strong>{formatSolve(latest, precision)}</strong></button>
         <div role="group" aria-label="Latest solve penalty">{(['none', '+2', 'DNF'] as Penalty[]).map((p) => <button key={p} aria-pressed={latest.penalty === p} onClick={() => setPenalty(latest.id, p)}>{p === 'none' ? 'OK' : p}</button>)}</div>
       </div>}
+      {searchOpen && <div id="solve-search" className="solve-search" role="search" aria-label="Search current session" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch() } }} onKeyUp={(e) => e.stopPropagation()}>
+        <label className="sr-only" htmlFor="solve-search-input">Search solves in current session</label>
+        <input ref={searchInput} id="solve-search-input" type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Time, #solve, notes, scramble…" aria-describedby="solve-search-help solve-search-count" />
+        <button type="button" onClick={() => { setQuery(''); searchInput.current?.focus() }} disabled={!query} aria-label="Clear solve search">Clear</button>
+        <button type="button" onClick={closeSearch} aria-label="Close solve search">Close</button>
+        <div className="solve-search-meta">
+          <span id="solve-search-help" className="solve-search-help">Use * or ? as wildcards.</span>
+          <span id="solve-search-count" className="solve-search-help" role="status">{rows.length} of {solves.length} solves</span>
+        </div>
+      </div>}
       <div className="solve-table-scroll">
         <table className="solve-table">
-          <thead><tr><th scope="col"><svg className="solve-number-icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><span className="sr-only">Solve number</span></th><th scope="col">Time</th><th scope="col">ao5</th><th scope="col">ao12</th><th scope="col" className="solve-actions-heading"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col"><button ref={searchButton} type="button" className="solve-search-toggle" aria-label="Search solves" aria-expanded={searchOpen} aria-controls={searchOpen ? 'solve-search' : undefined} onClick={() => { if (searchOpen) closeSearch(); else setSearchOpen(true) }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><svg className="solve-number-icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg></button><span className="sr-only">Solve number</span></th><th scope="col">Time</th><th scope="col">mo3</th><th scope="col">ao5</th><th scope="col">ao12</th></tr></thead>
           <tbody>{visible.map((i) => {
             const s = solves[i]
             const isBest = Number.isFinite(times[i]) && times[i] === best
             return <tr key={s.id} className={i === solves.length - 1 ? 'solve-row-latest' : ''}>
-              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}</td>
+              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}<button type="button" className="solve-delete" aria-label={`Delete solve ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => { if (confirm('Delete this solve?')) void db.solves.delete(s.id) }}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
               <td><button onClick={() => setSelected(s.id)} className={isBest ? 'solve-pb' : ''} aria-label={`Open solve ${i + 1}: ${formatSolve(s, precision)}${isBest ? ', session best' : ''}`}>
                 {formatSolve(s, precision)}{isBest && <span className="solve-pb-label">PB</span>}
               </button></td>
-              {[{ n: 5, value: ao5[i] }, { n: 12, value: ao12[i] }].map(({ n, value }) => <td className="cube-solve-average" key={n}><button disabled={Number.isNaN(value)} onClick={() => setAverage({ end: i, n })} aria-label={`View ao${n} ending at solve ${i + 1}: ${formatAverage(value, precision)}`}>{formatAverage(value, precision)}</button></td>)}
-              <td className="cube-solve-actions">{(['+2', 'DNF'] as Penalty[]).map((p) => <button key={p} aria-label={`${p} for solve ${i + 1}`} aria-pressed={s.penalty === p} onClick={() => setPenalty(s.id, s.penalty === p ? 'none' : p)}>{p}</button>)}<button className="solve-delete" aria-label={`Delete solve ${i + 1}`} onClick={() => { if (confirm('Delete this solve?')) void db.solves.delete(s.id) }}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
+              {[{ n: 3, value: mo3[i] }, { n: 5, value: ao5[i] }, { n: 12, value: ao12[i] }].map(({ n, value }) => <td className="cube-solve-average" key={n}><button disabled={Number.isNaN(value)} onClick={() => setAverage({ end: i, n })} aria-label={`View ${n === 3 ? 'mo3' : `ao${n}`} ending at solve ${i + 1}: ${formatAverage(value, precision)}`}>{formatAverage(value, precision)}</button></td>)}
             </tr>
           })}</tbody>
         </table>
-        {rows.length === 0 && <div className="solve-empty"><strong>{solves.length ? 'No matching solves' : 'Your first solve starts here'}</strong><p>{solves.length ? 'Try a different filter to see more results.' : 'Hold Space to start. Every result is saved here.'}</p>{solves.length > 0 && <button onClick={() => { setFilter('all') }}>Show all solves</button>}</div>}
+        {rows.length === 0 && <div className="solve-empty"><strong>{query.trim() ? 'No solves match your search' : solves.length ? 'No matching solves' : 'Your first solve starts here'}</strong><p>{query.trim() ? 'Try a different search or filter in this session.' : solves.length ? 'Try a different filter to see more results.' : 'Hold Space to start. Every result is saved here.'}</p>{(solves.length > 0 || query.trim()) && <button onClick={() => { setFilter('all'); setQuery('') }}>Show all solves</button>}</div>}
       </div>
-      {average && <AverageDetailModal title={`ao${average.n} · #${average.end - average.n + 2}–#${average.end + 1}`} solves={solves.slice(average.end - average.n + 1, average.end + 1)} precision={precision} onClose={() => setAverage(null)} />}
+      {average && <AverageDetailModal title={`${average.n === 3 ? 'mo3' : `ao${average.n}`} · #${average.end - average.n + 2}–#${average.end + 1}`} solves={solves.slice(average.end - average.n + 1, average.end + 1)} value={average.n === 3 ? mo3[average.end] : undefined} precision={precision} onClose={() => setAverage(null)} />}
       {selectedSolve && (
         <SolveDetailModal
           key={selectedSolve.id}
