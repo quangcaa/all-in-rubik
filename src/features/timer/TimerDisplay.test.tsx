@@ -36,4 +36,20 @@ describe('timer display preferences', () => {
     expect(render({ timerSize: 60, containerSized: true })).toContain('--timer-scale:0.6')
     expect(render({ containerSized: true })).toContain('font-size:clamp(')
   })
+  it('keeps minutes and hours readable with a separate fractional readout', () => {
+    expect(text({ phase: 'running', elapsed: 61234, precision: 3 })).toBe('1:01.234')
+    expect(text({ phase: 'running', elapsed: 3661234, precision: 3 })).toBe('1:01:01.234')
+    expect(render({ phase: 'running', elapsed: 61234, precision: 3 }))
+      .toContain('<span>1:01</span><span class="timer-fraction">.234</span>')
+  })
+  it('preserves hold, ready, and inspection warning colors', () => {
+    expect(render({ phase: 'holding' })).toContain('text-rose-500')
+    expect(render({ phase: 'ready' })).toContain('text-emerald-500')
+    expect(render({ phase: 'inspecting', inspectionLeft: 6000 })).toContain('text-amber-500')
+    expect(render({ phase: 'inspecting', inspectionLeft: 4000 })).toContain('text-rose-500')
+  })
+  it('keeps status labels as plain text rather than fractional digits', () => {
+    expect(render({ lastResult: { time: 12340, penalty: 'DNF' } })).not.toContain('timer-fraction')
+    expect(render({ phase: 'running', runningDisplay: 'hidden' })).not.toContain('timer-fraction')
+  })
 })

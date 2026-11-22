@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "./components/modal.css";
 
+@font-face {
+  font-family: "AIR Competition";
+  src: url("./assets/fonts/dseg7-classic-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+002E, U+0030-003A;
+}
+
 /* Class-based themes also apply to portals outside the timer page. */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -11,6 +20,8 @@ html { font-size: 112.5%; }
     "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
     Consolas, monospace;
+  --font-timer: "AIR Competition", "JetBrains Mono Variable", monospace;
+  --color-timer-ready: #22c55e;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -393,10 +404,19 @@ select option {
 .cube-desk-clock { flex: 1; justify-content: center; width: min(100%, 800px); display: flex; flex-direction: column; }
 .cube-desk-clock > div { min-height: 0; }
 .cube-desk-clock .no-select { gap: 16px; padding: 16px 0; }
-.timer-digits { font-family: var(--font-sans); font-feature-settings: "tnum" 1, "zero" 0; }
-.cube-desk-clock .font-mono.leading-none { font-size: clamp(4rem, 11vw, 9rem) !important; color: var(--timer-ink); font-weight: 400; letter-spacing: 0; }
+.timer-digits, .smart-timer-digits {
+  font-family: var(--font-timer);
+  font-weight: 700;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+.cube-desk-clock .font-mono.leading-none { font-size: clamp(4rem, 11vw, 9rem) !important; color: var(--timer-ink); }
 .cube-desk-clock .font-mono.text-rose-500 { color: #ed5555; }
-.cube-desk-clock .font-mono.text-emerald-500 { color: var(--app-accent); }
+.timer-digits.text-emerald-500,
+.cube-desk-clock .font-mono.text-emerald-500 { color: var(--color-timer-ready); }
 .cube-desk-clock .timer-state-label, .cube-desk-clock .timer-start-hint, .cube-desk-clock .no-select > div.flex { display: none; }
 .cube-desk-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; height: clamp(200px, 24vh, 280px); margin: 0 8px 8px; border: 1px solid var(--timer-border); border-radius: 0; overflow: hidden; }
 .cube-desk-panels > section { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
@@ -405,7 +425,7 @@ select option {
 .cube-desk-preview > div { padding: 8px; }
 .cube-desk-preview twisty-player { color-scheme: inherit; }
 .cube-desk-solves .solve-summary, .cube-desk-solves .solve-tools, .cube-desk-solves .solve-quick-edit, .cube-desk-solves .solve-pb-label { display: none; }
-.timer-fraction { font-size: 0.62em; }
+.timer-fraction { font-size: 0.72em; }
 .cube-desk-clock .timer-digits { white-space: nowrap; }
 .cube-desk-scramble .scramble-text-action,
 .cube-desk-scramble .scramble-text-action:hover,
