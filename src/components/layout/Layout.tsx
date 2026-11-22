@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Modal } from '../Modal'
+import { NavigationDrawerContext } from './navigationDrawer'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
 import { useFocusMode } from './focusMode'
@@ -146,7 +148,14 @@ export function Layout({ children }: { children: ReactNode }) {
     setMobileOpen(false)
   }, [location.pathname])
 
-  if (location.pathname === '/') return <main className="h-full overflow-auto">{children}</main>
+  if (location.pathname === '/') return (
+    <NavigationDrawerContext.Provider value={{ open: mobileOpen, openDrawer: () => setMobileOpen(true) }}>
+      <main inert={mobileOpen} className="h-full overflow-auto">{children}</main>
+      {mobileOpen && <Modal open onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
+        <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
+      </Modal>}
+    </NavigationDrawerContext.Provider>
+  )
 
   return (
     <div className="flex h-full overflow-hidden">

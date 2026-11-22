@@ -7,12 +7,13 @@ interface Props {
   manual?: boolean
   fontSize: number
   canPrev: boolean
+  focused?: boolean
   onPrev: () => void
   onNext: () => void
   onSetCustom: (s: string) => void
 }
 
-export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPrev, onPrev, onNext, onSetCustom }: Props) {
+export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPrev, focused = false, onPrev, onNext, onSetCustom }: Props) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
@@ -25,7 +26,7 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   }, [draft, onSetCustom])
 
   useEffect(() => {
-    if (!editing) return
+    if (!editing || focused) return
     const handlePointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && !editorRef.current?.contains(event.target)) {
         save()
@@ -33,9 +34,9 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
     }
     document.addEventListener('pointerdown', handlePointerDown)
     return () => document.removeEventListener('pointerdown', handlePointerDown)
-  }, [editing, save])
+  }, [editing, focused, save])
 
-  const longScramble = (editing ? draft : scramble ?? '').trim().split(/\s+/).length > 60
+  const longScramble = (editing && !focused ? draft : scramble ?? '').trim().split(/\s+/).length > 60
   const scrambleStyle = {
     fontFamily: '"Roboto Mono Variable", monospace',
     fontWeight: 400,
@@ -51,7 +52,7 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
     setTimeout(() => setCopied(false), 1200)
   }
 
-  if (editing) {
+  if (editing && !focused) {
     return (
       <form
         ref={editorRef}
@@ -102,27 +103,29 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
       >
         {error ? <span role="alert" className="text-rose-400">{error}</span> : manual && !loading && !scramble ? <span>Use Edit to enter your scramble</span> : loading || !scramble ? <span className="text-slate-400 dark:text-slate-500">Generating scramble…</span> : scramble.trim().split(/\s+/).map((move, index) => <span key={index} className="inline-block whitespace-nowrap">{move}{'\u00a0'}</span>)}
       </p>
-      <div className="mt-1 flex items-center justify-center gap-0.5">
-        <TinyButton onClick={onPrev} disabled={!canPrev} label="Previous scramble">
+      {(!focused || error) && <div className="mt-1 flex items-center justify-center gap-0.5">
+        {!focused && <TinyButton onClick={onPrev} disabled={!canPrev} label="Previous scramble">
           <path d="m12 19-7-7 7-7M5 12h14" />
-        </TinyButton>
+        </TinyButton>}
         <TinyButton onClick={onNext} label="Next scramble">
           <path d="m12 5 7 7-7 7M5 12h14" />
         </TinyButton>
-        <TinyButton onClick={copy} disabled={!scramble} label={copied ? 'Copied' : 'Copy scramble'}>
-          {copied ? <path d="m5 12 4 4L19 6" /> : <><rect x="9" y="9" width="12" height="12" rx="1" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>}
-        </TinyButton>
-        <TinyButton
-          onClick={() => {
-            setDraft(scramble ?? '')
-            setEditing(true)
-          }}
-          label="Edit scramble"
-        >
-          <path d="m16 3 5 5M4 20l4-1L21 6a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
-        </TinyButton>
-        <span className="sr-only" role="status">{copied ? 'Scramble copied' : ''}</span>
-      </div>
+        {!focused && <>
+          <TinyButton onClick={copy} disabled={!scramble} label={copied ? 'Copied' : 'Copy scramble'}>
+            {copied ? <path d="m5 12 4 4L19 6" /> : <><rect x="9" y="9" width="12" height="12" rx="1" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>}
+          </TinyButton>
+          <TinyButton
+            onClick={() => {
+              setDraft(scramble ?? '')
+              setEditing(true)
+            }}
+            label="Edit scramble"
+          >
+            <path d="m16 3 5 5M4 20l4-1L21 6a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
+          </TinyButton>
+          <span className="sr-only" role="status">{copied ? 'Scramble copied' : ''}</span>
+        </>}
+      </div>}
     </div>
   )
 }

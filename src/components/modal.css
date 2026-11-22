@@ -34,6 +34,13 @@
   line-height: 1.5;
   animation: modal-enter 160ms var(--dialog-ease) both;
 }
+.modal-backdrop.modal-drawer { justify-content: flex-start; padding: 0; }
+.modal-drawer .modal-surface { width: min(288px, calc(100vw - 32px)); height: 100dvh; max-height: 100dvh; border-width: 0 1px 0 0; animation-name: drawer-enter; }
+.modal-drawer .modal-surface .modal-body { display: flex; flex: 1; flex-direction: column; padding: 0; }
+.modal-drawer .modal-body > div { min-height: 0; flex: 1; }
+.modal-backdrop.modal-drawer[data-state=closing] .modal-surface { animation-name: drawer-exit; }
+@keyframes drawer-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes drawer-exit { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 .dark .modal-surface { --dialog-danger: #fb7185; }
 .modal-surface:has(.solve-detail) { max-width: 608px; }
 .modal-surface.modal-wide { max-width: 800px; }

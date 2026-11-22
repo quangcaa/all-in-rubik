@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigationDrawer } from '../../components/layout/navigationDrawer'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
@@ -7,7 +7,6 @@ import { useModalCount } from '../../components/Modal'
 import { confirmDialog } from '../../components/dialogs'
 import { eventInfo } from '../../lib/events'
 import { TypingInput } from './typing-input'
-import { SmartCubeVisual } from '../bluetooth/smart-cube-visual'
 import type { Penalty, Solve } from '../../lib/types'
 import { useCurrentSession } from './useCurrentSession'
 import { useTimer } from './useTimer'
@@ -25,6 +24,7 @@ import { TimerWorkspace } from './TimerWorkspace'
 import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
+import { TimerActionsMenu } from './TimerActionsMenu'
 
 /** WCA inspection alerts: announce "8 seconds" / "12 seconds", fall back to a beep */
 function inspectionAlert(second: 8 | 12) {
@@ -49,11 +49,14 @@ function inspectionAlert(second: 8 | 12) {
 }
 
 export default function TimerPage() {
+  const navigation = useNavigationDrawer()
   const settings = useSettings()
   const { sessions, session, solves, times, setCurrent } = useCurrentSession()
   const event = session?.event ?? '333'
   const modalOpen = useModalCount((s) => s.count > 0)
   const setFocus = useFocusMode((s) => s.setFocus)
+  const manualFocus = useFocusMode((s) => s.manualFocus)
+  const setManualFocus = useFocusMode((s) => s.setManualFocus)
   // Scramble history for the current event so "Prev" works
   const [history, setHistory] = useState<string[]>([])
   const [index, setIndex] = useState(-1)
@@ -179,6 +182,17 @@ export default function TimerPage() {
     setFocus(active)
     return () => setFocus(false)
   }, [active, setFocus])
+  useEffect(() => {
+    const onFocusKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || modalOpen || active || saving || unsaved || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="menu"]')) return
+      e.preventDefault()
+      setManualFocus(!manualFocus)
+    }
+    window.addEventListener('keydown', onFocusKey)
+    return () => window.removeEventListener('keydown', onFocusKey)
+  }, [active, saving, unsaved, modalOpen, manualFocus, setManualFocus])
   const displayedResultRef = useRef<{ sessionId: string | undefined; solve: Solve | undefined }>({ sessionId: undefined, solve: undefined })
   const latestSolve = solves[solves.length - 1]
   if (displayedResultRef.current.sessionId !== session?.id) {
@@ -214,21 +228,24 @@ export default function TimerPage() {
   }, [lastSolve, modalOpen, active, saving, unsaved, settings.confirmBeforeDelete])
 
   return (
-    <div className="timer-page min-h-full min-w-0">
-      <header inert={active || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
-        <Link className="cube-desk-brand" to="/learn" aria-label="AIRTimer">
-          <img src="/brand/air-timer-horizontal-light.svg" alt="" width="1123" height="304" className="h-8 w-auto dark:hidden" />
-          <img src="/brand/air-timer-horizontal-dark.svg" alt="" width="1123" height="304" className="hidden h-8 w-auto dark:block" />
-        </Link>
+    <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
+      {manualFocus && <button type="button" className="timer-focus-exit" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
+      <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
+        <div className="timer-brand-group">
+          <button type="button" className="timer-platform-brand" onClick={navigation.openDrawer} aria-label="AIR — Open navigation" aria-haspopup="dialog" aria-expanded={navigation.open} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
+            <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
+          </button>
+          <span className="timer-product-brand text-sm font-semibold">AIRTimer</span>
+        </div>
         <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
         <div className="flex flex-wrap items-center gap-2">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
+          <TimerActionsMenu />
         </div>
-        <nav className="cube-desk-nav" aria-label="Main navigation"><Link to="/stats">Statistics</Link><Link to="/learn">Learn</Link><Link to="/settings">Settings</Link></nav>
       </header>
-      <TimerWorkspace active={active} busy={saving || !!unsaved} widgets={{
-        scramble: <div className="p-4"><ScrambleBar scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={settings.scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
+      <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} widgets={{
+        scramble: <div className="p-4"><ScrambleBar focused={manualFocus} scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={settings.scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
           {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
             <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
@@ -237,23 +254,19 @@ export default function TimerPage() {
             </div>}
           </div>}
           {mode === 'typing' && <TypingInput disabled={!session || modalOpen || !scrambleReady || saving || !!unsaved} precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
-          {hardwareMode && <div className="hardware-timer timer-mode-content">
-            <TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed}
+          {hardwareMode && <div className={`hardware-timer timer-mode-content${mode === 'smarttimer' ? ' smart-timer' : ''}`}>
+            <div className={mode === 'smarttimer' ? 'smart-time-panel' : 'w-full'}><TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed}
               inspectionLeft={hardware.inspectionLeft} inspectionState={hardware.inspectionState}
               inInspection={hardware.inInspection} precision={settings.precision} runningDisplay={settings.runningDisplay}
-              lastResult={displaySolve ?? null} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
-            <div inert={active} className={active ? 'invisible' : ''}>
-              <HardwareTimerControls mode={mode as 'stackmat' | 'smarttimer'} status={hardware.status}
+              lastResult={displaySolve ?? null} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} /></div>
+            <div inert={active} className={mode === 'smarttimer' ? 'smart-device-slot' : active ? 'invisible' : ''}>
+              <HardwareTimerControls mode={mode as 'stackmat' | 'smarttimer'} status={hardware.status} phase={hardware.phase}
                 locked={active || modalOpen || saving || !!unsaved || !scrambleReady}
                 notice={hardware.notice} error={hardware.error} inspection={inspectionEnabled}
                 onInspection={hardware.startInspection} onConnect={hardware.connect} onDisconnect={hardware.disconnect} />
             </div>
           </div>}
           {mode === 'smartcube' && <div className="smart-timer timer-mode-content">
-            <div className="smart-device-panel" inert={active}>
-              <SmartCubeVisual />
-              <SmartCubeConnect compact confirmSolved locked={active || modalOpen || saving || !!unsaved} />
-            </div>
             <div className="smart-time-panel">
               <TimerDisplay containerSized phase={smart.phase === 'running' ? 'running' : smart.phase === 'ready' ? 'ready' : 'idle'} elapsed={smart.elapsed} inspectionLeft={0} inspectionState="none" precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ?? null} inInspection={false} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
               {(!smartCompatible || smart.notice) && <p className="timer-mode-hint" role="status">
@@ -269,6 +282,9 @@ export default function TimerPage() {
                 <button className="timer-mode-button" disabled={modalOpen || saving || !!unsaved} onClick={smart.forceReady}>Skip scramble check</button>
               </>}
               {smart.targetError && smartCompatible && <p className="timer-mode-error" role="alert">{smart.targetError}</p>}
+            </div>
+            <div className="smart-device-slot" inert={active}>
+              <SmartCubeConnect compact confirmSolved locked={active || modalOpen || saving || !!unsaved} />
             </div>
           </div>}
           {saving && <p className="timer-mode-hint" role="status">Saving solve...</p>}

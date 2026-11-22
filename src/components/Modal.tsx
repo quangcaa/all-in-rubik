@@ -8,7 +8,7 @@ const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disa
 const exitDuration = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 140
 let previousOverflow = ''
 
-export function Modal({ open, onClose, onExited, title, children, wide, headerActions, closeDisabled = false }: {
+export function Modal({ open, onClose, onExited, title, children, wide, headerActions, closeDisabled = false, variant = 'dialog' }: {
   open: boolean
   onClose: () => void | Promise<void>
   onExited?: () => void
@@ -17,6 +17,7 @@ export function Modal({ open, onClose, onExited, title, children, wide, headerAc
   wide?: boolean
   headerActions?: ReactNode
   closeDisabled?: boolean
+  variant?: 'dialog' | 'drawer'
 }) {
   useModalCount((s) => s.count)
   const titleId = useId()
@@ -91,7 +92,7 @@ export function Modal({ open, onClose, onExited, title, children, wide, headerAc
 
   if (!present) return null
   return createPortal(
-    <div className="modal-backdrop" data-state={open ? 'open' : 'closing'} style={{ zIndex: 100 + Math.max(0, stack.indexOf(token)) }} onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose() }}>
+    <div className={`modal-backdrop${variant === 'drawer' ? ' modal-drawer' : ''}`} data-state={open ? 'open' : 'closing'} style={{ zIndex: 100 + Math.max(0, stack.indexOf(token)) }} onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose() }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={closeDisabled || undefined} tabIndex={-1} className={`modal-surface ${wide ? 'modal-wide' : ''}`}>
         <header className="modal-header">
           <h2 id={titleId}>{title ?? 'Dialog'}</h2>

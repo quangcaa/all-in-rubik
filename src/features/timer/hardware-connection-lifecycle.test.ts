@@ -14,11 +14,35 @@ function bluetooth() {
     getPrimaryService: vi.fn(async () => service), disconnect: vi.fn(),
   }
   const device = Object.assign(new EventTarget(), { gatt: server })
-  vi.stubGlobal('navigator', { bluetooth: { requestDevice: vi.fn(async () => device) } })
-  return { characteristic, service, server, device }
+  const requestDevice = vi.fn(async () => device)
+  vi.stubGlobal('navigator', { bluetooth: { requestDevice } })
+  return { characteristic, service, server, device, requestDevice }
 }
 
 describe('hardware connection resources', () => {
+  it('returns no connection when the Bluetooth chooser is cancelled and allows retrying', async () => {
+    const { requestDevice, server } = bluetooth()
+    requestDevice.mockRejectedValueOnce(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'))
+    await expect(connectBluetoothTimer(() => {})).resolves.toBeNull()
+    expect(server.connect).not.toHaveBeenCalled()
+    const connection = await connectBluetoothTimer(() => {})
+    expect(connection).not.toBeNull()
+    await connection?.disconnect()
+  })
+  it('preserves Bluetooth chooser permission failures', async () => {
+    const { requestDevice } = bluetooth()
+    const error = new DOMException('Bluetooth permission denied', 'SecurityError')
+    requestDevice.mockRejectedValueOnce(error)
+    await expect(connectBluetoothTimer(() => {})).rejects.toBe(error)
+  })
+  it.each(['service', 'characteristic'] as const)('preserves GATT NotFoundError for a missing %s', async (missing) => {
+    const { server, service } = bluetooth()
+    const error = new DOMException(`Missing ${missing}`, 'NotFoundError')
+    if (missing === 'service') server.getPrimaryService.mockRejectedValueOnce(error)
+    else service.getCharacteristic.mockRejectedValueOnce(error)
+    await expect(connectBluetoothTimer(() => {})).rejects.toBe(error)
+    expect(server.disconnect).toHaveBeenCalled()
+  })
   it('disconnects GATT after a failed service handshake', async () => {
     const { server } = bluetooth()
     server.getPrimaryService.mockRejectedValueOnce(new Error('Missing service'))
@@ -28,9 +52,10 @@ describe('hardware connection resources', () => {
   it('awaits notifications and closes only once on explicit disconnect', async () => {
     const { characteristic, server } = bluetooth()
     const connection = await connectBluetoothTimer(() => {})
+    expect(connection).not.toBeNull()
     expect(characteristic.startNotifications).toHaveBeenCalledOnce()
-    await connection.disconnect()
-    await connection.disconnect()
+    await connection!.disconnect()
+    await connection!.disconnect()
     expect(characteristic.stopNotifications).toHaveBeenCalledOnce()
     expect(server.disconnect).toHaveBeenCalledOnce()
   })
@@ -53,9 +78,10 @@ describe('hardware connection resources', () => {
     const { device } = bluetooth()
     const emit = vi.fn()
     const connection = await connectBluetoothTimer(emit)
+    expect(connection).not.toBeNull()
     device.dispatchEvent(new Event('gattserverdisconnected'))
     expect(emit).toHaveBeenCalledWith({ type: 'disconnect' })
-    await connection.disconnect()
+    await connection!.disconnect()
   })
   it('closes audio context after denied microphone permission', async () => {
     const close = vi.fn(async () => {})

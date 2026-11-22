@@ -91,6 +91,14 @@ export function MenuIcon(props: IconProps) {
   )
 }
 
+export function ChevronDownIcon(props: IconProps) {
+  return <Base {...props}><path d="m6 9 6 6 6-6" /></Base>
+}
+
+export function FullscreenIcon(props: IconProps) {
+  return <Base {...props}><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" /></Base>
+}
+
 export function ChevronLeftIcon(props: IconProps) {
   return (
     <Base {...props}>

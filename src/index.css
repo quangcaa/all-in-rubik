@@ -358,7 +358,11 @@ select option {
   color: var(--timer-ink);
 }
 .timer-page-header { flex-shrink: 0; padding: 8px 12px; gap: 16px; min-height: 48px; border: 0; }
-.cube-desk-brand { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.timer-brand-group { display: flex; align-items: center; gap: 0; min-width: 0; }
+.timer-platform-brand { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px; flex-shrink: 0; cursor: pointer; }
+.timer-platform-brand:hover { background: var(--timer-surface); }
+.timer-product-brand { display: inline-flex; align-items: center; }
+.timer-product-brand img { max-width: 100%; object-fit: contain; }
 .timer-page-header > div:nth-child(2) { flex: 0 1 auto; }
 .navbar-dropdown-trigger {
   display: inline-flex;
@@ -428,8 +432,22 @@ select option {
 }
 .timer-page-header .btn-ghost { color: var(--timer-muted); font-size: 0.75rem; }
 .timer-page-header > div:nth-child(3) { margin-left: auto; }
-.cube-desk-nav { display: flex; gap: 12px; font-size: 0.75rem; color: var(--timer-muted); }
-.cube-desk-nav a:hover { color: var(--timer-ink); }
+.timer-actions-trigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; width: 32px; height: 32px; border: 1px solid var(--timer-border); background: var(--timer-bg); color: var(--timer-muted); cursor: pointer; }
+.timer-actions-trigger:hover, .timer-actions-trigger[aria-expanded=true] { color: var(--timer-ink); background: var(--timer-surface); }
+.timer-actions-trigger:focus-visible, .timer-actions-menu :focus-visible { outline: 1px solid var(--app-accent); outline-offset: -1px; }
+.timer-actions-menu { position: fixed; z-index: 100; width: 190px; overflow: auto; padding: 4px; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-ink); font-size: 12px; }
+.timer-actions-menu > button, .timer-actions-menu > a { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 4px 8px; text-align: left; cursor: pointer; }
+.timer-actions-menu > button:hover, .timer-actions-menu > a:hover, .timer-actions-menu :focus { background: var(--app-surface-raised); }
+.timer-actions-menu svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--app-muted); }
+.timer-actions-check { margin-left: auto; color: var(--app-accent); }
+.timer-actions-error { max-width: 14rem; font-size: 12px; color: var(--timer-muted); }
+.timer-focus-exit { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 40; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--timer-muted); cursor: pointer; }
+.timer-focus-exit:hover { background: var(--timer-surface); color: var(--timer-ink); }
+.cube-desk-focused .cube-desk-panels { display: none; }
+@media (pointer: coarse) {
+  .timer-actions-trigger { height: 44px; flex-basis: 44px; width: 44px; }
+  .timer-actions-menu > button, .timer-actions-menu > a, .timer-focus-exit { min-height: 44px; }
+}
 .cube-desk { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 48px); }
 .cube-desk-stage { flex: 1; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px 24px 24px; }
 .cube-desk-scramble { align-self: stretch; width: 100%; }
@@ -485,25 +503,58 @@ select option {
 .typing-timer:has(.typing-numpad:not([hidden])) .typing-actions { display: none; }
 .timer-mode-error, .timer-save-error { color: var(--color-rose-500); text-align: center; font-size: 0.75rem; }
 .timer-save-error { display: grid; justify-items: center; gap: 12px; padding: 16px; }
-.smart-timer { gap: 32px; }
-.smart-device-panel { flex: 0 0 12rem; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.smart-device-panel > div:last-child { justify-content: center; gap: 8px; }
-.smart-device-panel .btn-ghost, .smart-device-panel .btn-primary { min-height: 44px; font-size: 0.75rem; padding: 8px 12px; }
-.smart-device-panel .chip { font-size: 0.625rem; }
-.smart-device-panel .font-medium { width: 100%; }
-.smart-cube-visual { width: 12rem; height: 10rem; }
-.smart-cube-visual.is-disconnected { opacity: 0.45; filter: grayscale(1); }
-.smart-time-panel { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 16px; container-type: inline-size; }
+.smart-timer, .hardware-timer.smart-timer { flex-direction: row; width: min(100%, 42rem); align-self: center; gap: 24px; padding-inline: 16px; }
+.smart-device-slot { flex: 1; min-width: 0; }
+.smart-device-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.smart-device-grid { display: grid; grid-template-columns: minmax(0, auto) 44px; align-items: center; justify-items: center; column-gap: 8px; row-gap: 6px; }
+.smart-device-visual { grid-column: 1; grid-row: 1; }
+.smart-device-controls { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.smart-device-status { width: 28px; height: 28px; display: grid; place-items: center; color: var(--timer-muted); }
+.smart-device-status svg { width: 20px; height: 20px; }
+.smart-device-status.is-connected { color: var(--app-accent); }
+.smart-device-status.is-connecting { color: var(--color-amber-500); }
+.smart-device-battery { color: var(--timer-muted); font-size: 0.625rem; font-variant-numeric: tabular-nums; }
+.smart-device-battery.is-low { color: var(--color-rose-500); }
+.smart-device-options { position: relative; }
+.smart-device-options summary { display: grid; place-items: center; width: 44px; height: 44px; list-style: none; cursor: pointer; color: var(--timer-muted); font-size: 1.5rem; line-height: 1; border-radius: 6px; }
+.smart-device-options summary::-webkit-details-marker { display: none; }
+.smart-device-options summary:hover, .smart-device-options[open] summary { color: var(--timer-ink); background: var(--app-surface-raised); }
+.smart-device-options summary:focus-visible, .smart-device-menu button:focus-visible, .smart-device-driver:focus-visible, .smart-device-connect:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.smart-device-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; width: min(15rem, 70vw); padding: 6px; border: 1px solid var(--timer-border); border-radius: 8px; background: var(--timer-surface); box-shadow: 0 8px 24px #0002; text-align: left; }
+.smart-device-menu-label { padding: 8px 10px; color: var(--timer-muted); font-size: 0.6875rem; overflow-wrap: anywhere; }
+.smart-device-menu button { min-height: 44px; padding: 8px 10px; border-radius: 4px; color: var(--timer-ink); text-align: left; font-size: 0.75rem; }
+.smart-device-menu button:hover:not(:disabled) { background: var(--app-surface-raised); }
+.smart-device-menu button:disabled, .smart-device-driver:disabled { opacity: 0.4; cursor: not-allowed; }
+.smart-device-action { grid-column: 1; display: flex; flex-direction: column; align-items: center; }
+.smart-device-connect { border-color: transparent; background: var(--app-surface-raised); border-radius: 6px; padding-inline: 20px; }
+.smart-device-driver { min-height: 44px; padding: 6px 4px; color: var(--timer-muted); font-size: 0.625rem; }
+.smart-device-driver:hover:not(:disabled) { color: var(--timer-ink); text-decoration: underline; }
+.smart-cube-visual { width: clamp(6rem, 20cqw, 10rem); height: clamp(6rem, 20cqw, 10rem); }
+.smart-cube-visual twisty-player { width: 100%; height: 100%; }
+.smart-cube-visual.is-disconnected, .smart-timer-visual.is-disconnected { opacity: 0.45; filter: grayscale(1); }
+.smart-timer-visual { width: 9rem; max-width: 100%; fill: none; stroke: var(--timer-muted); transition: filter 300ms, opacity 300ms; }
+.smart-timer-pad { transition: stroke 150ms; }
+.smart-timer-visual.phase-holding .smart-timer-pad { stroke: var(--color-amber-500); }
+.smart-timer-visual.phase-ready .smart-timer-pad { stroke: var(--color-timer-ready); }
+.smart-timer-running { fill: var(--app-accent); stroke: none; }
+.smart-time-panel { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 12px; container-type: inline-size; }
 .smart-scramble-progress { color: var(--timer-muted); text-align: center; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.8; }
 .smart-scramble-progress .is-complete { color: var(--app-accent); }
 .smart-scramble-progress .is-next { color: var(--timer-ink); text-decoration: underline; text-underline-offset: 4px; }
 .smart-scramble-progress .is-partial { color: var(--color-amber-500); }
-.cube-desk-active .smart-device-panel { display: none; }
+.cube-desk-active .smart-device-options { visibility: hidden; }
 @media (max-width: 767px) {
-  .smart-timer { flex-direction: column-reverse; gap: 24px; }
+  .smart-timer, .hardware-timer.smart-timer { flex-direction: column; gap: 16px; }
   .smart-time-panel { width: 100%; flex: none; }
-  .smart-device-panel { flex-basis: auto; width: 100%; }
-  .smart-cube-visual { width: 10rem; height: 8rem; }
+  .smart-device-slot { flex: none; width: 100%; }
+  .smart-device-panel { width: 100%; }
+  .smart-cube-visual { width: 8rem; height: 8rem; }
+  .smart-device-grid { grid-template-columns: 1fr auto 1fr; width: 100%; }
+  .smart-device-visual { grid-column: 2; }
+  .smart-device-controls { grid-column: 3; justify-self: start; }
+  .smart-device-action { grid-column: 1; grid-row: 1; justify-self: end; max-width: 100%; }
+  .smart-device-driver { max-width: 6rem; }
+  .smart-device-menu { right: 0; }
   .typing-timer { gap: 12px; padding-block: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -568,7 +619,11 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
   .timer-page-header { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px; }
   .timer-page-header > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; width: 100%; flex-wrap: nowrap; }
   .timer-page-header > div:nth-child(3) { grid-column: 2; grid-row: 1; width: auto; margin-left: 0; justify-content: flex-end; }
-  .cube-desk-nav { grid-column: 1 / -1; margin-left: auto; }
+  .timer-brand-group { gap: 0; }
+  .timer-product-brand img { height: 14px; }
+  .timer-page-header > div:nth-child(3) { min-width: 0; gap: 4px; }
+  .timer-page-header > div:nth-child(3) .navbar-dropdown-trigger { min-width: 0; max-width: 100%; flex-shrink: 1; gap: 4px; padding-inline: 6px; }
+  .timer-page-header > div:nth-child(3) .navbar-dropdown-trigger > span { overflow: hidden; text-overflow: ellipsis; }
   .cube-desk { min-height: calc(100dvh - 96px); }
   .cube-desk-stage { min-height: 320px; padding: 12px 12px 24px; }
   .cube-desk-panels { height: auto; grid-template-columns: 1fr 1fr; }
@@ -584,10 +639,7 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
 }
 /* airTimer identity and compact, edge-to-edge controls. */
 .timer-page, .dark .timer-page { --timer-accent: var(--app-accent); }
-.cube-desk-brand { display: inline-flex; align-items: center; gap: 8px; }
-.cube-desk-brand img { flex-shrink: 0; }
 .timer-page :focus-visible { outline-color: var(--timer-accent); }
-.cube-desk-nav a:hover { color: var(--timer-accent); }
 /* Shared square surfaces also apply to portalled dialogs and nested controls. */
 .card, .panel, .input, .select, button, input, select, textarea,
 [class*="rounded-"] { border-radius: 0 !important; }
@@ -670,3 +722,36 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .hardware-timer { flex-direction: column; width: 100%; }
 .hardware-timer-controls { display: grid; gap: 8px; max-width: 100%; }
 .hardware-timer-controls select { min-height: 44px; max-width: min(80vw, 20rem); }
+
+.cube-desk-main { display: contents; }
+.timer-page-focus .timer-page-header { display: none; }
+.timer-page-focus .cube-desk-stage {
+  justify-content: center;
+  padding: max(64px, env(safe-area-inset-top)) 24px max(calc(64px + 20dvh), env(safe-area-inset-bottom));
+}
+.cube-desk-focused .cube-desk-main {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+.cube-desk-focused .cube-desk-scramble { flex: 0 0 auto; max-height: none; overflow: visible; }
+.cube-desk-focused .scramble-display { max-width: 1200px; }
+.cube-desk-focused .cube-desk-clock { flex: 0 0 auto; position: static; width: min(100%, 800px); background: transparent; }
+.cube-desk-focused .cube-desk-clock > div,
+.cube-desk-focused .cube-desk-clock .no-select,
+.cube-desk-focused .timer-mode-content { flex: 0 0 auto; }
+.cube-desk-focused.cube-desk-active .cube-desk-scramble { display: none; }
+@media (max-width: 767px) {
+  .timer-page-focus .cube-desk-stage { padding-inline: 12px; padding-bottom: max(22dvh, env(safe-area-inset-bottom)); }
+  .timer-page-focus:has(.typing-timer, .smart-timer) .cube-desk-stage { flex: 1 0 auto; }
+  .timer-page-focus:has(.typing-timer, .smart-timer) .cube-desk-main { max-height: none; }
+  .timer-page-focus:has(.typing-timer) .cube-desk-stage { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 500px) {
+  .timer-page-focus .cube-desk-stage { padding-top: 56px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}

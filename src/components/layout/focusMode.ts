@@ -1,7 +1,19 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
-/** Khi timer đang chạy thì ẩn header và các panel, giống csTimer */
-export const useFocusMode = create<{ focus: boolean; setFocus: (v: boolean) => void }>((set) => ({
+interface FocusMode {
+  focus: boolean
+  manualFocus: boolean
+  setFocus: (focus: boolean) => void
+  setManualFocus: (manualFocus: boolean) => void
+}
+
+export const useFocusMode = create<FocusMode>()(persist((set) => ({
   focus: false,
+  manualFocus: false,
   setFocus: (focus) => set({ focus }),
+  setManualFocus: (manualFocus) => set({ manualFocus }),
+}), {
+  name: 'air-focus-mode',
+  partialize: ({ manualFocus }) => ({ manualFocus }),
 }))

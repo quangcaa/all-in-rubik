@@ -121,13 +121,19 @@ export async function connectStackmat(
   }
 }
 
-export async function connectBluetoothTimer(emit: (event: HardwareTimerEvent) => void, signal?: AbortSignal): Promise<HardwareConnection> {
+export async function connectBluetoothTimer(emit: (event: HardwareTimerEvent) => void, signal?: AbortSignal): Promise<HardwareConnection | null> {
   if (!('bluetooth' in navigator)) throw new Error('Bluetooth requires Chrome or Edge with Web Bluetooth support.')
   signal?.throwIfAborted()
-  const device = await navigator.bluetooth.requestDevice({
-    filters: [{ namePrefix: 'GAN' }, { namePrefix: 'Gan' }, { namePrefix: 'gan' }],
-    optionalServices: [GAN_TIMER_SERVICE],
-  })
+  let device: BluetoothDevice
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'GAN' }, { namePrefix: 'Gan' }, { namePrefix: 'gan' }],
+      optionalServices: [GAN_TIMER_SERVICE],
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotFoundError') return null
+    throw error
+  }
   signal?.throwIfAborted()
   let closed = false
   let characteristic: BluetoothRemoteGATTCharacteristic | undefined

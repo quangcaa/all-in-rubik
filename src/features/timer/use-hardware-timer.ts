@@ -90,6 +90,10 @@ export function useHardwareTimer(options: {
       const connection = mode === 'stackmat'
         ? await connectStackmat(deviceId, emit, controller.signal)
         : await connectBluetoothTimer(emit, controller.signal)
+      if (!connection) {
+        if (token === generation.current) setStatus('disconnected')
+        return
+      }
       if (token !== generation.current || dropped) { await connection.disconnect(); return }
       connectionRef.current = connection
       setStatus('connected')
