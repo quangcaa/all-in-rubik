@@ -61,7 +61,7 @@ export function parseTimeInput(raw: string, requireDecimal = false): { time: num
     const sec = Number(rest.slice(-2))
     const min = Number(rest.slice(0, -2) || '0')
     const time = (min * 60 + sec) * 1000 + cs * 10
-    return time > 0 ? { time: penalty === '+2' ? time - 2000 : time, penalty } : null
+    return time > 0 ? { time: penalty === '+2' ? Math.max(0, time - 2000) : time, penalty } : null
   }
   const parts = body.split(':')
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return null

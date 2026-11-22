@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
 import { useModalCount } from '../../components/Modal'
 import { confirmDialog } from '../../components/dialogs'
-import { formatTime, parseTimeInput } from '../../lib/format'
+import { eventInfo } from '../../lib/events'
+import { TypingInput } from './typing-input'
+import { SmartCubeVisual } from '../bluetooth/smart-cube-visual'
 import type { Penalty, Solve } from '../../lib/types'
 import { useCurrentSession } from './useCurrentSession'
 import { useTimer } from './useTimer'
@@ -16,9 +18,13 @@ import { TimerDisplay } from './TimerDisplay'
 import { StatsPanel } from './StatsPanel'
 import { SolveList, setPenalty } from './SolveList'
 import { SessionSelector } from './SessionSelector'
+import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { SmartCubeConnect } from '../bluetooth/SmartCubeConnect'
 import { useSmartTimer } from '../bluetooth/useSmartTimer'
 import { TimerWorkspace } from './TimerWorkspace'
+import { INPUT_METHODS } from './input-methods'
+import { useHardwareTimer } from './use-hardware-timer'
+import { HardwareTimerControls } from './hardware-timer-controls'
 
 /** WCA inspection alerts: announce "8 seconds" / "12 seconds", fall back to a beep */
 function inspectionAlert(second: 8 | 12) {
@@ -41,8 +47,6 @@ function inspectionAlert(second: 8 | 12) {
     // ignore browsers that block audio
   }
 }
-
-const INPUT_LABEL: Record<TimerInput, string> = { timer: 'Timer', typing: 'Typing', smartcube: 'Smart cube' }
 
 export default function TimerPage() {
   const settings = useSettings()
@@ -107,45 +111,93 @@ export default function TimerPage() {
   const loadNextRef = useRef(loadNext)
   loadNextRef.current = loadNext
 
-  const saveSolve = useCallback(
-    async (time: number, penalty: Penalty, extra?: Partial<Solve>) => {
-      if (!session || !scrambleReadyRef.current || !scrambleRef.current) return
-      const solve: Solve = {
-        id: uid(), sessionId: session.id, time, penalty,
-        scramble: scrambleRef.current ?? '', createdAt: Date.now(), ...extra,
-      }
-      await db.solves.add(solve)
+  const [saving, setSaving] = useState(false)
+  const [unsaved, setUnsaved] = useState<Solve | null>(null)
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+  const saveBusyRef = useRef(false)
+  const persistSolve = useCallback(async (solve: Solve) => {
+    if (saveBusyRef.current) throw new Error('A save is already in progress')
+    saveBusyRef.current = true
+    setSaving(true)
+    try {
+      // Reusing this ID makes retry safe even after an ambiguous storage error.
+      await db.solves.put(solve)
+      setUnsaved(null)
+      scrambleReadyRef.current = false
       loadNextRef.current()
-    },
-    [session],
+    } finally {
+      saveBusyRef.current = false
+      setSaving(false)
+    }
+  }, [])
+  const saveSolve = useCallback(
+    async (time: number, penalty: Penalty, extra?: Partial<Solve>, automatic = false) => {
+      if (!session || !scrambleReadyRef.current || !scrambleRef.current) throw new Error('Wait for the scramble')
+      const solve: Solve = {
+        ...extra, id: uid(), sessionId: session.id, time, penalty,
+        scramble: scrambleRef.current, createdAt: Date.now(),
+      }
+      try { await persistSolve(solve) }
+      catch (error) {
+        if (automatic) setUnsaved(solve)
+        else throw error
+      }
+    }, [session, persistSolve],
   )
 
   const mode = settings.timerInput
+  const inspectionEnabled = settings.inspection && !['333bf', '444bf', '555bf', '333mbf', '333fm'].includes(event)
   const timer = useTimer({
-    inspection: settings.inspection && !['333bf', '444bf', '555bf', '333mbf', '333fm'].includes(event),
+    inspection: inspectionEnabled,
     holdTime: settings.holdTime,
-    enabled: mode === 'timer' && !modalOpen && scrambleReady,
-    onFinish: (t, p) => saveSolve(t, p),
+    enabled: mode === 'timer' && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
+    onFinish: (t, p) => { void saveSolve(t, p, undefined, true) },
     onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,
   })
+  const smartCompatible = eventInfo(event).puzzle === '3x3x3' && event !== '333fm' && event !== '333mbf'
   const smart = useSmartTimer({
     scramble,
-    enabled: mode === 'smartcube' && !modalOpen && scrambleReady,
-    onFinish: (r) => saveSolve(r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }),
+    enabled: mode === 'smartcube' && !!session && smartCompatible && !modalOpen && scrambleReady && !saving && !unsaved,
+    onFinish: (r) => { void saveSolve(r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }, true) },
   })
-  const active = mode === 'timer' ? timer.phase !== 'idle' && timer.phase !== 'stopped' : mode === 'smartcube' && smart.phase === 'running'
+  const hardwareMode = mode === 'stackmat' || mode === 'smarttimer'
+  const hardware = useHardwareTimer({
+    mode, inspection: inspectionEnabled,
+    enabled: hardwareMode && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
+    onFinish: (time, penalty) => saveSolve(time, penalty, undefined, true),
+    onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,
+  })
+  const active = mode === 'timer' ? timer.phase !== 'idle' && timer.phase !== 'stopped'
+    : hardwareMode ? hardware.phase !== 'idle' && hardware.phase !== 'stopped'
+    : mode === 'smartcube' && smart.phase === 'running'
   useEffect(() => {
     setFocus(active)
     return () => setFocus(false)
   }, [active, setFocus])
-  const lastSolve = solves[solves.length - 1]
-  const smartTime = smart.phase === 'scrambling' || smart.phase === 'ready' || (smart.phase === 'done' && settings.zeroOutAfterSolve) ? 0 : smart.elapsed
-  const smartText = smart.phase === 'running' && settings.runningDisplay === 'hidden' ? 'Solving' : smart.phase === 'running' && settings.runningDisplay === 'seconds' ? String(Math.floor(smartTime / 1000)) : formatTime(smartTime, settings.precision)
+  const displayedResultRef = useRef<{ sessionId: string | undefined; solve: Solve | undefined }>({ sessionId: undefined, solve: undefined })
+  const latestSolve = solves[solves.length - 1]
+  if (displayedResultRef.current.sessionId !== session?.id) {
+    displayedResultRef.current = { sessionId: session?.id, solve: latestSolve }
+  }
+  const previousResult = displayedResultRef.current.solve
+  const updatedResult = previousResult && solves.find((solve) => solve.id === previousResult.id)
+  if (!previousResult || (latestSolve && latestSolve.createdAt > previousResult.createdAt)) {
+    displayedResultRef.current.solve = latestSolve
+  } else if (updatedResult) {
+    displayedResultRef.current.solve = updatedResult
+  }
+  const displaySolve = unsaved ?? displayedResultRef.current.solve
+  const lastSolve = displaySolve && solves.find((solve) => solve.id === displaySolve.id)
 
   // Shortcuts: Ctrl+1/2/3 set the last solve penalty, Ctrl+Z deletes it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (modalOpen || !(e.ctrlKey || e.metaKey) || !lastSolve) return
+      if (active || saving || unsaved || modalOpen || !(e.ctrlKey || e.metaKey) || !lastSolve) return
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return
       const map: Record<string, Penalty> = { '1': 'none', '2': '+2', '3': 'DNF' }
@@ -159,72 +211,77 @@ export default function TimerPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lastSolve, modalOpen, settings.confirmBeforeDelete])
+  }, [lastSolve, modalOpen, active, saving, unsaved, settings.confirmBeforeDelete])
 
   return (
     <div className="timer-page min-h-full min-w-0">
-      <header inert={active} className={`timer-page-header ${active ? 'invisible' : ''}`}>
+      <header inert={active || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
         <Link className="cube-desk-brand" to="/learn" aria-label="AIRTimer">
           <img src="/brand/air-timer-horizontal-light.svg" alt="" width="1123" height="304" className="h-8 w-auto dark:hidden" />
           <img src="/brand/air-timer-horizontal-dark.svg" alt="" width="1123" height="304" className="hidden h-8 w-auto dark:block" />
         </Link>
         <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
         <div className="flex flex-wrap items-center gap-2">
-          <div className="timer-input-switch" role="group" aria-label="Timer input method">
-            {(Object.keys(INPUT_LABEL) as TimerInput[]).map((m) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => settings.set('timerInput', m)} className={mode === m ? 'is-selected' : ''}>
-                {INPUT_LABEL[m]}
-              </button>
-            ))}
-          </div>
+          <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
+            options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
         </div>
         <nav className="cube-desk-nav" aria-label="Main navigation"><Link to="/stats">Statistics</Link><Link to="/learn">Learn</Link><Link to="/settings">Settings</Link></nav>
       </header>
-      <TimerWorkspace active={active} widgets={{
+      <TimerWorkspace active={active} busy={saving || !!unsaved} widgets={{
         scramble: <div className="p-4"><ScrambleBar scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={settings.scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
-          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }}>
-            <p className="timer-state-label">{timer.phase === 'running' ? 'Solving' : timer.inInspection ? 'Inspection' : timer.phase === 'ready' ? 'Release to start' : timer.phase === 'holding' ? 'Keep holding' : lastSolve && !settings.zeroOutAfterSolve ? 'Last solve' : 'Ready when you are'}</p>
-            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={lastSolve ? { time: lastSolve.time, penalty: lastSolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
+          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
+            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
             {lastSolve && !active && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as const).map((penalty) => <button key={penalty} type="button" className={penalty === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} aria-pressed={lastSolve.penalty === penalty} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === penalty ? 'none' : penalty)}>{penalty}</button>)}
             </div>}
-            {!active && <div className="timer-start-hint"><p>Hold <kbd>Space</kbd> until green, then release</p><span>or touch and hold the timer</span></div>}
           </div>}
-          {mode === 'typing' && <TypingInput precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
-          {mode === 'smartcube' && <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8">
-            <SmartCubeConnect />
-            {smart.connected && <>
-              <div style={{ '--timer-scale': settings.timerSize / 100, '--timer-fit': `${140 / smartText.length}cqw` } as CSSProperties} className={`smart-timer-digits max-w-full font-mono font-semibold tabular-nums tracking-tight ${smart.phase === 'ready' ? 'text-emerald-500' : smart.phase === 'scrambling' ? 'text-slate-400' : ''}`}>{smartText}</div>
-              <p className="text-center text-sm text-slate-500">
-                {smart.phase === 'scrambling' && 'Scramble the cube as shown above. The timer is ready when the state matches.'}
-                {smart.phase === 'ready' && 'Ready! The timer starts on your first move.'}
-                {smart.phase === 'running' && `${smart.moveCount} moves`}
-                {smart.phase === 'done' && `Done · ${smart.moveCount} moves · ${(smart.moveCount / (smart.elapsed / 1000)).toFixed(2)} TPS`}
-              </p>
-              {smart.phase === 'scrambling' && <button className="btn-ghost border border-slate-300 dark:border-slate-700" onClick={smart.forceReady}>Skip scramble check</button>}
-            </>}
+          {mode === 'typing' && <TypingInput disabled={!session || modalOpen || !scrambleReady || saving || !!unsaved} precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
+          {hardwareMode && <div className="hardware-timer timer-mode-content">
+            <TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed}
+              inspectionLeft={hardware.inspectionLeft} inspectionState={hardware.inspectionState}
+              inInspection={hardware.inInspection} precision={settings.precision} runningDisplay={settings.runningDisplay}
+              lastResult={displaySolve ?? null} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
+            <div inert={active} className={active ? 'invisible' : ''}>
+              <HardwareTimerControls mode={mode as 'stackmat' | 'smarttimer'} status={hardware.status}
+                locked={active || modalOpen || saving || !!unsaved || !scrambleReady}
+                notice={hardware.notice} error={hardware.error} inspection={inspectionEnabled}
+                onInspection={hardware.startInspection} onConnect={hardware.connect} onDisconnect={hardware.disconnect} />
+            </div>
           </div>}
+          {mode === 'smartcube' && <div className="smart-timer timer-mode-content">
+            <div className="smart-device-panel" inert={active}>
+              <SmartCubeVisual />
+              <SmartCubeConnect compact confirmSolved locked={active || modalOpen || saving || !!unsaved} />
+            </div>
+            <div className="smart-time-panel">
+              <TimerDisplay containerSized phase={smart.phase === 'running' ? 'running' : smart.phase === 'ready' ? 'ready' : 'idle'} elapsed={smart.elapsed} inspectionLeft={0} inspectionState="none" precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ?? null} inInspection={false} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
+              {(!smartCompatible || smart.notice) && <p className="timer-mode-hint" role="status">
+                {!smartCompatible ? 'Select a 3x3 session to use your smart cube.'
+                  : smart.notice}
+              </p>}
+              {smart.phase === 'done' && <p className="timer-mode-hint">{smart.moveCount} moves · {smart.elapsed > 0 ? (smart.moveCount / (smart.elapsed / 1000)).toFixed(2) : '0.00'} TPS</p>}
+              {smart.connected && smartCompatible && smart.phase === 'scrambling' && smart.targetReady && <>
+                <div className="smart-scramble-progress" aria-label="Smart scramble progress">
+                  {smart.scrambleMoves.map((move, i) => <span key={i} className={i < smart.progress ? 'is-complete' : i === smart.progress ? smart.partial ? 'is-partial' : 'is-next' : ''}>{move} </span>)}
+                </div>
+                {smart.correction && <p className="timer-mode-error">Undo: <span className="font-mono">{smart.correction}</span></p>}
+                <button className="timer-mode-button" disabled={modalOpen || saving || !!unsaved} onClick={smart.forceReady}>Skip scramble check</button>
+              </>}
+              {smart.targetError && smartCompatible && <p className="timer-mode-error" role="alert">{smart.targetError}</p>}
+            </div>
+          </div>}
+          {saving && <p className="timer-mode-hint" role="status">Saving solve...</p>}
+          {unsaved && <div className="timer-save-error" role="alert">
+            <p>Could not save this solve. Keep this page open and retry.</p>
+            <button className="btn-primary" disabled={saving} onClick={() => { void persistSolve(unsaved).catch(() => {}) }}>Retry save</button>
+          </div>}
+
         </div>,
         preview: <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">{settings.scramblePreview === 'off' ? <p className="text-center text-sm text-slate-500">Scramble preview is off. Enable 2D or 3D preview in Settings.</p> : scramble ? <ScramblePreview event={event} scramble={scramble} mode={settings.scramblePreview} /> : <p className="text-sm text-slate-500">Waiting for a scramble…</p>}</div>,
         history: <div className="flex min-h-0 flex-1 flex-col p-2"><SolveList solves={solves} times={times} precision={settings.precision} event={event} /></div>,
         stats: <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} />,
       }} />
-      <footer className={`timer-shortcuts ${active ? 'invisible' : ''}`} inert={active}>
-        <span><kbd>Esc</kbd> Cancel</span><span><kbd>Ctrl 1 / 2 / 3</kbd> Penalty</span><span><kbd>Ctrl Z</kbd> Delete last</span>
-        <span className="timer-storage-note">Saved locally on this device</span>
-      </footer>
     </div>
-  )
-}
-
-function TypingInput({ precision, requireDecimal, timerSize, onSubmit }: { precision: 2 | 3; requireDecimal: boolean; timerSize: number; onSubmit: (time: number, penalty: Penalty) => void }) {
-  const [value, setValue] = useState('')
-  const parsed = parseTimeInput(value, requireDecimal)
-  return (
-    <form className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-10" onSubmit={(e) => { e.preventDefault(); if (!parsed) return; onSubmit(parsed.time, parsed.penalty); setValue('') }}>
-      <input autoFocus aria-label="Manual solve time" aria-describedby="manual-time-hint" aria-invalid={!!value && !parsed} style={{ fontSize: `${2.25 * timerSize / 100}rem` }} className="input h-auto w-72 max-w-full py-2 text-center font-mono" inputMode="decimal" placeholder="12.34" value={value} onChange={(e) => setValue(e.target.value)} />
-      <p id="manual-time-hint" className="max-w-md text-center text-xs text-slate-500">{value && !parsed ? requireDecimal ? 'Enter a time with a decimal point, or DNF.' : 'Invalid' : parsed ? `Will save: ${parsed.penalty === 'DNF' ? 'DNF' : formatTime(parsed.time + (parsed.penalty === '+2' ? 2000 : 0), precision)}${parsed.penalty === '+2' ? '+' : ''}` : `Enter as 12.34, ${requireDecimal ? '' : '1234, '}1:02.34, add "+" for +2, or DNF. Press Enter to save.`}</p>
-    </form>
   )
 }

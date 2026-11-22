@@ -116,6 +116,7 @@ export function useTimer(opts: TimerOptions) {
 
   /** Nhấn xuống (Space / chạm) */
   const press = useCallback(() => {
+    if (!optsRef.current.enabled) return
     const p = phaseRef.current
     if (p === 'running') {
       stopRunning()
@@ -137,6 +138,7 @@ export function useTimer(opts: TimerOptions) {
 
   /** Thả ra */
   const release = useCallback(() => {
+    if (!optsRef.current.enabled) return
     const p = phaseRef.current
     clearHold()
     if (p === 'stopped') {
@@ -167,6 +169,18 @@ export function useTimer(opts: TimerOptions) {
     setElapsed(0)
     go('idle')
   }, [go])
+
+  useEffect(() => {
+    if (opts.enabled) return cancel
+  }, [opts.enabled, cancel])
+
+  useEffect(() => {
+    const blur = () => {
+      if (phaseRef.current === 'holding' || phaseRef.current === 'ready') cancel()
+    }
+    window.addEventListener('blur', blur)
+    return () => window.removeEventListener('blur', blur)
+  }, [cancel])
 
   // Bắt phím toàn cục
   useEffect(() => {

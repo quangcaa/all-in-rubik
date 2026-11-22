@@ -1,108 +1,112 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alg, Move } from 'cubing/alg'
 import { isPatternSolved, onSmartMove, scrambledPattern, currentPattern, useSmartCube } from './smartCube'
-import type { KPattern } from 'cubing/kpuzzle'
-
-/**
- * Timer cho smart cube:
- *   scrambling: người dùng xáo theo scramble → khi trạng thái khớp chuyển sang 'ready'
- *   ready: nước đi đầu tiên bắt đầu tính giờ
- *   running: dừng khi cube về trạng thái giải xong
- */
-export type SmartPhase = 'scrambling' | 'ready' | 'running' | 'done'
-
-export interface SmartResult {
-  time: number
-  moves: string
-  moveTimes: number[]
-}
+import { SmartTimerState } from './smart-timer-state'
+import type { SmartPhase, SmartResult } from './smart-timer-state'
+export type { SmartPhase, SmartResult } from './smart-timer-state'
 
 export function useSmartTimer(opts: { scramble: string | null; enabled: boolean; onFinish: (r: SmartResult) => void }) {
-  const status = useSmartCube((s) => s.status)
-  const [phase, setPhase] = useState<SmartPhase>('scrambling')
-  const [elapsed, setElapsed] = useState(0)
-  const [moveCount, setMoveCount] = useState(0)
-  const phaseRef = useRef<SmartPhase>('scrambling')
-  const targetRef = useRef<KPattern | null>(null)
-  const startRef = useRef(0)
-  const movesRef = useRef<string[]>([])
-  const timesRef = useRef<number[]>([])
-  const rafRef = useRef<number | null>(null)
+  const { status, version } = useSmartCube()
+  const engine = useRef(new SmartTimerState())
+  const [snapshot, setSnapshot] = useState({ phase: 'scrambling' as SmartPhase, elapsed: 0, moveCount: 0, progress: 0, partial: false, correction: '' })
+  const [scrambleMoves, setScrambleMoves] = useState<string[]>([])
+  const [targetError, setTargetError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [targetReady, setTargetReady] = useState(false)
   const finishRef = useRef(opts.onFinish)
   finishRef.current = opts.onFinish
+  const publish = useCallback(() => {
+    const state = engine.current
+    setSnapshot({ phase: state.phase, elapsed: state.elapsed, moveCount: state.moves.length, progress: state.progress, partial: state.partial, correction: state.correction })
+  }, [])
+  const cancel = useCallback(() => {
+    engine.current.reset()
+    setNotice('Solve cancelled. Solve the cube, then follow the scramble again.')
+    publish()
+  }, [publish])
 
-  const go = (p: SmartPhase) => {
-    phaseRef.current = p
-    setPhase(p)
-  }
-
-  const checkTarget = () => {
-    const cur = currentPattern()
-    if (phaseRef.current === 'scrambling' && cur && targetRef.current && cur.isIdentical(targetRef.current)) go('ready')
-  }
-
-  // Scramble mới → quay lại bước xáo
   useEffect(() => {
     let cancelled = false
-    targetRef.current = null
-    go('scrambling')
-    setElapsed(0)
-    setMoveCount(0)
+    engine.current.reset([], [])
+    setTargetError('')
+    setTargetReady(false)
+    setNotice('')
+    publish()
     if (opts.scramble) {
-      scrambledPattern(opts.scramble)
-        .then((p) => {
+      void (async () => {
+        try {
+          const solved = await scrambledPattern('')
+          const prefixes = [solved]
+          const partials = []
+          const moves: string[] = []
+          for (const move of new Alg(opts.scramble!).expand().childAlgNodes()) {
+            if (!(move instanceof Move)) continue
+            const previous = prefixes[prefixes.length - 1]
+            partials.push(Math.abs(move.amount) === 2
+              ? [previous.applyMove(new Move(move.family, 1)), previous.applyMove(new Move(move.family, -1))] : [])
+            moves.push(move.toString())
+            prefixes.push(prefixes[prefixes.length - 1].applyAlg(move.toString()))
+          }
           if (cancelled) return
-          targetRef.current = p
-          checkTarget()
-        })
-        .catch(() => {})
+          if (!moves.length) throw new Error('No scramble moves')
+          engine.current.reset(prefixes, partials)
+          setScrambleMoves(moves)
+          setTargetReady(true)
+          publish()
+        } catch {
+          if (!cancelled) setTargetError('This scramble cannot be used with a 3x3 smart cube. Edit it or generate another.')
+        }
+      })()
     }
-    return () => {
-      cancelled = true
-    }
-  }, [opts.scramble])
+    return () => { cancelled = true }
+  }, [opts.scramble, publish])
 
   useEffect(() => {
-    if (!opts.enabled || status !== 'connected') return
+    if (!opts.enabled || status !== 'connected' || !targetReady) return
+    const state = engine.current
+    let frame: number | null = null
     const tick = () => {
-      setElapsed(performance.now() - startRef.current)
-      rafRef.current = requestAnimationFrame(tick)
+      if (engine.current.phase !== 'running') return
+      setSnapshot((s) => ({ ...s, elapsed: Math.max(engine.current.elapsed, performance.now() - engine.current.startedAt, 0) }))
+      frame = requestAnimationFrame(tick)
     }
-    const off = onSmartMove((m, pattern) => {
-      const p = phaseRef.current
-      if (p === 'scrambling') {
-        checkTarget()
-        return
-      }
-      if (p === 'ready') {
-        startRef.current = m.timestamp
-        movesRef.current = []
-        timesRef.current = []
-        go('running')
-        rafRef.current = requestAnimationFrame(tick)
-      }
-      if (phaseRef.current === 'running') {
-        movesRef.current.push(m.move)
-        timesRef.current.push(Math.round(m.timestamp - startRef.current))
-        setMoveCount(movesRef.current.length)
-        if (isPatternSolved(pattern)) {
-          if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
-          const time = Math.round(m.timestamp - startRef.current)
-          setElapsed(time)
-          go('done')
-          finishRef.current({ time, moves: movesRef.current.join(' '), moveTimes: [...timesRef.current] })
-        }
+    const off = onSmartMove((move, pattern) => {
+      if (useSmartCube.getState().status !== 'connected') return
+      const wasRunning = engine.current.phase === 'running'
+      const result = engine.current.move(move, pattern, isPatternSolved(pattern))
+      setNotice('')
+      publish()
+      if (result) {
+        if (frame !== null) cancelAnimationFrame(frame)
+        finishRef.current(result)
+      } else if (!wasRunning && engine.current.phase === 'running') {
+        frame = requestAnimationFrame(tick)
       }
     })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) cancel()
+    }
+    window.addEventListener('keydown', onKey)
     return () => {
       off()
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
+      window.removeEventListener('keydown', onKey)
+      if (frame !== null) cancelAnimationFrame(frame)
+      if (state.phase === 'running' || state.phase === 'ready') cancel()
     }
-  }, [opts.enabled, status])
+  }, [opts.enabled, status, targetReady, cancel, publish])
 
-  /** Bỏ qua kiểm tra scramble (khi người dùng tự xáo bằng tay hoặc app bị lệch) */
+  useEffect(() => {
+    if (opts.enabled && status === 'connected' && targetReady) {
+      engine.current.check(currentPattern())
+      publish()
+    }
+  }, [version, opts.enabled, status, targetReady, publish])
+
   const forceReady = () => {
-    if (phaseRef.current === 'scrambling' || phaseRef.current === 'done') go('ready')
+    if (!opts.enabled || status !== 'connected' || !targetReady || targetError) return
+    engine.current.arm()
+    setNotice('')
+    publish()
   }
-
-  return { phase, elapsed, moveCount, forceReady, connected: status === 'connected' }
+  return { ...snapshot, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
 }

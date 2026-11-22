@@ -1,8 +1,27 @@
+import { useState } from 'react'
+import { confirmDialog } from '../../components/dialogs'
 import { connectSmartCube, disconnectSmartCube, isWebBluetoothSupported, markSolved, useSmartCube } from './smartCube'
 
 /** Thanh kết nối smart cube: chọn driver, hiện tên, pin, phần cứng */
-export function SmartCubeConnect({ compact }: { compact?: boolean }) {
+export function SmartCubeConnect({ compact, locked = false, confirmSolved = false }: { compact?: boolean; locked?: boolean; confirmSolved?: boolean }) {
   const { status, name, battery, hardware, error } = useSmartCube()
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const act = async (action: () => Promise<void>) => {
+    if (locked || busy) return
+    setBusy(true)
+    setActionError('')
+    try { await action() } catch { setActionError('Could not update the cube. Try again.') }
+    finally { setBusy(false) }
+  }
+  const connect = (driver: 'gan' | 'cubing') => act(async () => {
+    if (confirmSolved && !await confirmDialog('Is your physical cube solved? Solve it before connecting so the displayed state matches your cube.')) return
+    await connectSmartCube(driver)
+  })
+  const calibrate = () => act(async () => {
+    if (confirmSolved && !await confirmDialog('Only mark as solved if your physical cube is fully solved. Recalibrate now?')) return
+    await markSolved()
+  })
 
   if (!isWebBluetoothSupported()) {
     return (
@@ -22,25 +41,24 @@ export function SmartCubeConnect({ compact }: { compact?: boolean }) {
           {battery != null && (
             <span className={`text-xs ${battery < 20 ? 'text-rose-500' : 'text-slate-500'}`}>Battery {battery}%</span>
           )}
-          <button className="btn-ghost" onClick={() => markSolved()} title="Mark the current state as solved">
+          <button className="btn-ghost" disabled={locked || busy} onClick={() => void calibrate()} title="Only use when the physical cube is solved">
             Mark solved
           </button>
-          <button className="btn-ghost text-rose-500" onClick={() => disconnectSmartCube()}>
+          <button className="btn-ghost text-rose-500" disabled={locked || busy} onClick={() => void act(disconnectSmartCube)}>
             Disconnect
           </button>
         </>
       ) : (
         <>
-          <button className="btn-primary" disabled={status === 'connecting'} onClick={() => connectSmartCube('gan')}>
+          <button className="btn-primary" disabled={locked || busy || status === 'connecting'} onClick={() => void connect('gan')}>
             {status === 'connecting' ? 'Connecting…' : 'Connect GAN'}
           </button>
-          <button className="btn-ghost border border-slate-300 dark:border-slate-700" disabled={status === 'connecting'} onClick={() => connectSmartCube('cubing')}>
+          <button className="btn-ghost border border-slate-300 dark:border-slate-700" disabled={locked || busy || status === 'connecting'} onClick={() => void connect('cubing')}>
             GiiKER / GoCube / other
           </button>
-          <span className="text-xs text-slate-500">The cube must be solved when connecting.</span>
         </>
       )}
-      {error && <p className="w-full text-xs text-rose-500">{error}</p>}
+      {(error || actionError) && <p role="alert" className="w-full text-xs text-rose-500">{error || actionError}</p>}
     </div>
   )
 }

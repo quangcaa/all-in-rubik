@@ -3,6 +3,7 @@ import { useCurrentSession } from '../timer/useCurrentSession'
 import { DataTools } from '../stats/StatsPage'
 import { DEFAULT_SETTINGS, useSettings, type ScramblePreview, type TimerInput } from '../../store/settings'
 import { TimerDisplay } from '../timer/TimerDisplay'
+import { INPUT_METHODS } from '../timer/input-methods'
 
 const CATEGORIES = ['Timer', 'Appearance', 'Behavior', 'Data', 'Reset'] as const
 
@@ -23,7 +24,7 @@ export default function SettingsPage() {
         <div className="settings-content">
           {category === 'Timer' && <section className="settings-section" aria-labelledby="settings-timer-title">
             <h2 id="settings-timer-title">Timer</h2>
-            <Field label="Input method" hint="Bluetooth smart cubes connect on the Timer page.">{(id, hint) => <select id={id} aria-describedby={hint} value={settings.timerInput} onChange={(e) => set('timerInput', e.target.value as TimerInput)}><option value="timer">Space / touch timer</option><option value="typing">Manual entry</option><option value="smartcube">Smart cube (Bluetooth)</option></select>}</Field>
+            <Field label="Input method" hint="Connect hardware on the Timer page. Smart Timer supports GAN Bluetooth timers.">{(id, hint) => <select id={id} aria-describedby={hint} value={settings.timerInput} onChange={(e) => set('timerInput', e.target.value as TimerInput)}>{INPUT_METHODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>}</Field>
             <Field label="15-second inspection" hint="Over 15s: +2. Over 17s: DNF. Not used for blindfolded or fewest-moves events.">{(id, hint) => <input id={id} aria-describedby={hint} type="checkbox" checked={settings.inspection} onChange={(e) => set('inspection', e.target.checked)} />}</Field>
             {settings.inspection && <Field label="Inspection alerts" hint="Audible alerts at 8 and 12 seconds.">{(id, hint) => <input id={id} aria-describedby={hint} type="checkbox" checked={settings.inspectionAlerts} onChange={(e) => set('inspectionAlerts', e.target.checked)} />}</Field>}
             <Field label="Hold to start" hint="Space / touch hold duration in milliseconds (0–2000).">{(id, hint) => <input id={id} aria-describedby={hint} type="number" min={0} max={2000} step={50} value={settings.holdTime} onChange={(e) => set('holdTime', Math.min(2000, Math.max(0, Number(e.target.value) || 0)))} />}</Field>

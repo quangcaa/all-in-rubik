@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type Theme = 'dark' | 'light'
-export type TimerInput = 'timer' | 'typing' | 'smartcube'
+export type TimerInput = 'timer' | 'typing' | 'smartcube' | 'stackmat' | 'smarttimer'
 export type ScramblePreview = '2D' | '3D' | 'off'
 
 export interface Settings {
@@ -57,6 +57,14 @@ export const useSettings = create<SettingsStore>()(
       set: (key, value) => set({ [key]: value } as Partial<Settings>),
       reset: () => set((state) => ({ ...DEFAULT_SETTINGS, averages: [...DEFAULT_SETTINGS.averages], currentSessionId: state.currentSessionId })),
     }),
-    { name: 'air-settings', version: 1 },
+    {
+      name: 'air-settings',
+      version: 1,
+      merge: (persisted, current) => {
+        const restored = { ...current, ...(persisted as Partial<Settings>) }
+        if (restored.timerInput === 'stackmat') restored.timerInput = 'timer'
+        return restored
+      },
+    },
   ),
 )

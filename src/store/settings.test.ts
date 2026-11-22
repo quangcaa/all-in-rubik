@@ -37,4 +37,14 @@ describe('settings compatibility and reset', () => {
     await useSettings.persist.rehydrate()
     expect(useSettings.getState()).toMatchObject({ theme: 'light', precision: 3, currentSessionId: 'old-session', averages: [50], timerSize: 100, zeroOutAfterSolve: false, confirmBeforeDelete: true, manualEntryRequireDecimal: false })
   })
+  it('persists every input mode without changing existing settings versions', async () => {
+    for (const mode of ['timer', 'stackmat', 'smartcube', 'smarttimer', 'typing'] as const) {
+      useSettings.getState().set('timerInput', mode)
+      const saved = JSON.parse(storage.get('air-settings')!)
+      expect(saved.version).toBe(1)
+      expect(saved.state.timerInput).toBe(mode)
+      await useSettings.persist.rehydrate()
+      expect(useSettings.getState().timerInput).toBe(mode)
+    }
+  })
 })
