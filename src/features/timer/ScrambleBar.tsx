@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 interface Props {
   scramble: string | null
@@ -16,6 +16,25 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
+  const editorRef = useRef<HTMLFormElement>(null)
+  const save = useCallback(() => {
+    const value = draft.trim().replace(/\s+/g, ' ')
+    if (!value) return
+    onSetCustom(value)
+    setEditing(false)
+  }, [draft, onSetCustom])
+
+  useEffect(() => {
+    if (!editing) return
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !editorRef.current?.contains(event.target)) {
+        save()
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [editing, save])
+
   const longScramble = (editing ? draft : scramble ?? '').trim().split(/\s+/).length > 60
   const scrambleStyle = {
     fontFamily: '"Roboto Mono Variable", monospace',
@@ -33,15 +52,9 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   }
 
   if (editing) {
-    const save = () => {
-      const value = draft.trim().replace(/\s+/g, ' ')
-      if (!value) return
-      onSetCustom(value)
-      setEditing(false)
-    }
-
     return (
       <form
+        ref={editorRef}
         className="mx-auto w-full max-w-4xl"
         onSubmit={(e) => {
           e.preventDefault()
