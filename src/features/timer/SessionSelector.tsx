@@ -3,6 +3,7 @@ import { createSession, db, deleteSession } from '../../db/db'
 import { CUBEDESK_EVENTS, eventInfo, type EventId } from '../../lib/events'
 import type { Session } from '../../lib/types'
 import { Modal } from '../../components/Modal'
+import { NavbarDropdown } from '../../components/NavbarDropdown'
 
 interface Props {
   sessions: Session[]
@@ -48,7 +49,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
 
   const submit = async () => {
     if (busy || !action) return
-    if ((action === 'create' || action === 'rename') && !name.trim()) return
+    if ((action === 'create' || action === 'rename') && (!name.trim() || name.trim().length > 30)) return
     setBusy(true)
     setError('')
     try {
@@ -78,39 +79,33 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
 
   return (
     <div className="flex min-w-0 basis-full flex-wrap items-center gap-1.5 sm:flex-1 sm:basis-0">
-      <select
-        className="select session-select min-w-0 flex-1 sm:max-w-[12rem] sm:flex-none"
+      <NavbarDropdown
+        label="Session"
         value={session?.id ?? ''}
-        onChange={(e) => {
-          const value = e.target.value
-          // Action options are commands, not the newly selected session.
-          e.currentTarget.value = session?.id ?? ''
+        onChange={(value) => {
           if (value.startsWith('action:')) openAction(value.slice(7) as Action)
           else onSelect(value)
         }}
-        aria-label="Session"
-      >
-        <optgroup label="Sessions">
-          {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </optgroup>
-        <optgroup label="Session actions">
-          <option value="action:create">+ New session…</option>
-          <option value="action:rename" disabled={!session}>Rename…</option>
-          <option value="action:delete" disabled={!session || sessions.length <= 1}>Delete session…</option>
-        </optgroup>
-      </select>
-      <select
-        className="select min-w-0 flex-1 sm:max-w-[12rem] sm:flex-none"
+        options={[
+          ...sessions.map((s) => ({ value: s.id, label: s.name, group: 'Sessions' })),
+          { value: 'action:create', label: '+ New session…', group: 'Session actions' },
+          { value: 'action:rename', label: 'Rename…', disabled: !session, group: 'Session actions' },
+          { value: 'action:delete', label: 'Delete session…', disabled: !session || sessions.length <= 1, group: 'Session actions' },
+        ]}
+      />
+      <NavbarDropdown
+        label="Cube type"
         value={session?.event ?? '333'}
-        onChange={(e) => {
-          if (session) void db.sessions.update(session.id, { event: e.target.value as EventId }).catch(() => setError('Could not change puzzle. Please try again.'))
+        onChange={(value) => {
+          if (session) void db.sessions.update(session.id, { event: value as EventId }).catch(() => setError('Could not change puzzle. Please try again.'))
         }}
-        aria-label="Cube type"
         disabled={!session}
-      >
-        {session && !CUBEDESK_EVENTS.some((event) => event.id === session.event) && <option value={session.event}>{eventInfo(session.event).name} (saved session)</option>}
-        {CUBEDESK_EVENTS.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
-      </select>
+        options={[
+          ...(session && !CUBEDESK_EVENTS.some((event) => event.id === session.event)
+            ? [{ value: session.event, label: `${eventInfo(session.event).name} (saved session)` }] : []),
+          ...CUBEDESK_EVENTS.map((event) => ({ value: event.id, label: event.name })),
+        ]}
+      />
       {error && !action && <span role="alert" className="w-full text-xs text-rose-400">{error}</span>}
       {action && (
         <Modal open={dialogOpen} title={title} closeDisabled={busy} onClose={() => { if (!busy) setDialogOpen(false) }} onExited={() => setAction(null)}>
@@ -118,7 +113,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
             {editingName ? (
               <label className="modal-field">
                 <span className="modal-label">Session name</span>
-                <input autoFocus className="input w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required disabled={busy} />
+                <input autoFocus className="input w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} required disabled={busy} />
               </label>
             ) : (
               <p className="text-sm modal-muted">

@@ -6,8 +6,6 @@ import { rollingAverages } from '../stats/averages'
 import { SolveDetailModal } from './solve-detail-modal'
 import type { EventId } from '../../lib/events'
 import { AverageDetailModal } from './AverageDetailModal'
-import { useSettings } from '../../store/settings'
-import { confirmDialog } from '../../components/dialogs'
 import { resolveAverage, selectAverage } from './averageSelection'
 
 interface Props {
@@ -18,7 +16,6 @@ interface Props {
 }
 
 export function SolveList({ solves, times, precision, event }: Props) {
-  const confirmBeforeDelete = useSettings((s) => s.confirmBeforeDelete)
   const [selected, setSelected] = useState<string | null>(null)
   const mo3 = useMemo(() => rollingAverages(times, 3), [times])
   const ao5 = useMemo(() => rollingAverages(times, 5), [times])
@@ -96,7 +93,7 @@ export function SolveList({ solves, times, precision, event }: Props) {
             const s = solves[i]
             const isBest = Number.isFinite(times[i]) && times[i] === best
             return <tr key={s.id} className={i === solves.length - 1 ? 'solve-row-latest' : ''}>
-              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}<button type="button" className="solve-delete" aria-label={`Delete solve ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={async () => { if (!confirmBeforeDelete || await confirmDialog('Delete this solve? This cannot be undone.')) await db.solves.delete(s.id) }}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
+              <td className="solve-index"><span className="solve-index-number">{i + 1}</span>{s.comment && <span className="solve-note-marker" title={s.comment} aria-label="Has notes">*</span>}<button type="button" className="solve-delete" aria-label={`Delete solve ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={async () => { await db.solves.delete(s.id) }}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="m2 2 12 12M14 2 2 14" /></svg></button></td>
               <td><button onClick={() => setSelected(s.id)} className={isBest ? 'solve-pb' : ''} aria-label={`Open solve ${i + 1}: ${formatSolve(s, precision)}${isBest ? ', session best' : ''}`}>
                 {formatSolve(s, precision)}{isBest && <span className="solve-pb-label">PB</span>}
               </button></td>
@@ -104,7 +101,7 @@ export function SolveList({ solves, times, precision, event }: Props) {
             </tr>
           })}</tbody>
         </table>
-        {rows.length === 0 && <div className="solve-empty"><strong>{query.trim() ? 'No solves match your search' : solves.length ? 'No matching solves' : 'Your first solve starts here'}</strong><p>{query.trim() ? 'Try a different search or filter in this session.' : solves.length ? 'Try a different filter to see more results.' : 'Hold Space to start. Every result is saved here.'}</p>{(solves.length > 0 || query.trim()) && <button onClick={() => { setFilter('all'); setQuery('') }}>Show all solves</button>}</div>}
+        {rows.length === 0 && <div className="solve-empty"><strong>{query.trim() ? 'No solves match your search' : solves.length ? 'No matching solves' : 'No solves yet'}</strong>{(solves.length > 0 || query.trim()) && <button onClick={() => { setFilter('all'); setQuery('') }}>Show all solves</button>}</div>}
       </div>
       {averageSolves && <AverageDetailModal title={`${averageSolves.length === 3 ? 'mo3' : `ao${averageSolves.length}`} · #${solves.indexOf(averageSolves[0]) + 1}–#${solves.indexOf(averageSolves.at(-1)!) + 1}`} solves={averageSolves} precision={precision} onClose={() => setAverage(null)} />}
       {selectedSolve && (
