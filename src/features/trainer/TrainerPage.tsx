@@ -329,10 +329,6 @@ export default function TrainerPage() {
                       lastResult={lastResult != null ? { time: lastResult, penalty: 'none' } : null}
                       inInspection={false}
                     />
-                    <p className="text-center text-xs text-slate-500">
-                      Hold <kbd className="rounded bg-slate-200 px-1 dark:bg-slate-800">Space</kbd> (or touch and hold) until
-                      the digits turn green, then release. Stop with any key.
-                    </p>
                   </div>
                   {sessionTimes.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-2 text-sm">
