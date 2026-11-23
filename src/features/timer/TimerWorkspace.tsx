@@ -12,7 +12,7 @@ export function TimerWorkspace({ active, focused = false, busy = false, widgets 
     <div className={`cube-desk ${active ? 'cube-desk-active' : ''}${focused ? ' cube-desk-focused' : ''}`}>
       <div className="cube-desk-stage">
         <div className="cube-desk-main">
-          <section className="cube-desk-scramble" aria-label="Scramble" inert={active || busy}>{widgets.scramble}</section>
+          <section className="cube-desk-scramble" aria-label="Scramble" hidden={focused} inert={active || focused || busy}>{widgets.scramble}</section>
           <section className="cube-desk-clock" aria-label="Timer">{widgets.timer}</section>
         </div>
       </div>

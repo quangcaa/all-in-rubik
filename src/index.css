@@ -442,7 +442,7 @@ select option {
 .timer-actions-check { margin-left: auto; color: var(--app-accent); }
 .timer-actions-error { max-width: 14rem; font-size: 12px; color: var(--timer-muted); }
 .timer-focus-exit { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 40; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--timer-muted); cursor: pointer; }
-.timer-focus-exit:hover { background: var(--timer-surface); color: var(--timer-ink); }
+.timer-focus-exit:hover { background: transparent; color: var(--timer-accent); }
 .cube-desk-focused .cube-desk-panels { display: none; }
 @media (pointer: coarse) {
   .timer-actions-trigger { height: 44px; flex-basis: 44px; width: 44px; }
@@ -725,9 +725,16 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 
 .cube-desk-main { display: contents; }
 .timer-page-focus .timer-page-header { display: none; }
+body:has(.timer-page-focus) { overflow: hidden; }
+.timer-page.timer-page-focus { position: fixed; inset: 0; height: 100dvh; min-height: 0; overflow: hidden; }
 .timer-page-focus .cube-desk-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  padding: max(64px, env(safe-area-inset-top)) 24px max(calc(64px + 20dvh), env(safe-area-inset-bottom));
+  overflow: hidden;
+  padding: 24px;
 }
 .cube-desk-focused .cube-desk-main {
   display: flex;
@@ -737,21 +744,30 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
   width: 100%;
   min-height: 0;
   max-height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
 }
-.cube-desk-focused .cube-desk-scramble { flex: 0 0 auto; max-height: none; overflow: visible; }
-.cube-desk-focused .scramble-display { max-width: 1200px; }
+.cube-desk-focused .cube-desk-clock .no-select > .timer-last-penalties { display: none; }
+.cube-desk-focused .cube-desk-scramble,
+.cube-desk-focused .smart-device-slot,
+.cube-desk-focused .hardware-timer-controls,
+.cube-desk-focused .timer-mode-hint,
+.cube-desk-focused .timer-mode-error,
+.cube-desk-focused .timer-mode-button,
+.cube-desk-focused .timer-save-error,
+.cube-desk-focused .smart-scramble-progress { display: none; }
+.cube-desk-focused .smart-timer { display: flex; flex-direction: column; align-items: center; }
+.cube-desk-focused .smart-time-panel { width: 100%; align-items: center; }
 .cube-desk-focused .cube-desk-clock { flex: 0 0 auto; position: static; width: min(100%, 800px); background: transparent; }
 .cube-desk-focused .cube-desk-clock > div,
 .cube-desk-focused .cube-desk-clock .no-select,
 .cube-desk-focused .timer-mode-content { flex: 0 0 auto; }
 .cube-desk-focused.cube-desk-active .cube-desk-scramble { display: none; }
 @media (max-width: 767px) {
-  .timer-page-focus .cube-desk-stage { padding-inline: 12px; padding-bottom: max(22dvh, env(safe-area-inset-bottom)); }
+  .timer-page-focus .cube-desk-stage { padding: 12px; }
   .timer-page-focus:has(.typing-timer, .smart-timer) .cube-desk-stage { flex: 1 0 auto; }
   .timer-page-focus:has(.typing-timer, .smart-timer) .cube-desk-main { max-height: none; }
   .timer-page-focus:has(.typing-timer) .cube-desk-stage { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) {
-  .timer-page-focus .cube-desk-stage { padding-top: 56px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .timer-page-focus .cube-desk-stage { padding: 12px; }
 }
