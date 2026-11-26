@@ -117,6 +117,31 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('@media (prefers-reduced-motion: reduce)')
     expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button,[^}]*min-height:\s*44px/)
   })
+  it('rounds desktop outer slot backgrounds and clips scrolling contents without clipping tabs', () => {
+    expect(moduleStyles).toMatch(/@media \(min-width: 1024px\) \{\s*\.cube-desk-panels > \.timer-module-slot:first-of-type \{ border-top-left-radius: inherit; border-bottom-left-radius: inherit; \}\s*\.cube-desk-panels > \.timer-module-slot:last-of-type \{ border-top-right-radius: inherit; border-bottom-right-radius: inherit; \}/)
+    const body = moduleStyles.match(/\.timer-module-slot > \.timer-module-body \{([^}]+)\}/)?.[1]
+    expect(body).toMatch(/border-radius:\s*inherit/)
+    expect(body).toMatch(/overflow:\s*auto/)
+    const panels = moduleStyles.match(/\.cube-desk \.cube-desk-panels \{([^}]+)\}/)?.[1]
+    const slot = moduleStyles.match(/\.cube-desk-panels > \.timer-module-slot \{([^}]+)\}/)?.[1]
+    expect(panels).toMatch(/overflow:\s*visible/)
+    expect(slot).toMatch(/overflow:\s*visible/)
+    const globalStyles = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
+    expect(globalStyles).toMatch(/\.cube-desk-panels \{[^}]*border-radius:\s*8px/)
+  })
+  it('rounds every mobile slot and the switcher without retaining desktop divider borders', () => {
+    const mobileStyles = moduleStyles.slice(moduleStyles.indexOf('@media (max-width: 1023px) {'), moduleStyles.indexOf('@media (max-width: 767px) {'))
+    const slot = mobileStyles.match(/\.cube-desk-panels > \.timer-module-slot \{([^}]+)\}/)?.[1]
+    expect(slot).toMatch(/border:\s*0;/)
+    expect(slot).toMatch(/border-top:\s*1px solid var\(--timer-border\)/)
+    expect(slot).toMatch(/border-radius:\s*inherit/)
+    expect(slot).not.toMatch(/overflow:\s*(hidden|clip)/)
+    expect(mobileStyles).toContain('.timer-module-slot[data-mobile-selected=false] { display: none; }')
+    const switcher = mobileStyles.match(/\.timer-module-switcher \{([^}]+)\}/)?.[1]
+    expect(switcher).toMatch(/border-top-left-radius:\s*inherit/)
+    expect(switcher).toMatch(/border-top-right-radius:\s*inherit/)
+    expect(switcher).toMatch(/overflow:\s*hidden/)
+  })
   it('gives consistency an explanatory empty state instead of an empty chart', () => {
     const markup = renderToStaticMarkup(<ChartModule type="consistency" solves={[]} precision={2} />)
     expect(markup).toContain('No solves yet')
