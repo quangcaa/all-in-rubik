@@ -158,7 +158,7 @@ export function Layout({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="app-shell flex h-full overflow-hidden">
       {/* Sidebar desktop */}
       <aside
         className={`hidden shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex dark:border-slate-800 dark:bg-slate-900 ${
@@ -178,14 +178,9 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Drawer mobile */}
-      {mobileOpen && !focus && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 border-r border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
-          </div>
-        </div>
-      )}
+      {mobileOpen && !focus && <Modal open onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
+        <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
+      </Modal>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header mobile */}

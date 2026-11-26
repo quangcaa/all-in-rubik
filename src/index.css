@@ -1,5 +1,15 @@
 @import "tailwindcss";
 @import "./components/modal.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-700.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/be-vietnam-pro/latin-700.css";
 
 @font-face {
   font-family: "AIR Competition";
@@ -24,11 +34,10 @@
 /* Class-based themes also apply to portals outside the timer page. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-html { font-size: 112.5%; }
+html { font-size: 100%; }
 
 @theme {
-  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
     Consolas, monospace;
   --font-timer: "AIR Competition", "JetBrains Mono Variable", monospace;
@@ -39,16 +48,8 @@ html { font-size: 112.5%; }
 
   --tracking-tightest: -0.025em;
 
-  --radius-*: initial;
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
-  --radius-panel: 0px;
+  --radius-xs: 3px;
+  --radius-panel: 8px;
 
   --color-brand: #178757;
   --color-emerald-300: var(--color-brand);
@@ -97,23 +98,55 @@ html { font-size: 112.5%; }
 
 :root {
   color-scheme: light;
-  --app-bg: #fff;
-  --app-surface: #fafafa;
-  --app-surface-raised: #ededed;
-  --app-border: #d5d5d5;
-  --app-muted: #666;
-  --app-ink: #202020;
+  --app-bg: #f6f7f6;
+  --app-surface: #ffffff;
+  --app-surface-raised: #edf0ee;
+  --app-border: #dce2de;
+  --app-muted: #626d67;
+  --app-ink: #202823;
   --app-accent: var(--color-brand);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 :root.dark {
   color-scheme: dark;
-  --app-bg: #000;
-  --app-surface: #080808;
-  --app-surface-raised: #171717;
-  --app-border: #303030;
-  --app-muted: #929292;
-  --app-ink: #dedede;
+  --app-bg: #111513;
+  --app-surface: #191e1b;
+  --app-surface-raised: #252c27;
+  --app-border: #303a33;
+  --app-muted: #a2ada6;
+  --app-ink: #e5ebe7;
   --app-accent: var(--color-brand);
 }
 
@@ -626,10 +659,6 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
   .timer-page-header > div:nth-child(3) .navbar-dropdown-trigger > span { overflow: hidden; text-overflow: ellipsis; }
   .cube-desk { min-height: calc(100dvh - 96px); }
   .cube-desk-stage { min-height: 320px; padding: 12px 12px 24px; }
-  .cube-desk-panels { height: auto; grid-template-columns: 1fr 1fr; }
-  .cube-desk-solves, .cube-desk-stats { height: 240px; }
-  .cube-desk-panels .cube-desk-preview { grid-column: 1 / -1; height: 160px; border-left: 0; border-top: 1px solid var(--timer-border); justify-content: center; }
-  .cube-desk-preview > div { width: 280px; }
   .cube-desk-solves .solve-table { --history-index-width: 44px; min-width: 352px; }
   .cube-desk-solves .solve-table th { height: 44px; }
   .cube-desk-solves .solve-table td button,
@@ -640,21 +669,13 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
 /* airTimer identity and compact, edge-to-edge controls. */
 .timer-page, .dark .timer-page { --timer-accent: var(--app-accent); }
 .timer-page :focus-visible { outline-color: var(--timer-accent); }
-/* Shared square surfaces also apply to portalled dialogs and nested controls. */
-.card, .panel, .input, .select, button, input, select, textarea,
-[class*="rounded-"] { border-radius: 0 !important; }
-.card, .panel { background-color: var(--app-surface); border-color: var(--app-border); }
-.input, .select { background-color: var(--app-bg); color: var(--app-ink); border-color: var(--app-border); }
-.btn-primary { background-color: var(--app-accent); color: #fff; }
-.btn-primary:hover { background-color: var(--app-accent); }
-.btn-primary:active { background-color: var(--app-accent); }
+/* Legacy route controls share the same restrained geometry as the UI primitives. */
+.card, .panel { border-radius: var(--radius-panel); }
+.input, .select, .session-select { border-radius: 5px; }
+.btn, .btn-primary, .btn-ghost, .btn-danger, .btn-subtle { border-radius: 5px; min-height: 36px; }
+.btn-primary { background: var(--app-accent); color: white; box-shadow: none; }
+.btn-primary:hover { background: color-mix(in srgb, var(--app-accent) 88%, black); }
 :focus-visible { outline-color: var(--app-accent); }
-.input:focus, .select:focus { border-color: var(--app-accent); }
-
-/* Tailwind's full/none radii are literal utilities rather than radius tokens. */
-@utility rounded-full {
-  border-radius: 0;
-}
 
 .cube-desk-scramble .scramble-display { max-width: 1600px; }
 
@@ -691,23 +712,8 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 }
 .cube-desk-solves .solve-table td button:hover:not(:disabled),
 .cube-desk-solves .solve-table td button:active { text-decoration: none; background: transparent; font-weight: 700; }
-@media (max-width: 767px) {
-  .cube-desk-panels { grid-template-columns: 1fr 1fr; }
-  .cube-desk-solves, .cube-desk-stats { height: auto; min-height: 0; }
-  .cube-desk-panels .cube-desk-preview { display: none; }
-}
 .cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .cube-desk-stage:has(.typing-timer, .smart-timer) { overflow-y: auto; }
-@media (max-width: 767px) {
-  body:has(.typing-timer, .smart-timer) { overflow: auto; overscroll-behavior: auto; }
-  .timer-page:has(.typing-timer, .smart-timer) { height: auto; min-height: 100dvh; overflow: visible; }
-  .cube-desk:has(.typing-timer, .smart-timer) { overflow: visible; flex: 1 0 auto; }
-  .cube-desk-stage:has(.typing-timer, .smart-timer) { flex: none; overflow: visible; }
-  .cube-desk-stage:has(.typing-timer, .smart-timer) .cube-desk-scramble { flex: none; max-height: none; }
-  .cube-desk:has(.typing-timer, .smart-timer) .cube-desk-panels { flex: none; grid-template-columns: minmax(0, 1fr); }
-  .cube-desk:has(.typing-timer, .smart-timer) .cube-desk-solves { height: 220px; }
-  .cube-desk:has(.typing-timer, .smart-timer) .cube-desk-stats { height: 180px; border-left: 0; border-top: 1px solid var(--timer-border); }
-}
 .timer-last-penalties button { min-width: 44px; min-height: 44px; padding: 4px 10px; background: transparent; color: var(--timer-muted); opacity: 0.45; font-size: 0.875rem; font-weight: 300; transition: opacity 150ms, color 150ms; }
 .timer-last-penalties button:hover, .timer-last-penalties button:focus-visible { color: var(--timer-ink); opacity: 1; }
 .timer-last-penalties button[aria-pressed=true] { opacity: 1; }
@@ -770,4 +776,119 @@ body:has(.timer-page-focus) { overflow: hidden; }
 }
 @media (max-height: 500px) {
   .timer-page-focus .cube-desk-stage { padding: 12px; }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --destructive: oklch(0.704 0.191 22.216);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+:root, :root.dark {
+  --background: var(--app-bg);
+  --foreground: var(--app-ink);
+  --card: var(--app-surface);
+  --card-foreground: var(--app-ink);
+  --popover: var(--app-surface);
+  --popover-foreground: var(--app-ink);
+  --primary: var(--app-accent);
+  --primary-foreground: #fff;
+  --secondary: var(--app-surface-raised);
+  --secondary-foreground: var(--app-ink);
+  --muted: var(--app-surface-raised);
+  --muted-foreground: var(--app-muted);
+  --accent: var(--app-surface-raised);
+  --accent-foreground: var(--app-ink);
+  --border: var(--app-border);
+  --input: var(--app-border);
+  --ring: var(--app-accent);
+  --radius: 0.375rem;
+}
+
+.app-dialog.modal-surface { padding: 0; gap: 0; width: calc(100% - 32px); animation: none; overflow: hidden; }
+.app-dialog .modal-header { flex-direction: row; }
+.app-navigation-sheet[data-slot] { width: min(300px, calc(100vw - 32px)); max-width: 300px; gap: 0; box-shadow: none; }
+.app-navigation-sheet .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--app-border); }
+.modal-header-actions { display: flex; align-items: center; gap: 8px; }
+.navbar-dropdown-trigger[data-slot] { border-radius: 5px; background: var(--app-surface); color: var(--app-ink); height: 36px !important; box-shadow: none; }
+[data-slot='select-content'], [data-slot='dropdown-menu-content'] { max-width: calc(100vw - 24px); box-shadow: 0 6px 20px #00000012; }
+[data-slot='select-item'], [data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'] { min-height: 36px; }
+.app-shell aside { background: var(--app-surface); border-color: var(--app-border); }
+.app-shell main > :first-child:not(.timer-page) { padding: clamp(20px, 3vw, 40px); }
+.app-shell h1 { letter-spacing: -0.04em; font-weight: 600; }
+.app-shell .card { padding: 20px; }
+.app-shell .card h2 { letter-spacing: -0.02em; }
+.timer-page-header { background: var(--app-surface); border-bottom: 1px solid var(--app-border); gap: 20px; padding: 10px 16px; }
+.cube-desk-panels { margin: 0 12px 12px; border-radius: 8px; background: var(--app-surface); }
+@media (pointer: coarse) {
+  [data-slot='select-trigger'], [data-slot='select-item'], [data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='button'] { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot] { animation-duration: 0ms !important; transition-duration: 0ms !important; }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }

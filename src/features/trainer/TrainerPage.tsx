@@ -4,6 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { TwistyCube } from '../../components/cube/TwistyCube'
 import { confirmDialog } from '../../components/dialogs'
 import { useModalCount } from '../../components/Modal'
+import { NavbarDropdown } from '../../components/NavbarDropdown'
+import { Switch } from '../../components/ui/switch'
 import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
 import { db, uid } from '../../db/db'
 import { formatTime } from '../../lib/format'
@@ -227,27 +229,10 @@ export default function TrainerPage() {
             {id.toUpperCase()}
           </button>
         ))}
-        <select
-          className="input"
-          value={group}
-          disabled={!!focusCase}
-          onChange={(e) => setGroup(e.target.value)}
-          aria-label="Case group"
-        >
-          <option value="all">All groups ({setCases.length})</option>
-          {groupsOfSet(setId).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
+        <NavbarDropdown label="Case group" value={group} disabled={!!focusCase} onChange={setGroup}
+          options={[{ value: 'all', label: `All groups (${setCases.length})` }, ...groupsOfSet(setId).map((g) => ({ value: g.id, label: g.name }))]} />
         <label className={`flex items-center gap-1 text-sm ${focusCase ? 'opacity-50' : ''}`}>
-          <input
-            type="checkbox"
-            checked={onlyUnlearned}
-            disabled={!!focusCase}
-            onChange={(e) => setOnlyUnlearned(e.target.checked)}
-          />
+          <Switch checked={onlyUnlearned} disabled={!!focusCase} onCheckedChange={setOnlyUnlearned} />
           Only unlearned cases
         </label>
         <div className="ml-auto flex items-center gap-1">

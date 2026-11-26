@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { TimerModules } from './TimerModules'
 
 interface Props {
   active: boolean
@@ -17,9 +18,7 @@ export function TimerWorkspace({ active, focused = false, busy = false, widgets 
         </div>
       </div>
       <div className="cube-desk-panels" inert={active || focused || busy}>
-        <section className="cube-desk-solves" aria-label="Solve history">{widgets.history}</section>
-        <section className="cube-desk-stats" aria-label="Session statistics">{widgets.stats}</section>
-        <section className="cube-desk-preview" aria-label="Scramble preview">{widgets.preview}</section>
+        <TimerModules disabled={active || focused || busy} widgets={widgets} />
       </div>
     </div>
   )

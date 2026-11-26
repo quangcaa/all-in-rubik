@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
+import { Button } from './components/ui/button'
 import { useSettings } from './store/settings'
 
 // Tách bundle theo trang: cubing.js (3D, scramble worker) chỉ tải khi cần
@@ -25,12 +26,9 @@ export default function App() {
     <Layout>
       <Suspense
         fallback={
-          <div className="grid h-full min-h-64 place-items-center" role="status" aria-label="Loading">
-            <span
-              className="size-8 animate-spin rounded-full border-2 border-brand/20 border-t-brand motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Loading…</span>
+          <div className="flex h-full min-h-64 flex-col items-center justify-center gap-4" role="status" aria-label="Loading">
+            <span className="size-6 animate-spin rounded-full border-2 border-primary/20 border-t-primary motion-reduce:animate-none" aria-hidden="true" />
+            <span className="text-sm text-muted-foreground">Loading…</span>
           </div>
         }
       >
@@ -44,7 +42,17 @@ export default function App() {
           <Route path="/learn/:set/:caseId" element={<AlgCasePage />} />
           <Route path="/trainer" element={<TrainerPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<div className="p-8 text-center">Page not found.</div>} />
+          <Route path="*" element={
+            <section className="mx-auto flex min-h-80 max-w-lg flex-col items-center justify-center gap-4 text-center">
+              <p className="eyebrow">404</p>
+              <h1 className="text-2xl font-semibold">Page not found.</h1>
+              <p className="text-sm leading-relaxed text-muted-foreground">This page is unavailable. Return to the timer or explore the Academy.</p>
+              <div className="flex gap-3">
+                <Button asChild><Link to="/">Open timer</Link></Button>
+                <Button asChild variant="outline"><Link to="/learn">Academy</Link></Button>
+              </div>
+            </section>
+          } />
         </Routes>
       </Suspense>
     </Layout>

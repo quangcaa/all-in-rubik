@@ -1,0 +1,118 @@
+.learn-page {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.learn-nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--app-border);
+  padding-bottom: 12px;
+}
+
+.learn-nav-link {
+  flex-shrink: 0;
+  padding: 9px 13px;
+  border-radius: 6px;
+  color: var(--app-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms;
+}
+
+.learn-nav-link:hover,
+.learn-group:hover {
+  background: var(--app-surface-raised);
+  color: var(--app-ink);
+}
+
+.learn-nav-link-active {
+  background: var(--app-surface-raised);
+  color: var(--app-accent);
+}
+
+.learn-header {
+  padding-block: clamp(24px, 4vw, 40px);
+}
+
+.learn-title {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+
+.learn-description {
+  max-width: 65ch;
+  font-size: 0.875rem;
+  line-height: 1.8;
+  color: var(--app-muted);
+}
+
+.learn-surface,
+.learn-case-card {
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.learn-case-card {
+  min-width: 0;
+  overflow: hidden;
+  transition: border-color 150ms;
+}
+
+.learn-case-card:hover {
+  border-color: var(--app-accent);
+}
+
+.learn-group {
+  width: 100%;
+  border-radius: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.8125rem;
+  color: var(--app-muted);
+  transition: background-color 150ms, color 150ms;
+}
+
+.learn-group[data-active='true'] {
+  color: var(--app-accent);
+  background: var(--app-surface-raised);
+}
+
+.learn-alg-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  padding: 12px;
+  text-align: left;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.learn-alg-choice:hover,
+.learn-alg-choice[data-active='true'] {
+  border-color: var(--app-accent);
+  background: var(--app-surface-raised);
+}
+
+.learn-page .navbar-dropdown-trigger {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learn-nav-link,
+  .learn-group,
+  .learn-case-card,
+  .learn-alg-choice {
+    transition: none;
+  }
+}

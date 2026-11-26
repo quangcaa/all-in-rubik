@@ -37,6 +37,21 @@ describe('settings compatibility and reset', () => {
     await useSettings.persist.rehydrate()
     expect(useSettings.getState()).toMatchObject({ theme: 'light', precision: 3, currentSessionId: 'old-session', averages: [50], timerSize: 100, zeroOutAfterSolve: false, confirmBeforeDelete: true, manualEntryRequireDecimal: false })
   })
+  it('persists and sanitizes module layouts in version 1 without DB migration', async () => {
+    useSettings.getState().set('timerModules', ['none', 'stats', 'stats'])
+    useSettings.getState().set('statsBlocks', [{ statType: 'average', sortBy: 'worst', averageCount: 50, session: false, color: 'blue' }])
+    await useSettings.persist.rehydrate()
+    expect(useSettings.getState().timerModules).toEqual(['none', 'stats', 'stats'])
+    expect(useSettings.getState().statsBlocks[0]).toMatchObject({ averageCount: 50, session: false, color: 'blue' })
+    storage.set('air-settings', JSON.stringify({ version: 1, state: { timerModules: ['bogus', 'none'], statsBlocks: [] } }))
+    await useSettings.persist.rehydrate()
+    expect(useSettings.getState().timerModules).toEqual(['solves', 'none', 'scramble'])
+    expect(useSettings.getState().statsBlocks).toEqual(DEFAULT_SETTINGS.statsBlocks)
+    useSettings.getState().reset()
+    expect(useSettings.getState().timerModules).toEqual(DEFAULT_SETTINGS.timerModules)
+    expect(useSettings.getState().statsBlocks).toEqual(DEFAULT_SETTINGS.statsBlocks)
+    expect(useSettings.getState().statsBlocks).not.toBe(DEFAULT_SETTINGS.statsBlocks)
+  })
   it('persists every input mode without changing existing settings versions', async () => {
     for (const mode of ['timer', 'stackmat', 'smartcube', 'smarttimer', 'typing'] as const) {
       useSettings.getState().set('timerInput', mode)

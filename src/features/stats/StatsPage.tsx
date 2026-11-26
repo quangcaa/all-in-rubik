@@ -17,6 +17,7 @@ import { averageStat, pbHistory, rollingAverages, sessionSummary } from './avera
 import { downloadJson, exportAll, exportSessionCsTimer, importFile, solvesToCsv } from '../../db/importExport'
 import { eventInfo } from '../../lib/events'
 import { confirmDialog } from '../../components/dialogs'
+import { NavbarDropdown } from '../../components/NavbarDropdown'
 
 const AVG_SIZES = [5, 12, 50, 100, 1000]
 const toNum = (v: number) => (Number.isFinite(v) ? v / 1000 : null)
@@ -92,13 +93,8 @@ export default function StatsPage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Statistics</h1>
-        <select className="input" value={session?.id ?? ''} onChange={(e) => setCurrent(e.target.value)} aria-label="Session">
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({eventInfo(s.event).name})
-            </option>
-          ))}
-        </select>
+        <NavbarDropdown label="Session" value={session?.id ?? ''} onChange={setCurrent} disabled={!sessions.length}
+          options={sessions.map((s) => ({ value: s.id, label: `${s.name} (${eventInfo(s.event).name})` }))} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

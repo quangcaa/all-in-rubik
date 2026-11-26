@@ -4,8 +4,8 @@
 .settings-header p { margin-top: 6px; font-size: .8125rem; color: var(--app-muted); }
 .settings-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: 4px; }
-.settings-page button, .settings-page select, .settings-page input { border: 1px solid var(--app-border); border-radius: 0; accent-color: var(--app-accent); }
-.settings-page button, .settings-page select, .settings-page input:not([type=checkbox]):not([type=range]) { min-height: 36px; padding: 6px 10px; font-size: .8125rem; background: var(--app-bg); color: var(--app-ink); }
+.settings-page button:not([data-slot]), .settings-page select, .settings-page input:not([data-slot]) { border: 1px solid var(--app-border); border-radius: 5px; accent-color: var(--app-accent); }
+.settings-page button:not([data-slot]), .settings-page select, .settings-page input:not([data-slot]):not([type=checkbox]):not([type=range]) { min-height: 36px; padding: 6px 10px; font-size: .8125rem; background: var(--app-bg); color: var(--app-ink); }
 .settings-page button { cursor: pointer; }
 .settings-page button:hover:not(:disabled) { border-color: var(--app-accent); }
 .settings-nav button { text-align: left; }
@@ -34,7 +34,7 @@
 .settings-page .btn-primary { background: var(--app-accent); color: white; }
 .settings-page .btn-danger { background: #be123c; color: white; border-color: #be123c; }
 .settings-page .card { border: 0; border-top: 1px solid var(--app-border); }
-.settings-page :is(button, select, input):focus, .settings-page :is(button, select, input):focus-visible { border-color: var(--app-accent); outline: none; box-shadow: none; }
+.settings-page :is(button, select, input):focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
 .settings-page input[type=range]:focus-visible, .settings-page input[type=checkbox]:focus-visible { outline: 1px solid var(--app-accent); outline-offset: 0; }
 .cube-desk-clock .font-mono.leading-none.timer-digits { font-size: min(var(--timer-fit, 100cqw), clamp(calc(4.25rem * var(--timer-scale, 1)), min(calc(15vw * var(--timer-scale, 1)), calc(25dvh * var(--timer-scale, 1))), calc(12rem * var(--timer-scale, 1)))) !important; }
 .cube-desk-clock .smart-timer-digits { font-size: min(var(--timer-fit), clamp(1rem, calc(10cqw * var(--timer-scale, 1)), calc(8rem * var(--timer-scale, 1)))); white-space: nowrap; }
@@ -44,7 +44,7 @@
   .settings-nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
   .settings-nav button { flex: 1; text-align: center; min-height: 44px; }
   .settings-row { grid-template-columns: minmax(0, 1fr) minmax(120px, .85fr); padding: 12px; gap: 12px; }
-  .settings-page select, .settings-page button, .settings-page input:not([type=checkbox]):not([type=range]) { min-height: 44px; }
+  .settings-page select, .settings-page button:not([data-slot]), .settings-page input:not([data-slot]):not([type=checkbox]):not([type=range]) { min-height: 44px; }
   .settings-shortcut-list { grid-template-columns: 1fr; gap: 4px; }
   .settings-shortcut-list dd { margin-bottom: 8px; }
 }

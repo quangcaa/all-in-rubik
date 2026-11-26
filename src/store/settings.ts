@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { DEFAULT_MODULES, DEFAULT_STATS_BLOCKS, sanitizeModules, sanitizeStatsBlocks, type TimerModule, type StatsBlock } from './timerModules'
 
 export type Theme = 'dark' | 'light'
 export type TimerInput = 'timer' | 'typing' | 'smartcube' | 'stackmat' | 'smarttimer'
@@ -23,6 +24,8 @@ export interface Settings {
   confirmBeforeDelete: boolean
   manualEntryRequireDecimal: boolean
   timerSize: number
+  timerModules: TimerModule[]
+  statsBlocks: StatsBlock[]
 }
 
 interface SettingsStore extends Settings {
@@ -48,20 +51,24 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmBeforeDelete: true,
   manualEntryRequireDecimal: false,
   timerSize: 100,
+  timerModules: [...DEFAULT_MODULES],
+  statsBlocks: DEFAULT_STATS_BLOCKS.map((block) => ({ ...block })),
 }
 
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
       ...DEFAULT_SETTINGS,
-      set: (key, value) => set({ [key]: value } as Partial<Settings>),
-      reset: () => set((state) => ({ ...DEFAULT_SETTINGS, averages: [...DEFAULT_SETTINGS.averages], currentSessionId: state.currentSessionId })),
+      set: (key, value) => set({ [key]: key === 'timerModules' ? sanitizeModules(value) : key === 'statsBlocks' ? sanitizeStatsBlocks(value) : value } as Partial<Settings>),
+      reset: () => set((state) => ({ ...DEFAULT_SETTINGS, averages: [...DEFAULT_SETTINGS.averages], timerModules: [...DEFAULT_MODULES], statsBlocks: DEFAULT_STATS_BLOCKS.map((block) => ({ ...block })), currentSessionId: state.currentSessionId })),
     }),
     {
       name: 'air-settings',
       version: 1,
       merge: (persisted, current) => {
         const restored = { ...current, ...(persisted as Partial<Settings>) }
+        restored.timerModules = sanitizeModules(restored.timerModules)
+        restored.statsBlocks = sanitizeStatsBlocks(restored.statsBlocks)
         if (restored.timerInput === 'stackmat') restored.timerInput = 'timer'
         return restored
       },
