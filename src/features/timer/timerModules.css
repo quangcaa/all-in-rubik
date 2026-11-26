@@ -239,7 +239,7 @@
 @media (hover: hover) and (pointer: fine) {
   .timer-module-slot > .timer-module-toolbar { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
   .timer-module-slot:hover .timer-module-toolbar,
-  .timer-module-slot:focus-within .timer-module-toolbar,
+  .timer-module-slot:has(:focus-visible) .timer-module-toolbar,
   .timer-module-toolbar:has([aria-expanded=true]) { opacity: 1; pointer-events: auto; }
 }
 @media (max-width: 1023px) {

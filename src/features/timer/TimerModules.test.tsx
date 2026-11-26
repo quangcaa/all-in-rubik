@@ -70,7 +70,8 @@ describe('selectable timer modules', () => {
   it('keeps compact selectors discoverable by hover, keyboard, open state and touch', () => {
     expect(moduleStyles).toContain('@media (hover: hover) and (pointer: fine)')
     expect(moduleStyles).toContain('.timer-module-slot:hover .timer-module-toolbar')
-    expect(moduleStyles).toContain('.timer-module-slot:focus-within .timer-module-toolbar')
+    expect(moduleStyles).toContain('.timer-module-slot:has(:focus-visible) .timer-module-toolbar')
+    expect(moduleStyles).not.toContain('.timer-module-slot:focus-within .timer-module-toolbar')
     expect(moduleStyles).toContain('.timer-module-toolbar:has([aria-expanded=true])')
     expect(moduleStyles).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.timer-module-slot > \.timer-module-toolbar \{ opacity: 1; pointer-events: auto; \}/)
     expect(moduleStyles).not.toContain('min-height: 48px')
