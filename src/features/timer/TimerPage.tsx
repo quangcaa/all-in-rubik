@@ -25,7 +25,7 @@ import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
-import { TimerIcon } from '../../components/layout/icons'
+import { FullscreenIcon, TimerIcon } from '../../components/layout/icons'
 
 /** WCA inspection alerts: announce "8 seconds" / "12 seconds", fall back to a beep */
 function inspectionAlert(second: 8 | 12) {
@@ -58,6 +58,24 @@ export default function TimerPage() {
   const setFocus = useFocusMode((s) => s.setFocus)
   const manualFocus = useFocusMode((s) => s.manualFocus)
   const setManualFocus = useFocusMode((s) => s.setManualFocus)
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null)
+  useEffect(() => {
+    const change = () => {
+      setFullscreen(!!document.fullscreenElement)
+      setFullscreenError(null)
+    }
+    document.addEventListener('fullscreenchange', change)
+    return () => document.removeEventListener('fullscreenchange', change)
+  }, [])
+  const exitFullscreen = async () => {
+    setFullscreenError(null)
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+    } catch {
+      setFullscreenError('Could not exit full screen. Please try again.')
+    }
+  }
   // Scramble history for the current event so "Prev" works
   const [history, setHistory] = useState<string[]>([])
   const [index, setIndex] = useState(-1)
@@ -244,10 +262,12 @@ export default function TimerPage() {
         <div className="flex flex-wrap items-center gap-2">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
-          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors has-[button:focus-visible]:border-[var(--app-accent)] has-[button[aria-expanded=true]]:border-[var(--app-accent)] [&>button]:!rounded-none [&>button]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
-            <span data-visible={inspectionIndicatorVisible} aria-hidden={!inspectionIndicatorVisible} role={inspectionIndicatorVisible ? 'img' : undefined} aria-label={inspectionIndicatorVisible ? 'Inspection enabled' : undefined} className="timer-inspection-indicator"><TimerIcon /></span>
+          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors has-[button:focus-visible]:border-[var(--app-accent)] has-[button[aria-expanded=true]]:border-[var(--app-accent)] [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
+            <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
+            <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
             <TimerActionsMenu />
           </div>
+          {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
         </div>
       </header>
       <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} widgets={{

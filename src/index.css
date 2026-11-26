@@ -479,14 +479,22 @@ select option {
   justify-content: center;
   flex-shrink: 0;
   width: 0;
+  min-width: 0;
   height: 36px;
+  padding: 0;
+  background: transparent;
   overflow: hidden;
   opacity: 0;
+  border: 0;
   border-right: 0 solid var(--timer-border);
   color: var(--timer-accent);
+  cursor: pointer;
   transition: width 180ms cubic-bezier(.22, 1, .36, 1), opacity 180ms cubic-bezier(.22, 1, .36, 1), border-right-width 180ms cubic-bezier(.22, 1, .36, 1);
 }
 .timer-inspection-indicator[data-visible=true] { width: 36px; opacity: 1; border-right-width: 1px; }
+.timer-inspection-indicator:hover:not(:disabled), .timer-inspection-indicator:focus-visible { color: var(--color-rose-500); background: transparent; }
+.timer-inspection-indicator:focus-visible { outline-offset: -2px; }
+.timer-inspection-indicator:active { background: transparent; transform: none; }
 .timer-inspection-indicator svg { width: 16px; height: 16px; flex-shrink: 0; }
 .timer-actions-trigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; width: 32px; height: 32px; border: 1px solid var(--timer-border); background: var(--timer-bg); color: var(--timer-muted); cursor: pointer; }
 .timer-actions-trigger:hover, .timer-actions-trigger[aria-expanded=true] { color: var(--timer-ink); background: var(--timer-surface); }
@@ -739,7 +747,7 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 }
 .cube-desk-solves .solve-table td button:hover:not(:disabled),
 .cube-desk-solves .solve-table td button:active { text-decoration: none; background: transparent; font-weight: 700; }
-.cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: -20px; }
 .cube-desk-stage:has(.typing-timer, .smart-timer) { overflow-y: auto; }
 .timer-last-penalties button { min-width: 44px; min-height: 44px; padding: 4px 10px; background: transparent; color: var(--timer-muted); opacity: 0.45; font-size: 0.875rem; font-weight: 300; transition: opacity 150ms, color 150ms; }
 .timer-last-penalties button:hover, .timer-last-penalties button:focus-visible { color: var(--timer-ink); opacity: 1; }
