@@ -753,9 +753,9 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .cube-desk-stage:has(.typing-timer, .smart-timer) { overflow-y: auto; }
 .timer-last-penalties button { min-width: 44px; min-height: 44px; padding: 4px 10px; background: transparent; color: var(--timer-muted); opacity: 0.45; font-size: 0.875rem; font-weight: 300; transition: opacity 150ms, color 150ms; }
 .timer-last-penalties button:hover, .timer-last-penalties button:focus-visible { color: var(--timer-ink); opacity: 1; }
-.timer-last-penalties button[aria-pressed=true] { opacity: 1; }
-.timer-last-penalties .penalty-plus-two[aria-pressed=true] { color: #dfb460; }
-.timer-last-penalties .penalty-dnf[aria-pressed=true] { color: #ff7979; }
+.timer-last-penalties button[aria-pressed=true] { opacity: 1; font-weight: 700; }
+.timer-last-penalties .penalty-plus-two[aria-pressed=true] { color: #facc15; }
+.timer-last-penalties .penalty-dnf[aria-pressed=true] { color: #ef4444; }
 
 @media (prefers-reduced-motion: reduce) {
   .timer-page * { transition: none !important; animation: none !important; }
