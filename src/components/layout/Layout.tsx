@@ -151,9 +151,9 @@ export function Layout({ children }: { children: ReactNode }) {
   if (location.pathname === '/') return (
     <NavigationDrawerContext.Provider value={{ open: mobileOpen, openDrawer: () => setMobileOpen(true) }}>
       <main inert={mobileOpen} className="h-full overflow-auto">{children}</main>
-      {mobileOpen && <Modal open onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
+      <Modal open={mobileOpen} onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
         <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
-      </Modal>}
+      </Modal>
     </NavigationDrawerContext.Provider>
   )
 
@@ -178,9 +178,9 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Drawer mobile */}
-      {mobileOpen && !focus && <Modal open onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
+      <Modal open={mobileOpen && !focus} onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
         <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
-      </Modal>}
+      </Modal>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header mobile */}

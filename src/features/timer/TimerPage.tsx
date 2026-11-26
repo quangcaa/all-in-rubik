@@ -170,6 +170,7 @@ export default function TimerPage() {
     onFinish: (r) => { void saveSolve(r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }, true) },
   })
   const hardwareMode = mode === 'stackmat' || mode === 'smarttimer'
+  const inspectionIndicatorVisible = inspectionEnabled && (mode === 'timer' || hardwareMode)
   const hardware = useHardwareTimer({
     mode, inspection: inspectionEnabled,
     enabled: hardwareMode && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
@@ -244,7 +245,7 @@ export default function TimerPage() {
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
           <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors has-[button:focus-visible]:border-[var(--app-accent)] has-[button[aria-expanded=true]]:border-[var(--app-accent)] [&>button]:!rounded-none [&>button]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
-            {inspectionEnabled && (mode === 'timer' || hardwareMode) && <span role="img" aria-label="Inspection enabled" className="flex h-9 w-9 shrink-0 items-center justify-center border-r border-[var(--timer-border)] text-[var(--timer-accent)] [&_svg]:size-4"><TimerIcon /></span>}
+            <span data-visible={inspectionIndicatorVisible} aria-hidden={!inspectionIndicatorVisible} role={inspectionIndicatorVisible ? 'img' : undefined} aria-label={inspectionIndicatorVisible ? 'Inspection enabled' : undefined} className="timer-inspection-indicator"><TimerIcon /></span>
             <TimerActionsMenu />
           </div>
         </div>
