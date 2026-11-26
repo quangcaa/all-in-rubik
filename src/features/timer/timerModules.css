@@ -147,7 +147,7 @@
 .timer-module-slot .module-type-solves .solve-table .solve-index { width: var(--history-index-width); padding: 0; text-align: center; }
 .timer-module-slot .module-type-solves .solve-table th { position: sticky; top: 0; z-index: 1; height: 36px; padding: 0 12px; background: var(--timer-surface); font-size: 16px; font-weight: 500; color: var(--timer-ink); }
 .timer-module-slot .module-type-solves .solve-table td button { min-height: 42px; min-width: 0; padding: 8px 12px; overflow: visible; font-family: inherit; font-size: 14px; font-weight: 400; letter-spacing: 0; text-align: right; white-space: nowrap; }
-.timer-module-slot .module-type-solves .solve-table .solve-time-value { color: var(--timer-ink); font-weight: 550; }
+.timer-module-slot .module-type-solves .solve-table .solve-time-value { color: color-mix(in srgb, var(--timer-ink) 85%, black); font-weight: 400; }
 .timer-module-slot .module-type-solves .solve-table .solve-time-value.solve-pb { color: var(--timer-accent); }
 .timer-module-slot .module-type-solves .solve-table .solve-delete { width: 100%; padding: 0; }
 .timer-module-slot .module-type-solves .solve-table .solve-search-toggle { width: 100%; min-height: 36px; padding: 4px; }
@@ -156,6 +156,8 @@
 .timer-module-slot .module-type-solves .solve-table td:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .timer-module-slot .module-type-solves .solve-table td:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .timer-module-slot .module-type-solves .solve-table td button:hover:not(:disabled) { color: var(--timer-ink); text-decoration: none; }
+.timer-module-slot .module-type-solves .solve-table td .solve-time-value:hover:not(:disabled) { color: color-mix(in srgb, var(--timer-ink) 65%, black); font-weight: 600; }
+.timer-module-slot .module-type-solves .solve-table td .solve-time-value.solve-pb:hover:not(:disabled) { color: var(--timer-accent); }
 .timer-module-slot .module-type-solves .solve-table td .solve-delete:hover:not(:disabled) { color: #ef4444; }
 .timer-module-slot .module-type-solves .solve-empty { padding: 24px 16px; font-size: 14px; }
 .timer-module-slot .module-type-solves .solve-table,
