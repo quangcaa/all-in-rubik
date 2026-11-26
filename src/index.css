@@ -334,33 +334,23 @@ select option {
   .timer-page-header > div:nth-child(2) { width: 100%; }
   .timer-page-header > div:last-child { width: 100%; justify-content: space-between; }
 }
-/* Solve history is a data table: averages stay chronological when sorted or filtered. */
-.solve-browser { --history-inset: 6px; min-width: 0; color: var(--timer-ink); }
+/* Search preserves the original solve numbers and chronological averages. */
+.solve-browser { --history-inset: 6px; --history-index-width: 36px; min-width: 0; color: var(--timer-ink); }
 .solve-search { flex-shrink: 0; padding: var(--history-inset); border-bottom: 1px solid var(--timer-border); background: var(--timer-bg); }
 .solve-search input { min-width: 0; min-height: 32px; width: 100%; border: 1px solid var(--timer-border); background: var(--timer-surface); color: var(--timer-ink); padding: var(--history-inset); font-size: 0.75rem; }
 .solve-search input:focus, .solve-search input:focus-visible { border-color: var(--timer-accent); outline: none; box-shadow: none; }
 .solve-table .solve-search-toggle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 28px; color: var(--timer-muted); }
 .solve-search-toggle[aria-expanded=true], .solve-search-toggle:hover { color: var(--timer-ink); }
 .solve-search-toggle:focus-visible { outline: 1px solid var(--timer-accent); outline-offset: 1px; }
-.solve-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 16px; color: var(--timer-muted); font-size: 0.6875rem; }
-.solve-summary strong { color: var(--timer-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.solve-tools { display: flex; gap: 8px; padding: 0 4px 12px; }
-.solve-tools select { min-width: 0; width: 50%; min-height: 36px; border: 1px solid var(--timer-border); border-radius: 0; background: var(--timer-surface); padding: 4px 8px; font-size: 0.75rem; }
-.solve-quick-edit { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; margin-bottom: 8px; background: var(--timer-bg); border-radius: 0; }
-.solve-latest { display: flex; flex-direction: column; align-items: flex-start; font-size: 0.6875rem; color: var(--timer-muted); }
-.solve-latest strong { font-family: var(--font-mono); font-weight: 500; color: var(--timer-ink); font-size: 1rem; }
-.solve-quick-edit > div { display: flex; gap: 4px; }
-.solve-quick-edit > div button { min-height: 36px; min-width: 36px; font-size: 0.6875rem; border-radius: 0; color: var(--timer-muted); }
-.solve-quick-edit button[aria-pressed=true] { background: var(--timer-border); color: var(--timer-ink); font-weight: 600; }
 .solve-table-scroll { flex: 1; min-height: 0; overflow: auto; }
 .solve-table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 0.75rem; }
 .solve-table th { position: sticky; top: 0; z-index: 1; padding: 12px 4px; background: var(--timer-surface); color: var(--timer-muted); font-size: 0.6875rem; font-weight: 500; text-align: right; border-bottom: 1px solid var(--timer-border); }
-.solve-table th:first-child { text-align: left; padding-left: 8px; }
 .solve-table td { border-bottom: 1px solid var(--timer-border); text-align: right; }
-.solve-table td:first-child { padding-left: 8px; width: 36px; color: var(--timer-muted); font-size: 0.6875rem; text-align: left; }
-.solve-table td button { display: block; width: 100%; min-height: 44px; padding: 8px 4px; font-family: var(--font-mono); text-align: right; white-space: nowrap; }
-.solve-table td:nth-child(n+3) { color: var(--timer-muted); }
-.solve-table td:nth-child(2) button { font-weight: 600; }
+.solve-table td button { display: block; width: 100%; min-height: 44px; padding: 8px 4px; font-family: var(--font-mono); font-size: 14px; text-align: right; white-space: nowrap; }
+.solve-table .cube-solve-average { color: var(--timer-muted); }
+.solve-table .solve-time-value { font-weight: 550; }
+.solve-table th:first-child { width: var(--history-index-width); padding: 0; text-align: center; }
+.solve-table .solve-index { position: relative; width: var(--history-index-width); padding: 0; color: var(--timer-muted); text-align: center; }
 .solve-table tr:hover td, .solve-row-latest td { background: var(--timer-bg); }
 .solve-table td button:hover:not(:disabled) { color: var(--timer-accent); text-decoration: underline; text-underline-offset: 4px; }
 .solve-table td button:disabled { cursor: default; }
@@ -377,9 +367,6 @@ select option {
 .solve-pagination button { min-height: 36px; padding: 4px 8px; border-radius: 0; }
 .solve-pagination button:hover:not(:disabled) { background: var(--timer-bg); color: var(--timer-ink); }
 .solve-pagination button:disabled { opacity: 0.4; }
-@media (max-width: 767px) {
-  .solve-tools select, .solve-pagination button, .solve-quick-edit > div button { min-height: 44px; }
-}
 /* Screenshot-matched CubeDesk composition with shared theme colors. */
 .timer-page, .dark .timer-page {
   --timer-bg: var(--app-bg);
@@ -427,7 +414,7 @@ select option {
   min-height: 32px;
   padding: 0 8px;
   text-overflow: ellipsis;
-  font-size: 0.8125rem !important;
+  font-size: 0.875rem !important;
   font-weight: 400;
   line-height: 1.5;
   cursor: pointer;
@@ -636,7 +623,7 @@ select option {
 .cube-desk-stats { background: var(--timer-surface); }
 .cube-desk-preview > div { padding: 8px; }
 .cube-desk-preview twisty-player { color-scheme: inherit; }
-.cube-desk-solves .solve-summary, .cube-desk-solves .solve-tools, .cube-desk-solves .solve-quick-edit, .cube-desk-solves .solve-pb-label { display: none; }
+.cube-desk-solves .solve-pb-label { display: none; }
 .timer-fraction { font-size: 0.72em; }
 .cube-desk-clock .timer-digits { white-space: nowrap; }
 .cube-desk-scramble .scramble-text-action,
@@ -652,25 +639,20 @@ select option {
 .cube-desk-solves { padding: 0; background: var(--timer-bg); }
 .cube-desk-solves > div { padding: 0; }
 .cube-desk-solves .solve-browser, .cube-desk-solves .solve-table-scroll { padding: 0; margin: 0; background: var(--timer-bg); }
-.cube-desk-solves .solve-table { --history-index-width: 32px; width: 100%; min-width: 320px; table-layout: fixed; }
+.cube-desk-solves .solve-table { width: 100%; min-width: 300px; table-layout: auto; }
 .cube-desk-solves .solve-table th,
-.cube-desk-solves .solve-table td { padding: 0; border: 0; border-right: 1px solid var(--timer-border); border-bottom: 1px solid var(--timer-border); vertical-align: middle; }
-.cube-desk-solves .solve-table th:last-child,
-.cube-desk-solves .solve-table td:last-child { border-right: 0; }
-.cube-desk-solves .solve-table th { height: 40px; padding: var(--history-inset); font-size: 15px; background: var(--timer-bg); }
-.cube-desk-solves .solve-table th:nth-child(n+2):nth-child(-n+5),
-.cube-desk-solves .solve-table td:nth-child(n+2):nth-child(-n+5) { width: calc((100% - var(--history-index-width)) / 4); white-space: nowrap; text-align: center; }
+.cube-desk-solves .solve-table td { padding: 0; border: 0; border-bottom: 1px solid var(--timer-border); vertical-align: middle; white-space: nowrap; text-align: right; }
+.cube-desk-solves .solve-table th { height: 32px; padding: 4px 8px; font-size: 11px; background: var(--timer-surface); }
+.cube-desk-solves .solve-table th,
+.cube-desk-solves .solve-table td { width: calc((100% - var(--history-index-width)) / 4); }
 .cube-desk-solves .solve-table th:first-child,
-.cube-desk-solves .solve-table td:first-child { width: var(--history-index-width); text-align: center; }
-.cube-desk-solves .solve-table th:first-child { padding: 0; }
-.cube-desk-solves .solve-table td:first-child { padding: var(--history-inset); }
-.cube-desk-solves .solve-search-toggle { min-height: 40px; padding: var(--history-inset); }
-.solve-table .solve-number-icon { display: block; margin-inline: auto; }
-.cube-desk-solves .solve-table td button { min-height: 40px; font-family: var(--font-sans); font-size: 0.8125rem; padding: var(--history-inset); text-align: left; }
-.cube-desk-solves .solve-table td:nth-child(2) button { font-weight: 500; }
-.cube-desk-solves .solve-table td:nth-child(2) button,
-.cube-desk-solves .solve-table .cube-solve-average button { display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; text-align: center; }
-.cube-desk-solves .solve-row-latest td, .cube-desk-solves .solve-table tr:hover td { background: transparent; }
+.cube-desk-solves .solve-table .solve-index { width: var(--history-index-width); padding: 0; text-align: center; }
+.cube-desk-solves .solve-search-toggle { width: 100%; min-height: 32px; padding: 4px; }
+.solve-table .solve-search-icon { display: block; }
+.cube-desk-solves .solve-table td button { min-height: 40px; font-family: var(--font-sans); font-size: 14px; font-weight: 400; padding: 6px 8px; text-align: right; }
+.cube-desk-solves .solve-table .solve-time-value { font-weight: 550; }
+.cube-desk-solves .solve-row-latest td { background: var(--timer-bg); }
+.cube-desk-solves .solve-table tr:hover td { background: color-mix(in srgb, var(--timer-accent) 6%, var(--timer-surface)); }
 .cube-desk-solves .solve-pagination { border: 0; padding: 0; font-size: 0.75rem; }
 .cube-desk-solves .solve-pagination button { min-height: 24px; }
 .cube-desk-solves .solve-empty { padding: var(--history-inset); }
@@ -696,7 +678,7 @@ button.cube-stat-cell:focus-visible { outline-offset: -2px; }
   .timer-page-header > div:nth-child(3) .navbar-dropdown-trigger > span { overflow: hidden; text-overflow: ellipsis; }
   .cube-desk { min-height: calc(100dvh - 96px); }
   .cube-desk-stage { min-height: 320px; padding: 12px 12px 24px; }
-  .cube-desk-solves .solve-table { --history-index-width: 44px; min-width: 352px; }
+  .cube-desk-solves .solve-table { min-width: 300px; }
   .cube-desk-solves .solve-table th { height: 44px; }
   .cube-desk-solves .solve-table td button,
   .cube-desk-solves .solve-search-toggle,
@@ -729,26 +711,24 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .cube-desk-panels { flex: 0 0 clamp(190px, 27dvh, 300px); min-height: 0; height: auto; }
 .cube-desk-solves .solve-table-scroll { scrollbar-width: none; scrollbar-gutter: auto; overscroll-behavior: contain; }
 .cube-desk-solves .solve-table-scroll::-webkit-scrollbar { display: none; }
-.cube-desk-solves .solve-table .solve-index { position: relative; }
-.solve-index-number { transition: opacity 150ms; }
-.solve-index .solve-note-marker { position: absolute; z-index: 1; top: 1px; right: 1px; margin: 0; }
-.cube-desk-solves .solve-table .solve-index .solve-delete { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-width: 0; padding: 0; opacity: 0; color: var(--timer-muted); background: transparent; font-weight: 300; text-decoration: none; transition: opacity 150ms, color 150ms; }
+.solve-table .solve-index .solve-delete { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 100%; padding: 0; opacity: 0; color: var(--timer-muted); background: transparent; text-decoration: none; transition: opacity 150ms, color 150ms; }
 .solve-delete svg { display: block; flex-shrink: 0; }
-.solve-index:hover .solve-index-number, .solve-index:focus-within .solve-index-number { opacity: 0; }
-.cube-desk-solves .solve-table .solve-index:hover .solve-delete,
-.cube-desk-solves .solve-table .solve-index:focus-within .solve-delete { opacity: 1; }
-.cube-desk-solves .solve-table .solve-index .solve-delete:hover { color: #ff7979; }
-.cube-desk-solves .solve-table .solve-index .solve-delete:focus-visible { opacity: 1; outline: 1px solid var(--timer-accent); outline-offset: -2px; }
+.solve-table tr:hover .solve-delete,
+.solve-index:focus-within .solve-delete { opacity: 1; }
+.solve-table tr:hover .solve-index-number,
+.solve-table tr:hover .solve-index .solve-note-marker,
+.solve-index:focus-within .solve-index-number,
+.solve-index:focus-within .solve-note-marker { opacity: 0; }
+.solve-table .solve-index .solve-delete:hover { color: #ff7979; }
+.solve-table .solve-index .solve-delete:focus-visible { opacity: 1; outline: 1px solid var(--timer-accent); outline-offset: -2px; }
 @media (hover: none), (pointer: coarse) {
-  .cube-desk-solves .solve-table { --history-index-width: 64px; min-width: 352px; }
-  .cube-desk-solves .solve-table .solve-index { padding: 0 44px 0 0; }
-  .solve-index:hover .solve-index-number, .solve-index:focus-within .solve-index-number { opacity: 1; }
-  .solve-index .solve-note-marker { right: auto; left: 16px; }
-  .cube-desk-solves .solve-table .solve-index .solve-delete { left: auto; width: 44px; min-width: 44px; min-height: 44px; opacity: 0.65; }
+  .solve-browser { --history-index-width: 44px; }
+  .solve-table .solve-index .solve-delete { width: 44px; min-width: 44px; min-height: 44px; opacity: 1; }
+  .solve-index-number, .solve-index .solve-note-marker { opacity: 0; }
   .cube-desk-solves .solve-table td { height: 44px; }
 }
 .cube-desk-solves .solve-table td button:hover:not(:disabled),
-.cube-desk-solves .solve-table td button:active { text-decoration: none; background: transparent; font-weight: 700; }
+.cube-desk-solves .solve-table td button:active { text-decoration: none; background: transparent; }
 .cube-desk-clock .no-select > .timer-last-penalties { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: -20px; }
 .cube-desk-stage:has(.typing-timer, .smart-timer) { overflow-y: auto; }
 .timer-last-penalties button { min-width: 44px; min-height: 44px; padding: 4px 10px; background: transparent; color: var(--timer-muted); opacity: 0.45; font-size: 0.875rem; font-weight: 300; transition: opacity 150ms, color 150ms; }
