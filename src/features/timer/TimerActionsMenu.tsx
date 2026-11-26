@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
-import { ChevronDownIcon, FullscreenIcon, SettingsIcon } from '../../components/layout/icons'
+import { ChevronDownIcon, FullscreenIcon, SettingsIcon, TargetIcon, TimerIcon } from '../../components/layout/icons'
 import { Button } from '../../components/ui/button'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu'
 
 export function TimerActionsMenu() {
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
@@ -30,10 +30,9 @@ export function TimerActionsMenu() {
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}><ChevronDownIcon /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Timer actions" style={{ width: 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflowY: 'auto' }} onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Workspace</DropdownMenuLabel>
-          <DropdownMenuItem onSelect={() => { void toggleFullscreen() }}><FullscreenIcon />{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</DropdownMenuItem>
-          <DropdownMenuCheckboxItem checked={manualFocus} onCheckedChange={setManualFocus}>Focus Mode</DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem checked={inspection} onCheckedChange={(checked) => set('inspection', checked)}>Inspection</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={fullscreen} onCheckedChange={() => { void toggleFullscreen() }}><FullscreenIcon />Full Screen</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={manualFocus} onCheckedChange={setManualFocus}><TargetIcon />Focus Mode</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={inspection} onCheckedChange={(checked) => set('inspection', checked)}><TimerIcon />Inspection</DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup><DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Timer Settings</Link></DropdownMenuItem></DropdownMenuGroup>
