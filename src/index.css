@@ -424,7 +424,7 @@ select option {
 }
 .navbar-dropdown-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .navbar-dropdown-trigger > svg { flex-shrink: 0; color: var(--app-muted); }
-.navbar-dropdown-trigger:focus,
+.navbar-dropdown-trigger:focus-visible,
 .navbar-dropdown-trigger[aria-expanded=true] {
   border-color: var(--app-accent);
   outline: none;
