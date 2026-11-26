@@ -29,11 +29,11 @@ export function NavbarDropdown({ label, value, options, disabled, maxWidth, onCh
       className="[&_[data-position=popper]]:!min-w-0 [&_[data-position=popper]]:!h-auto [&_[data-position=popper]]:max-h-[inherit] [&_[data-position=popper]]:p-1"
       style={{ width: maxWidth ? `min(${maxWidth}px, calc(100vw - 24px))` : 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-select-content-available-height))' }}
       onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
-      {groups.map((group) => <SelectGroup key={group ?? ''}>
-        {group && <SelectLabel className="truncate" title={group}>{group}</SelectLabel>}
+      {groups.map((group) => <SelectGroup key={group ?? ''} className="p-0">
+        {group && <SelectLabel className="truncate font-medium" title={group}>{group}</SelectLabel>}
         {options.filter((option) => option.group === group).map((option) =>
           <SelectItem key={option.value} value={option.value} disabled={option.disabled} title={option.label}
-            className="!pr-9 [&>span:last-child]:min-w-0 [&>span:last-child]:flex-1 [&>span:last-child]:overflow-hidden">
+            className="[&>span:last-child]:min-w-0 [&>span:last-child]:flex-1 [&>span:last-child]:overflow-hidden">
             <span className="block min-w-0 truncate">{option.label}</span>
           </SelectItem>,
         )}

@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDownIcon as ScrollDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { createSession, db, deleteSession } from '../../db/db'
 import { CUBEDESK_EVENTS, eventInfo, type EventId } from '../../lib/events'
 import type { Session } from '../../lib/types'
 import { Modal } from '../../components/Modal'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
+import { ChevronDownIcon } from '../../components/layout/icons'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu'
 
 interface Props {
   sessions: Session[]
@@ -12,6 +15,73 @@ interface Props {
 }
 
 type Action = 'create' | 'rename' | 'clear' | 'delete' | 'up' | 'down'
+
+function SessionMenuViewport({ children }: { children: ReactNode }) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [canScroll, setCanScroll] = useState({ up: false, down: false })
+
+  const stopScrolling = () => {
+    if (timerRef.current !== null) clearInterval(timerRef.current)
+    timerRef.current = null
+  }
+
+  const updateScroll = () => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const up = viewport.scrollTop > 0
+    const down = viewport.scrollTop < viewport.scrollHeight - viewport.clientHeight - 1
+    setCanScroll((previous) => previous.up === up && previous.down === down ? previous : { up, down })
+  }
+
+  useEffect(() => {
+    const observer = new ResizeObserver(updateScroll)
+    observer.observe(viewportRef.current!)
+    observer.observe(contentRef.current!)
+    updateScroll()
+    return () => {
+      observer.disconnect()
+      stopScrolling()
+    }
+  }, [])
+
+  const scroll = (direction: -1 | 1) => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    viewport.scrollTop += direction * 12
+    if (viewport.scrollTop <= 0 || viewport.scrollTop >= viewport.scrollHeight - viewport.clientHeight - 1) stopScrolling()
+    updateScroll()
+  }
+
+  const startScrolling = (direction: -1 | 1) => {
+    stopScrolling()
+    timerRef.current = setInterval(() => scroll(direction), 50)
+    scroll(direction)
+  }
+
+  const scrollButton = (direction: -1 | 1) => (
+    <button type="button" tabIndex={-1} aria-label={direction === -1 ? 'Scroll up' : 'Scroll down'}
+      className="z-10 flex shrink-0 cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') startScrolling(direction) }}
+      onPointerLeave={stopScrolling} onPointerUp={stopScrolling} onPointerCancel={stopScrolling}
+      onPointerDown={(event) => { event.preventDefault(); startScrolling(direction) }}
+      onClick={() => scroll(direction)}>
+      {direction === -1 ? <ChevronUpIcon /> : <ScrollDownIcon />}
+    </button>
+  )
+
+  return <>
+    {canScroll.up && scrollButton(-1)}
+    <div ref={viewportRef} data-slot="session-menu-viewport"
+      className="min-h-0 overflow-y-auto overscroll-contain p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      onScroll={updateScroll}
+      onFocusCapture={(event) => event.target.scrollIntoView({ block: 'nearest' })}>
+      <div ref={contentRef}>{children}</div>
+    </div>
+    {canScroll.down && scrollButton(1)}
+  </>
+}
 
 export function SessionSelector({ sessions, session, onSelect }: Props) {
   const [action, setAction] = useState<Action | null>(null)
@@ -79,21 +149,41 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
 
   return (
     <div className="flex min-w-0 basis-full flex-wrap items-center gap-1.5 sm:flex-1 sm:basis-0">
-      <NavbarDropdown
-        label="Session"
-        maxWidth={220}
-        value={session?.id ?? ''}
-        onChange={(value) => {
-          if (value.startsWith('action:')) openAction(value.slice(7) as Action)
-          else onSelect(value)
-        }}
-        options={[
-          ...sessions.map((s) => ({ value: s.id, label: s.name, group: 'Sessions' })),
-          { value: 'action:create', label: '+ New session…', group: 'Session actions' },
-          { value: 'action:rename', label: 'Rename…', disabled: !session, group: 'Session actions' },
-          { value: 'action:delete', label: 'Delete session…', disabled: !session || sessions.length <= 1, group: 'Session actions' },
-        ]}
-      />
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger className="navbar-dropdown-trigger pointer-coarse:min-h-11" aria-label="Session" title={session?.name}
+          style={{ maxWidth: 'min(220px, 100%)' }}
+          onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+          <span className="truncate">{session?.name ?? 'Session'}</span>
+          <ChevronDownIcon className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="Session" align="start" className="flex min-w-0 flex-col overflow-hidden p-0"
+          style={{ width: 'min(220px, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)', maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflow: 'hidden' }}
+          onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+          <SessionMenuViewport>
+          <DropdownMenuGroup aria-label="Actions">
+            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => openAction('create')}>
+              <PlusIcon aria-hidden="true" className="text-muted-foreground" />New session
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!session} onSelect={() => openAction('rename')}>
+              <PencilIcon aria-hidden="true" className="text-muted-foreground" />Rename session
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" className="text-destructive/80" disabled={!session || sessions.length <= 1} onSelect={() => openAction('delete')}>
+              <Trash2Icon aria-hidden="true" />Delete session
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Sessions</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={session?.id ?? ''} onValueChange={onSelect} aria-label="Sessions">
+            {sessions.map((s) => (
+              <DropdownMenuRadioItem key={s.id} value={s.id} title={s.name} textValue={s.name}>
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          </SessionMenuViewport>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <NavbarDropdown
         label="Cube type"
         value={session?.event ?? '333'}
