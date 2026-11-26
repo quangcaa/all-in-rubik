@@ -1,9 +1,10 @@
-import type { ComponentProps } from 'react'
+import { Children, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { captured } = vi.hoisted(() => ({ captured: {
+  root: undefined as ComponentProps<typeof import('../../components/ui/dropdown-menu').DropdownMenu> | undefined,
   trigger: undefined as ComponentProps<'button'> | undefined,
   content: undefined as ComponentProps<typeof import('../../components/ui/dropdown-menu').DropdownMenuContent> | undefined,
 } }))
@@ -16,10 +17,16 @@ vi.mock('../../components/ui/button', async (importOriginal) => {
 })
 vi.mock('../../components/ui/dropdown-menu', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../components/ui/dropdown-menu')>()
-  return { ...actual, DropdownMenuContent: (props: ComponentProps<typeof actual.DropdownMenuContent>) => {
-    captured.content = props
-    return <actual.DropdownMenuContent {...props} />
-  } }
+  return { ...actual,
+    DropdownMenu: (props: ComponentProps<typeof actual.DropdownMenu>) => {
+      captured.root = props
+      return <actual.DropdownMenu {...props} />
+    },
+    DropdownMenuContent: (props: ComponentProps<typeof actual.DropdownMenuContent>) => {
+      captured.content = props
+      return <actual.DropdownMenuContent {...props} />
+    },
+  }
 })
 vi.mock('../../components/layout/focusMode', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../components/layout/focusMode')>()
@@ -34,9 +41,32 @@ import { TimerActionsMenu } from './TimerActionsMenu'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  captured.root = undefined
   captured.trigger = undefined
   captured.content = undefined
   useFocusMode.setState({ focus: false, manualFocus: false })
+})
+
+describe('Timer actions layout transitions', () => {
+  it('disables modal scroll locking for the entire menu lifecycle', () => {
+    vi.stubGlobal('document', { fullscreenElement: null })
+    renderToStaticMarkup(<MemoryRouter><TimerActionsMenu /></MemoryRouter>)
+    expect(captured.root?.modal).toBe(false)
+  })
+
+  it.each([false, true])('requests fullscreen immediately when fullscreen is %s', async (fullscreen) => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined)
+    const exitFullscreen = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('document', { fullscreenElement: fullscreen ? {} : null, documentElement: { requestFullscreen }, exitFullscreen })
+    renderToStaticMarkup(<MemoryRouter><TimerActionsMenu /></MemoryRouter>)
+    const group = Children.toArray(captured.content?.children)[0] as ReactElement<{ children: ReactNode }>
+    const item = Children.toArray(group.props.children)[0] as ReactElement<ComponentProps<typeof import('../../components/ui/dropdown-menu').DropdownMenuCheckboxItem>>
+    expect(item.props.checked).toBe(fullscreen)
+    item.props.onCheckedChange?.(!fullscreen)
+    expect(fullscreen ? exitFullscreen : requestFullscreen).toHaveBeenCalledOnce()
+    expect(fullscreen ? requestFullscreen : exitFullscreen).not.toHaveBeenCalled()
+    await Promise.resolve()
+  })
 })
 
 describe('Timer actions keyboard isolation', () => {
@@ -65,6 +95,7 @@ describe('Timer actions focus mode transition', () => {
       expect(captured.content?.style?.animation).toBeUndefined()
       expect(captured.content?.style?.animationDuration).toBeUndefined()
       expect(captured.content?.className).toBeUndefined()
+      expect(captured.root?.modal).toBe(false)
     }
   })
 
