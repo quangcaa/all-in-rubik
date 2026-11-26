@@ -686,7 +686,7 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .cube-desk { min-height: 0; flex: 1 1 0; overflow: hidden; }
 .cube-desk-stage { min-height: 0; flex: 1 1 0; padding-bottom: 12px; overflow: hidden; }
 .cube-desk-scramble { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: auto; scrollbar-width: none; }
-.cube-desk-scramble p { font-size: clamp(1.25rem, 2.2vw, 1.8rem) !important; line-height: 1.55; }
+.cube-desk-scramble p { font-size: clamp(1.375rem, 2.4vw, 2rem) !important; line-height: 1.55; }
 .cube-desk-clock { min-height: 0; }
 .cube-desk-clock .font-mono.leading-none { font-size: clamp(4.25rem, min(15vw, 25dvh), 12rem) !important; }
 .cube-desk-panels { flex: 0 0 clamp(190px, 27dvh, 300px); min-height: 0; height: auto; }
