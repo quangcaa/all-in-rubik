@@ -27,7 +27,7 @@ export function TimerActionsMenu() {
   }
   return <>
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}><ChevronDownIcon /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="navbar-dropdown-trigger !w-9 !justify-center !p-0" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}><ChevronDownIcon /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Timer actions" style={{ width: 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflowY: 'auto' }} onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
         <DropdownMenuGroup>
           <DropdownMenuCheckboxItem checked={fullscreen} onCheckedChange={() => { void toggleFullscreen() }}><FullscreenIcon />Full Screen</DropdownMenuCheckboxItem>
@@ -35,7 +35,7 @@ export function TimerActionsMenu() {
           <DropdownMenuCheckboxItem checked={inspection} onCheckedChange={(checked) => set('inspection', checked)}><TimerIcon />Inspection</DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup><DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Timer Settings</Link></DropdownMenuItem></DropdownMenuGroup>
+        <DropdownMenuGroup><DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Settings</Link></DropdownMenuItem></DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
     {error && <span className="timer-actions-error" role="status">{error}</span>}

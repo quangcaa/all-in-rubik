@@ -25,6 +25,7 @@ import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
+import { TimerIcon } from '../../components/layout/icons'
 
 /** WCA inspection alerts: announce "8 seconds" / "12 seconds", fall back to a beep */
 function inspectionAlert(second: 8 | 12) {
@@ -241,7 +242,10 @@ export default function TimerPage() {
         <div className="flex flex-wrap items-center gap-2">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
-          <TimerActionsMenu />
+          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors has-[button:focus]:border-[var(--app-accent)] has-[button[aria-expanded=true]]:border-[var(--app-accent)] [&>button]:!rounded-none [&>button]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
+            {inspectionEnabled && (mode === 'timer' || hardwareMode) && <span role="img" aria-label="Inspection enabled" className="flex h-9 w-9 shrink-0 items-center justify-center border-r border-[var(--timer-border)] text-[var(--timer-accent)] [&_svg]:size-4"><TimerIcon /></span>}
+            <TimerActionsMenu />
+          </div>
         </div>
       </header>
       <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} widgets={{
