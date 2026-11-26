@@ -81,6 +81,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
     <div className="flex min-w-0 basis-full flex-wrap items-center gap-1.5 sm:flex-1 sm:basis-0">
       <NavbarDropdown
         label="Session"
+        maxWidth={220}
         value={session?.id ?? ''}
         onChange={(value) => {
           if (value.startsWith('action:')) openAction(value.slice(7) as Action)
@@ -113,7 +114,7 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
             {editingName ? (
               <label className="modal-field">
                 <span className="modal-label">Session name</span>
-                <input autoFocus className="input w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} required disabled={busy} />
+                <input autoFocus className="input w-full" value={name} onChange={(e) => setName(e.target.value.slice(0, 30))} maxLength={30} required disabled={busy} />
               </label>
             ) : (
               <p className="text-sm modal-muted">

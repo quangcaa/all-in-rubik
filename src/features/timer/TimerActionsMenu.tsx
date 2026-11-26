@@ -28,7 +28,7 @@ export function TimerActionsMenu() {
   return <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}><ChevronDownIcon /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+      <DropdownMenuContent align="end" aria-label="Timer actions" style={{ width: 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflowY: 'auto' }} onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
         <DropdownMenuGroup>
           <DropdownMenuLabel>Workspace</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => { void toggleFullscreen() }}><FullscreenIcon />{fullscreen ? 'Exit Full Screen' : 'Full Screen'}</DropdownMenuItem>
