@@ -28,7 +28,7 @@ export function TimerActionsMenu() {
   return <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="navbar-dropdown-trigger !w-9 !justify-center !p-0" aria-label="Timer actions" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}><ChevronDownIcon /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" aria-label="Timer actions" style={{ width: 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflowY: 'auto' }} onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+      <DropdownMenuContent align="end" aria-label="Timer actions" style={{ display: manualFocus ? 'none' : undefined, width: 'max-content', maxWidth: 'calc(100vw - 24px)', minWidth: 0, maxHeight: 'min(240px, var(--radix-dropdown-menu-content-available-height))', overflowY: 'auto' }} onCloseAutoFocus={(event) => { if (useFocusMode.getState().manualFocus) event.preventDefault() }} onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
         <DropdownMenuGroup>
           <DropdownMenuCheckboxItem checked={fullscreen} onCheckedChange={() => { void toggleFullscreen() }}><FullscreenIcon />Full Screen</DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem checked={manualFocus} onCheckedChange={setManualFocus}><TargetIcon />Focus Mode</DropdownMenuCheckboxItem>
