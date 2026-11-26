@@ -235,6 +235,7 @@ export default function TimerPage() {
         <div className="timer-brand-group">
           <button type="button" className="timer-platform-brand" onClick={navigation.openDrawer} aria-label="AIR — Open navigation" aria-haspopup="dialog" aria-expanded={navigation.open} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
             <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
+            <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
           </button>
           <span className="timer-product-brand text-sm font-semibold">AIRTimer</span>
         </div>
