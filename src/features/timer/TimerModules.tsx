@@ -83,12 +83,12 @@ export function ChartModule({ type, solves, precision }: { type: TimerModule; so
         <Legend iconType="plainline" iconSize={18} wrapperStyle={{ paddingTop: 12, fontSize: 14 }} />
         <Line type="linear" name="Time" dataKey="time" stroke="var(--timer-accent, var(--app-accent))" strokeWidth={2} dot={graph.length < 40 ? { r: 2, strokeWidth: 0 } : false} activeDot={{ r: 5 }} isAnimationActive={false} connectNulls={false} />
         <Line name="ao5" dataKey="ao5" stroke="#2563eb" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} connectNulls={false} /><Line name="ao12" dataKey="ao12" stroke="#d97706" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} connectNulls={false} />
-      </LineChart> : <BarChart barCategoryGap={type === 'time-distribution' ? '8%' : undefined} data={type === 'consistency' ? consistency : distribution.map((bin) => ({ day: distributionRangeLabel(bin.from, bin.to), count: bin.count }))} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
+      </LineChart> : <BarChart barCategoryGap={type === 'time-distribution' ? '8%' : undefined} data={type === 'consistency' ? consistency : distribution.map((bin) => ({ day: distributionRangeLabel(bin.from, bin.to), count: bin.count }))} margin={{ left: 0, right: 0, top: 2, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
-        <XAxis dataKey="day" minTickGap={8} tickLine={false} axisLine={false} tickMargin={10} interval={type === 'time-distribution' ? 0 : undefined} height={30} tick={type === 'time-distribution' ? ({ x, y, payload }) => (
+        <XAxis dataKey="day" minTickGap={8} tickLine={false} axisLine={false} tickMargin={6} interval={type === 'time-distribution' ? 0 : undefined} height={24} tick={type === 'time-distribution' ? ({ x, y, payload }) => (
           <text x={x} y={y} dy="0.71em" textAnchor="middle" fill="var(--timer-muted)" style={{ fontSize: 11 }}>{payload.value}</text>
         ) : undefined} />
-        <YAxis allowDecimals={false} width={type === 'consistency' ? 32 : 40} tickLine={false} axisLine={false} />
+        <YAxis allowDecimals={false} width="auto" tickMargin={4} tickLine={false} axisLine={false} />
         <Tooltip isAnimationActive={false} cursor={{ fill: 'var(--timer-border)', opacity: 0.3 }} labelFormatter={type === 'time-distribution' ? (label) => `Time range: ${label}` : undefined} formatter={(value) => [value, 'Solves']} />
         <Bar name="Solves" dataKey="count" fill="var(--timer-accent, var(--app-accent))" radius={[3, 3, 0, 0]} maxBarSize={type === 'consistency' ? 28 : undefined} isAnimationActive={false} />
       </BarChart>}

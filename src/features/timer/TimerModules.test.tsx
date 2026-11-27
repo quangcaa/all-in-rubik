@@ -209,7 +209,9 @@ describe('selectable timer modules', () => {
     const sharedCanvas = moduleStyles.match(/\.module-chart-canvas \{([^}]+)\}/)?.[1]
     expect(sharedCanvas).not.toMatch(/overflow/)
     expect(moduleSource).toContain('margin={{ left: 0, right: 16, top: 8, bottom: 0 }}')
-    expect(moduleSource).toContain("width={type === 'consistency' ? 32 : 40}")
+    expect(moduleSource).toContain('margin={{ left: 0, right: 0, top: 2, bottom: 0 }}')
+    expect(moduleSource).toContain('<YAxis allowDecimals={false} width="auto" tickMargin={4}')
+    expect(moduleSource).toContain('height={24}')
   })
   it('disables tooltip travel for both bar charts while retaining default in-chart positioning (source inspection)', () => {
     const tooltips = moduleSource.match(/<Tooltip\b[^\n]+/g) ?? []
