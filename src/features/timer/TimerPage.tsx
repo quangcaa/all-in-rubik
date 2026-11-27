@@ -320,7 +320,7 @@ export default function TimerPage() {
           </div>}
 
         </div>,
-        preview: <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">{settings.scramblePreview === 'off' ? <p className="text-center text-sm text-slate-500">Scramble preview is off. Enable 2D or 3D preview in Settings.</p> : scramble ? <ScramblePreview event={event} scramble={scramble} mode={settings.scramblePreview} /> : <p className="text-sm text-slate-500">Waiting for a scramble…</p>}</div>,
+        preview: <div className="module-preview-widget flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">{settings.scramblePreview === 'off' ? <p className="text-center text-sm text-slate-500">Scramble preview is off. Enable 2D or 3D preview in Settings.</p> : scramble ? <ScramblePreview event={event} scramble={scramble} mode={settings.scramblePreview} /> : <p className="text-sm text-slate-500">Waiting for a scramble…</p>}</div>,
         history: <div className="flex min-h-0 flex-1 flex-col p-2"><SolveList solves={solves} times={times} precision={settings.precision} event={event} /></div>,
         stats: <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} />,
       }} />
