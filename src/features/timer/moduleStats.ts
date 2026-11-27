@@ -60,5 +60,5 @@ export function consistencyData(solves: Solve[], now = new Date()) {
     const day = days.find((day) => day.key === `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`)
     if (day) day.count++
   })
-  return days.map(({ date, count }) => ({ day: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), count }))
+  return days.map(({ date, count }) => ({ day: `${date.getMonth() + 1}/${date.getDate()}`, count }))
 }

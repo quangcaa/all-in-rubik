@@ -164,6 +164,26 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('Solves / time range')
     expect(markup).toContain('<figcaption')
   })
+  it('contains consistency chart overflow at the canvas without hiding scrollable panel content', () => {
+    const canvas = moduleStyles.match(/\.module-type-consistency \.module-chart-canvas \{([^}]+)\}/)?.[1]
+    expect(canvas).toMatch(/overflow:\s*clip/)
+    const body = moduleStyles.match(/\.timer-module-slot > \.timer-module-body \{([^}]+)\}/)?.[1]
+    expect(body).toMatch(/overflow:\s*auto/)
+    const consistencyBody = moduleStyles.match(/\.timer-module-slot > \.timer-module-body.module-type-consistency \{([^}]+)\}/)?.[1]
+    expect(consistencyBody).not.toMatch(/overflow/)
+    const sharedCanvas = moduleStyles.match(/\.module-chart-canvas \{([^}]+)\}/)?.[1]
+    expect(sharedCanvas).not.toMatch(/overflow/)
+    expect(moduleSource).toContain('margin={{ left: 0, right: 16, top: 8, bottom: 0 }}')
+    expect(moduleSource).toContain("width={type === 'consistency' ? 32 : 40}")
+  })
+  it('disables only consistency tooltip travel while retaining default in-chart positioning (source inspection)', () => {
+    const tooltips = moduleSource.match(/<Tooltip\b[^\n]+/g) ?? []
+    expect(tooltips).toHaveLength(2)
+    expect(tooltips[0]).not.toContain('isAnimationActive')
+    expect(tooltips[1]).toContain("isAnimationActive={type === 'consistency' ? false : undefined}")
+    expect(tooltips[1]).not.toMatch(/\b(?:position|portal|allowEscapeViewBox|wrapperStyle)=/)
+    expect(tooltips[1]).toContain("formatter={(value) => [value, 'Solves']}")
+  })
   it('shows only the latest result with compact event and localized date metadata', () => {
     const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: '+2', scramble: 'R U', createdAt: 1700000000000 }
     const markup = renderToStaticMarkup(<LastSolveModule solves={[{ ...solve, id: 'old', time: 99990, scramble: 'Old scramble' }, solve]} precision={2} event="333oh" />)
