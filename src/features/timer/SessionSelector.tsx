@@ -3,6 +3,7 @@ import { ChevronDownIcon as ScrollDownIcon, ChevronUpIcon, PencilIcon, PlusIcon,
 import { createSession, db, deleteSession } from '../../db/db'
 import { CUBEDESK_EVENTS, eventInfo, type EventId } from '../../lib/events'
 import type { Session } from '../../lib/types'
+import { useArrowScroll } from '../../lib/useArrowScroll'
 import { Modal } from '../../components/Modal'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { ChevronDownIcon } from '../../components/layout/icons'
@@ -19,13 +20,8 @@ type Action = 'create' | 'rename' | 'clear' | 'delete' | 'up' | 'down'
 function SessionMenuViewport({ children }: { children: ReactNode }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const { start: startScrolling, stop: stopScrolling, step } = useArrowScroll(() => viewportRef.current)
   const [canScroll, setCanScroll] = useState({ up: false, down: false })
-
-  const stopScrolling = () => {
-    if (timerRef.current !== null) clearInterval(timerRef.current)
-    timerRef.current = null
-  }
 
   const updateScroll = () => {
     const viewport = viewportRef.current
@@ -40,25 +36,8 @@ function SessionMenuViewport({ children }: { children: ReactNode }) {
     observer.observe(viewportRef.current!)
     observer.observe(contentRef.current!)
     updateScroll()
-    return () => {
-      observer.disconnect()
-      stopScrolling()
-    }
+    return () => observer.disconnect()
   }, [])
-
-  const scroll = (direction: -1 | 1) => {
-    const viewport = viewportRef.current
-    if (!viewport) return
-    viewport.scrollTop += direction * 12
-    if (viewport.scrollTop <= 0 || viewport.scrollTop >= viewport.scrollHeight - viewport.clientHeight - 1) stopScrolling()
-    updateScroll()
-  }
-
-  const startScrolling = (direction: -1 | 1) => {
-    stopScrolling()
-    timerRef.current = setInterval(() => scroll(direction), 50)
-    scroll(direction)
-  }
 
   const scrollButton = (direction: -1 | 1) => (
     <button type="button" tabIndex={-1} aria-label={direction === -1 ? 'Scroll up' : 'Scroll down'}
@@ -66,7 +45,7 @@ function SessionMenuViewport({ children }: { children: ReactNode }) {
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') startScrolling(direction) }}
       onPointerLeave={stopScrolling} onPointerUp={stopScrolling} onPointerCancel={stopScrolling}
       onPointerDown={(event) => { event.preventDefault(); startScrolling(direction) }}
-      onClick={() => scroll(direction)}>
+      onClick={(event) => { if (event.detail === 0) { step(direction * 12); updateScroll() } }}>
       {direction === -1 ? <ChevronUpIcon /> : <ScrollDownIcon />}
     </button>
   )

@@ -2,6 +2,7 @@ import * as React from "react"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import { useArrowScroll } from "../../lib/useArrowScroll"
 
 function Select({
   ...props
@@ -54,11 +55,98 @@ function SelectTrigger({
   )
 }
 
+function PopperScrollButton({ direction, visible, scroller }: {
+  direction: -1 | 1
+  visible: boolean
+  scroller: ReturnType<typeof useArrowScroll>
+}) {
+  const active = React.useRef(false)
+  const stop = () => { active.current = false; scroller.stop() }
+  const start = () => { active.current = true; scroller.start(direction) }
+  React.useEffect(() => {
+    // The opposite arrow appearing must not cancel the currently active arrow.
+    if (!visible && active.current) {
+      active.current = false
+      scroller.stop()
+    }
+  }, [visible, scroller])
+
+  if (!visible) return null
+  return (
+    <div aria-hidden="true"
+      data-slot={direction === -1 ? "select-scroll-up-button" : "select-scroll-down-button"}
+      className="z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
+      style={{ flexShrink: 0 }}
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") start() }}
+      onPointerMove={(event) => { if (event.pointerType === "mouse") start() }}
+      onPointerDown={(event) => { event.preventDefault(); start() }}
+      onPointerLeave={stop} onPointerUp={stop} onPointerCancel={stop}>
+      {direction === -1 ? <ChevronUpIcon /> : <ChevronDownIcon />}
+    </div>
+  )
+}
+
+function SelectPopperViewport({ children }: { children: React.ReactNode }) {
+  const viewportRef = React.useRef<HTMLDivElement | null>(null)
+  const [viewport, setViewport] = React.useState<HTMLDivElement | null>(null)
+  const bindViewport = React.useCallback((node: HTMLDivElement | null) => {
+    viewportRef.current = node
+    setViewport(node)
+  }, [])
+  const scroller = useArrowScroll(() => viewportRef.current)
+  const [canScroll, setCanScroll] = React.useState({ up: false, down: false })
+
+  React.useLayoutEffect(() => {
+    if (!viewport) return
+    const update = () => {
+      const maximum = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+      const up = maximum > 0 && viewport.scrollTop > 0
+      const down = maximum > 0 && Math.ceil(viewport.scrollTop) < maximum
+      setCanScroll((previous) => previous.up === up && previous.down === down ? previous : { up, down })
+    }
+    const resizeObserver = new ResizeObserver(update)
+    const observeContent = () => {
+      resizeObserver.disconnect()
+      resizeObserver.observe(viewport)
+      // Groups can grow without changing the viewport's own dimensions.
+      for (const child of viewport.children) resizeObserver.observe(child)
+      update()
+    }
+    const mutationObserver = new MutationObserver(observeContent)
+    mutationObserver.observe(viewport, { childList: true, subtree: true, characterData: true })
+    viewport.addEventListener("scroll", update)
+    window.addEventListener("pointerup", scroller.stop)
+    window.addEventListener("pointercancel", scroller.stop)
+    window.addEventListener("blur", scroller.stop)
+    observeContent()
+    return () => {
+      resizeObserver.disconnect()
+      mutationObserver.disconnect()
+      viewport.removeEventListener("scroll", update)
+      window.removeEventListener("pointerup", scroller.stop)
+      window.removeEventListener("pointercancel", scroller.stop)
+      window.removeEventListener("blur", scroller.stop)
+      scroller.stop()
+    }
+  }, [viewport, scroller])
+
+  return <>
+    <PopperScrollButton direction={-1} visible={canScroll.up} scroller={scroller} />
+    <SelectPrimitive.Viewport ref={bindViewport} data-position="popper"
+      className="min-h-0 data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)"
+      style={{ overscrollBehavior: "contain" }}>
+      {children}
+    </SelectPrimitive.Viewport>
+    <PopperScrollButton direction={1} visible={canScroll.down} scroller={scroller} />
+  </>
+}
+
 function SelectContent({
   className,
   children,
   position = "item-aligned",
   align = "center",
+  style,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
@@ -69,19 +157,14 @@ function SelectContent({
         className={cn("relative z-50 max-h-(--radix-select-content-available-height) min-w-36 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", position ==="popper"&&"data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className )}
         position={position}
         align={align}
+        style={position === "popper" ? { ...style, display: "flex", flexDirection: "column", overflow: "hidden" } : style}
         {...props}
       >
-        <SelectScrollUpButton />
-        <SelectPrimitive.Viewport
-          data-position={position}
-          className={cn(
-            "data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
-            position === "popper" && ""
-          )}
-        >
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
+        {position === "popper" ? <SelectPopperViewport>{children}</SelectPopperViewport> : <>
+          <SelectScrollUpButton />
+          <SelectPrimitive.Viewport data-position={position}>{children}</SelectPrimitive.Viewport>
+          <SelectScrollDownButton />
+        </>}
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   )
