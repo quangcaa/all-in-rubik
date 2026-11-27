@@ -76,7 +76,7 @@ export function ChartModule({ type, solves, precision }: { type: TimerModule; so
   const ticks = (value: number) => formatTime(value * 1000, precision)
   const caption = type === 'consistency' ? 'Session solves per day · last 14 local calendar days · includes DNF' : `${solves.length - dnf} completed · ${dnf} DNF excluded from ${type === 'time-graph' ? 'time points (gaps retained)' : 'distribution'}`
   return <figure className="module-chart module-chart-modern" aria-label={MODULE_OPTIONS.find((option) => option.value === type)?.label}>
-    {type !== 'consistency' && <div className="module-chart-axis">{type === 'time-graph' ? 'Time / solve number' : 'Solves / time range · ticks show range starts'}</div>}
+    {type === 'time-distribution' && <div className="module-chart-axis">Solves / time range · ticks show range starts</div>}
     <div className="module-chart-canvas"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       {type === 'time-graph' ? <LineChart data={graph} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
@@ -94,7 +94,7 @@ export function ChartModule({ type, solves, precision }: { type: TimerModule; so
         <Bar name="Solves" dataKey="count" fill="var(--timer-accent, var(--app-accent))" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false} />
       </BarChart>}
     </ResponsiveContainer></div>
-    {type !== 'consistency' && <figcaption className="module-chart-caption">{caption}</figcaption>}
+    {type === 'time-distribution' && <figcaption className="module-chart-caption">{caption}</figcaption>}
   </figure>
 }
 export function TimerModules({ disabled, widgets }: { disabled: boolean; widgets: Record<'history' | 'stats' | 'preview', ReactNode> }) {

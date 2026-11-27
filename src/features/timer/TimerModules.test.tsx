@@ -164,6 +164,16 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('Solves / time range')
     expect(markup).toContain('<figcaption')
   })
+  it('keeps time graph focused on the chart without redundant headings or summaries', () => {
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'none', scramble: 'R U', createdAt: Date.now() }
+    const markup = renderToStaticMarkup(<ChartModule type="time-graph" solves={[solve]} precision={2} />)
+    expect(markup).toContain('aria-label="Time Graph"')
+    expect(markup).not.toContain('module-chart-axis')
+    expect(markup).not.toContain('<figcaption')
+    expect(moduleSource).toContain('name="Time"')
+    expect(moduleSource).toContain('name="ao5"')
+    expect(moduleSource).toContain('name="ao12"')
+  })
   it('contains consistency chart overflow at the canvas without hiding scrollable panel content', () => {
     const canvas = moduleStyles.match(/\.module-type-consistency \.module-chart-canvas \{([^}]+)\}/)?.[1]
     expect(canvas).toMatch(/overflow:\s*clip/)

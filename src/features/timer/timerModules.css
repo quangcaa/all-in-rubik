@@ -221,6 +221,7 @@
 .module-type-time-graph .module-empty strong { font-size: 16px; }
 .module-type-time-graph .recharts-legend-item-text { color: var(--timer-ink) !important; font-family: var(--font-sans); }
 .module-type-time-graph .recharts-legend-item { margin-inline: 6px !important; }
+.module-chart :is(.recharts-wrapper, .recharts-wrapper *):is(:focus, :focus-visible, :active) { outline: none; box-shadow: none; }
 .timer-module-slot > .timer-module-body.module-type-time-distribution { padding: 6px; background: var(--timer-surface); }
 .module-type-time-distribution .module-empty { padding: 6px; font-size: 14px; }
 .module-type-time-distribution .module-empty strong { font-size: 16px; }
