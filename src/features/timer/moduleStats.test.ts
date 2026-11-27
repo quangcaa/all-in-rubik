@@ -42,4 +42,14 @@ describe('timer module statistics', () => {
     expect(data.at(-1)?.count).toBe(1)
     expect(data.reduce((sum, day) => sum + day.count, 0)).toBe(2)
   })
+  it('keeps zero practice days and local midnight boundaries across a month change', () => {
+    const now = new Date(2026, 3, 1, 12)
+    const solves = [solve(1000, new Date(2026, 2, 18, 23, 59).getTime()), solve(1000, new Date(2026, 2, 19).getTime(), 'DNF'), solve(1000, new Date(2026, 3, 1, 23, 59).getTime()), solve(1000, new Date(2026, 3, 2).getTime())]
+    const data = consistencyData(solves, now)
+    expect(data).toHaveLength(14)
+    expect(data[0].count).toBe(1)
+    expect(data.at(-1)?.count).toBe(1)
+    expect(data.filter((day) => day.count > 0)).toHaveLength(2)
+    expect(data.filter((day) => day.count === 0)).toHaveLength(12)
+  })
 })

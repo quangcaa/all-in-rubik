@@ -201,6 +201,20 @@
 .module-chart .recharts-cartesian-axis-tick-value { fill: var(--timer-muted); font-family: var(--font-sans); font-size: 10px; }
 .module-chart .recharts-default-tooltip { border: 1px solid var(--timer-border) !important; border-radius: 3px; background: var(--timer-surface) !important; color: var(--timer-ink); font-size: 12px; }
 .module-chart-caption { flex: none; padding: 7px 12px 10px; border-top: 1px solid var(--timer-border); font-size: 11px; line-height: 1.5; }
+.timer-module-slot > .timer-module-body.module-type-consistency { padding: 6px; background: var(--timer-surface); }
+.module-chart-modern { padding: 6px; gap: 8px; font-family: var(--font-sans); font-size: 14px; font-variant-numeric: tabular-nums; }
+.module-chart-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.module-chart-summary strong { color: var(--timer-ink); font-size: 16px; font-weight: 500; }
+.module-chart-summary span { color: var(--timer-muted); font-size: 14px; }
+.module-chart-modern .module-chart-axis { padding: 0; font-size: 14px; }
+.module-chart-modern .module-chart-canvas { min-height: 140px; }
+.module-chart-modern .recharts-cartesian-axis-tick-value { font-family: inherit; font-size: 14px; }
+.module-chart-modern .recharts-default-tooltip { max-width: min(320px, 80cqw); padding: 10px 12px !important; border-radius: var(--radius-md); color: var(--timer-ink); font-family: inherit; font-size: 14px; line-height: 1.5; box-shadow: 0 4px 16px color-mix(in srgb, var(--timer-ink) 10%, transparent); white-space: normal; overflow-wrap: anywhere; }
+.module-chart-modern .recharts-tooltip-label { margin: 0 0 4px; color: var(--timer-ink); font-weight: 500; }
+.module-chart-modern .recharts-tooltip-item { color: var(--timer-ink) !important; }
+.module-chart-modern .module-chart-caption { padding: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.module-type-consistency .module-empty { padding: 6px; font-size: 14px; }
+.module-type-consistency .module-empty strong { font-size: 16px; }
 .timer-module-slot > .timer-module-body.module-type-last-solve { padding: 6px; background: var(--timer-surface); }
 .timer-module-body > .module-last-solve { display: flex; flex: 1 0 auto; flex-direction: column; align-items: stretch; gap: 10px; padding: 6px; }
 .module-last-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; color: var(--timer-muted); font-size: 16px; overflow-wrap: anywhere; }
