@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
@@ -10,6 +11,7 @@ vi.mock('../../store/settings', async (importOriginal) => {
   return { ...actual, useSettings: Object.assign((selector = (state: ReturnType<typeof actual.useSettings.getState>) => state) => selector(actual.useSettings.getState()), actual.useSettings) }
 })
 vi.mock('./useCurrentSession', () => ({ useCurrentSession: () => ({ solves: [], times: [], session: { event: '333' } }) }))
+vi.mock('../../components/Modal', () => ({ Modal: ({ open, children }: { open: boolean; children: ReactNode }) => open ? children : null }))
 import { ChartModule, LastSolveModule, TimerModules } from './TimerModules'
 import { StatsPanel } from './StatsPanel'
 import type { Solve } from '../../lib/types'
@@ -166,16 +168,187 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('aria-pressed="true">+2')
     expect(markup).toContain('R U')
   })
-  it('keeps accessible stat names with one compact, distinguishable metric label', () => {
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[5, 12]} precision={2} />)
-    expect(markup).toContain('aria-label="best session single"')
-    expect(markup).toContain('class="cube-stat-label">best Single')
-    expect(markup).not.toContain('module-stat-context')
-    expect(markup).not.toContain('grid-template-rows:repeat')
-    useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[0], session: false, sortBy: 'worst' }] })
-    const eventMarkup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[5, 12]} precision={2} />)
-    expect(eventMarkup).toContain('aria-label="worst event single"')
-    expect(eventMarkup).toContain('class="cube-stat-label">worst Single · event')
+  it('renders all nine configured metrics with current and PB averages paired without changing settings', () => {
+    const blocks = useSettings.getState().statsBlocks.map((block) => ({ ...block }))
+    const solves: Solve[] = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, sessionId: 'session', time: 10000 + i * 1000, penalty: 'none', scramble: 'R U', createdAt: i }))
+    const markup = renderToStaticMarkup(<StatsPanel solves={solves} times={[]} averages={[]} precision={2} />)
+    expect(markup).toContain('class="module-stats-grid" role="group" aria-label="Session statistics" aria-busy="false"')
+    expect(markup).not.toContain('<table')
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(9)
+    expect(markup.match(/data-featured="true"/g)).toHaveLength(1)
+    expect(markup).toMatch(/class="cube-stat-cell" data-featured="true"[^>]*aria-label="best session single"/)
+    expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
+      'pb', 'worst', 'avg', 'mo3', 'mo3 pb', 'ao5', 'ao5 pb', 'ao12', 'ao12 pb',
+    ])
+    expect([...markup.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      'best session single', 'worst session single', 'current session Mean',
+      'current session mo3', 'best session mo3', 'current session ao5', 'best session ao5', 'current session ao12', 'best session ao12',
+    ])
+    expect(markup).toContain('style="color:var(--app-accent)"')
+    expect(markup).toContain('style="color:#dc2626"')
+    expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session Mean"[^>]*disabled=""[^>]*><span[^>]*>avg<\/span><span class="cube-stat-value">15.50<\/span>/)
+    expect(useSettings.getState().statsBlocks).toEqual(blocks)
+  })
+  it('groups rolling averages by first-seen metric and scope with stable current, best and worst duplicates', () => {
+    const average = DEFAULT_SETTINGS.statsBlocks[4]
+    const blocks = [
+      { ...average, sortBy: 'worst' as const, session: false },
+      DEFAULT_SETTINGS.statsBlocks[2],
+      { ...average, sortBy: 'best' as const },
+      { ...average, session: false },
+      { ...average, averageCount: 12 },
+      { ...average, sortBy: 'best' as const, session: false, color: 'blue' as const },
+      { ...average, averageCount: 0 },
+      { ...average },
+      { ...average, sortBy: 'best' as const, session: false, color: 'red' as const },
+      { ...average, sortBy: 'worst' as const },
+    ]
+    useSettings.setState({ statsBlocks: blocks })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
+      'avg', 'avg', 'ao5 · event', 'ao5 pb · event', 'ao5 pb · event', 'ao5 worst · event',
+      'ao5', 'ao5 pb', 'ao5 worst', 'ao12',
+    ])
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(blocks.length)
+    expect(useSettings.getState().statsBlocks).toEqual(blocks)
+    expect(useSettings.getState().statsBlocks).toBe(blocks)
+    const preview = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    expect([...preview.matchAll(/aria-label="Block (\d+):/g)].map((match) => Number(match[1]))).toEqual([2, 7, 4, 6, 9, 1, 8, 3, 10, 5])
+    expect(preview).toContain('aria-pressed="true" aria-label="Block 1: worst event ao5"')
+    expect(preview).toContain('Editing block 1')
+    expect([...preview.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
+      ...[...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1]),
+      ...[...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1]),
+    ])
+    expect(useSettings.getState().statsBlocks).toEqual(blocks)
+  })
+  it('separates event scope, shows loading and preserves all 16 duplicate configured cells', () => {
+    const single = DEFAULT_SETTINGS.statsBlocks[0]
+    useSettings.setState({ statsBlocks: [single, { ...single, session: false }, ...Array.from({ length: 13 }, () => ({ ...single, color: 'blue' as const })), DEFAULT_SETTINGS.statsBlocks[1]] })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual(['pb', 'pb · event', ...Array(13).fill('pb'), 'worst'])
+    expect(markup.match(/aria-label="best session single"/g)).toHaveLength(14)
+    expect(markup).toContain('aria-label="best event single" disabled=""')
+    expect(markup).toContain('aria-label="worst session single"')
+    expect(markup).toContain('aria-busy="true"')
+    expect(markup).toContain('class="cube-stat-value">…</span>')
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(16)
+    expect(markup.match(/data-state="missing"/g)).toHaveLength(16)
+    expect(markup).not.toContain('style="color:')
+    expect(markup).not.toContain('<table')
+  })
+  it('features only the first best single while preserving nonrolling order and duplicate blocks', () => {
+    const blocks = [...DEFAULT_SETTINGS.statsBlocks]
+    blocks[0] = { ...blocks[1] }
+    blocks[4] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
+    blocks[7] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
+    useSettings.setState({ statsBlocks: blocks })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const cells = markup.match(/<button\b[^>]*>/g) ?? []
+    expect(cells).toHaveLength(9)
+    expect(cells.filter((cell) => cell.includes('data-featured="true"'))).toEqual([cells[3]])
+    expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
+      'worst', 'worst', 'avg', 'pb', 'pb', 'mo3', 'mo3 pb', 'ao12', 'ao12 pb',
+    ])
+    expect(useSettings.getState().statsBlocks).toEqual(blocks)
+    expect(markup).not.toContain('<table')
+  })
+  it('does not feature a sole PB or a layout without best singles', () => {
+    for (const blocks of [[DEFAULT_SETTINGS.statsBlocks[0]], DEFAULT_SETTINGS.statsBlocks.slice(1)]) {
+      useSettings.setState({ statsBlocks: blocks })
+      const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+      expect(markup).not.toContain('data-featured')
+      expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(blocks.length)
+    }
+  })
+  it('uses short worst-average labels while preserving their full accessible names', () => {
+    useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], sortBy: 'worst' }] })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    expect(markup).toContain('class="cube-stat-label">ao5 worst</span>')
+    expect(markup).toContain('aria-label="worst session ao5"')
+  })
+  it('preserves a configured mean color even though its cell is disabled', () => {
+    useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[2], color: 'blue' }] })
+    const solve: Solve = { id: 'mean', sessionId: 'session', time: 12345, penalty: 'none', scramble: 'R U', createdAt: 1 }
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={3} />)
+    expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session Mean"[^>]*disabled=""/)
+    expect(markup).toContain('<span class="cube-stat-value" style="color:#2563eb">12.345</span>')
+  })
+  it('labels mean and overall averages without an irrelevant result prefix', () => {
+    useSettings.setState({ statsBlocks: [
+      { ...DEFAULT_SETTINGS.statsBlocks[2], sortBy: 'worst' },
+      { ...DEFAULT_SETTINGS.statsBlocks[3], averageCount: 0, sortBy: 'best' },
+    ] })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual(['avg', 'avg'])
+    expect(markup).toContain('aria-label="worst session Mean"')
+    expect(markup).toContain('aria-label="best session Overall average"')
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(2)
+  })
+  it('distinguishes missing values from a configured DNF average', () => {
+    useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[3], DEFAULT_SETTINGS.statsBlocks[4]] })
+    const solves: Solve[] = Array.from({ length: 3 }, (_, i) => ({ id: `${i}`, sessionId: 'session', time: 12345, penalty: 'DNF', scramble: 'R U', createdAt: i }))
+    const markup = renderToStaticMarkup(<StatsPanel solves={solves} times={[]} averages={[]} precision={2} />)
+    expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session mo3"(?![^>]*disabled)[^>]*><span[^>]*>mo3<\/span><span[^>]*>DNF<\/span><\/button>/)
+    expect(markup).toMatch(/data-state="missing"[^>]*aria-label="current session ao5"[^>]*disabled=""[^>]*><span[^>]*>ao5<\/span><span[^>]*>—<\/span><\/button>/)
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(2)
+  })
+  it.each([
+    { penalty: 'none' as const, precision: 2 as const, expected: '12.34' },
+    { penalty: '+2' as const, precision: 2 as const, expected: '14.34' },
+    { penalty: 'none' as const, precision: 3 as const, expected: '12.345' },
+    { penalty: '+2' as const, precision: 3 as const, expected: '14.345' },
+  ])('formats single times with $penalty at precision $precision', ({ penalty, precision, expected }) => {
+    useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[0]] })
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12345, penalty, scramble: 'R U', createdAt: 1 }
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={precision} />)
+    expect(markup).toContain(`>${expected}</span></button>`)
+    expect(markup).not.toContain('disabled=""')
+  })
+  it('preserves the missing PB state when all singles are DNF', () => {
+    useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[0]] })
+    const solve: Solve = { id: 'dnf', sessionId: 'session', time: 12345, penalty: 'DNF', scramble: 'R U', createdAt: 1 }
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={3} />)
+    expect(markup).toContain('data-state="missing" aria-label="best session single" disabled=""')
+    expect(markup).toContain('class="cube-stat-value">—</span>')
+  })
+  it('keeps a two-column QuickStats grid with a two-row PB, minimum heights and neutral tiles', () => {
+    expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-body\.module-type-stats \{ padding: 6px; background: var\(--timer-surface\); overflow: hidden; \}/)
+    const grid = moduleStyles.match(/\.module-type-stats \.module-stats-grid,\s*\.customize-stats-preview\.cube-stats-grid \{([^}]+)\}/)?.[1]
+    expect(grid).toContain('display: grid; flex: 1')
+    expect(grid).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(grid).toContain('grid-auto-flow: row; grid-auto-rows: minmax(64px, 1fr)')
+    expect(grid).toContain('min-width: 0; min-height: 0; gap: 4px; overflow: auto')
+    expect(grid).toContain('background: transparent; font-family: var(--font-sans)')
+    const cell = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-cell \{([^}]+)\}/)?.[1]
+    expect(cell).toContain('min-height: 64px; padding: 6px; gap: 0')
+    expect(cell).toContain('align-items: stretch; justify-content: flex-start')
+    expect(cell).toContain('border: 0; border-radius: var(--radius-md)')
+    expect(cell).toContain('background: color-mix(in srgb, var(--timer-ink) 3%, var(--timer-surface)); box-shadow: none')
+    expect(cell).toContain('opacity: 1')
+    expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] { grid-row: span 2; }')
+    expect(moduleStyles).toContain('.cube-stat-cell:only-child { grid-column: 1 / -1; }')
+    const label = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-label \{([^}]+)\}/)?.[1]
+    expect(label).toContain('font-size: 14px; font-weight: 400')
+    expect(label).toContain('color: var(--timer-muted); text-transform: none')
+    const value = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-value \{([^}]+)\}/)?.[1]
+    expect(value).toContain('display: flex; flex: 1; align-items: center; justify-content: center')
+    expect(value).toContain('font-size: 22px; font-weight: 600')
+    expect(value).toContain('color: var(--timer-ink); font-variant-numeric: tabular-nums')
+    expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] .cube-stat-value { font-size: 32px; }')
+    expect(moduleStyles).toContain('button.cube-stat-cell[data-state=missing]:hover .cube-stat-value { color: var(--timer-muted); }')
+    expect(moduleStyles).not.toMatch(/\.cube-stat-cell:disabled[^{}]*\{[^}]*color:/)
+    expect(moduleStyles).toContain('.cube-stat-cell:hover { background: color-mix(in srgb, var(--timer-ink) 6%, var(--timer-surface)); }')
+    expect(moduleStyles).toContain('button.cube-stat-cell:hover:not(:disabled):not([data-state=missing]) .cube-stat-value { color: var(--timer-ink); }')
+    const compact = moduleStyles.match(/@container \(max-width: 340px\) \{([^}]+\}[^}]+\})/)?.[1]
+    expect(compact).toContain('font-size: 20px')
+    expect(compact).toContain('font-size: 28px')
+    expect(compact).not.toContain('grid-template-columns')
+    expect(moduleStyles).not.toContain('stats-table')
+    expect(moduleStyles).not.toContain('text-transform: capitalize')
+    expect(moduleStyles).toContain('.customize-stats-preview .cube-stat-cell[aria-pressed=true]')
+    expect(moduleStyles).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(moduleStyles).toContain('.customize-stats button:focus-visible')
   })
   it('matches dropdown option typography and row sizing without changing shared selects', () => {
     const triggerRule = moduleStyles.match(/\.timer-module-toolbar \.navbar-dropdown-trigger \{([^}]+)\}/)?.[1]

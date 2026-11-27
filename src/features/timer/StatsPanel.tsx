@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { Modal } from '../../components/Modal'
-import { formatAverage } from '../../lib/format'
+import { formatAverage, formatTime } from '../../lib/format'
 import type { Solve } from '../../lib/types'
 import type { EventId } from '../../lib/events'
 import { useSettings } from '../../store/settings'
@@ -38,27 +38,54 @@ export function StatsPanel({ solves, precision, event = '333', customize = false
   }, [event, needsEvent])
   const loadingEvent = needsEvent && eventSolves === undefined
   const results = useMemo(() => blocks.map((block) => blockResult(block.session ? solves : eventSolves ?? EMPTY_SOLVES, block)), [blocks, solves, eventSolves])
+  const valueLabel = (index: number) => !blocks[index].session && loadingEvent ? '…' : Number.isNaN(results[index].value) ? '—' : (blocks[index].statType === 'single' ? formatTime : formatAverage)(results[index].value, precision)
   const selectedIndex = Math.min(selected, blocks.length - 1)
   const block = blocks[selectedIndex]
   const update = (patch: Partial<StatsBlock>) => set('statsBlocks', blocks.map((current, i) => i === selectedIndex ? { ...current, ...patch } : current))
   const detailSource = detail?.session ? solves : eventSolves ?? EMPTY_SOLVES
   const detailSolves = detail?.ids.map((id) => detailSource.find((solve) => solve.id === id)).filter((solve): solve is Solve => !!solve) ?? []
   const validDetail = detail && detailSolves.length === detail.ids.length
-  const cells = (editing: boolean) => blocks.map((item, i) => <button key={i} type="button" className="cube-stat-cell" aria-pressed={editing ? selectedIndex === i : undefined}
-    disabled={!editing && (!results[i].solves.length || item.statType === 'mean')} aria-label={editing ? `Block ${i + 1}: ${blockLabel(item)}` : blockLabel(item)}
-    onClick={() => editing ? setSelected(i) : setDetail({ title: blockLabel(item), ids: results[i].solves.map((solve) => solve.id), session: item.session })}>
-    <span className="cube-stat-label">{item.statType !== 'mean' && item.sortBy !== 'current' && `${item.sortBy} `}{item.statType === 'single' ? 'Single' : item.statType === 'mean' ? 'Mean' : item.averageCount === 0 ? 'Overall average' : item.averageCount === 3 ? 'mo3' : `ao${item.averageCount}`}{!item.session && ' · event'}</span>
-    <span className="cube-stat-value" style={{ color: STAT_COLORS[item.color] }}>{!item.session && loadingEvent ? '…' : formatAverage(results[i].value, precision)}</span>
-  </button>)
+  const featuredIndex = blocks.length > 1 ? blocks.findIndex((item) => item.statType === 'single' && item.sortBy === 'best') : -1
+  const renderIndexes: number[] = []
+  const averageGroups = new Map<string, number[]>()
+  blocks.forEach((item, i) => {
+    if (item.statType !== 'average' || item.averageCount === 0) {
+      renderIndexes.push(i)
+      return
+    }
+    const key = `${item.averageCount}:${item.session}`
+    const group = averageGroups.get(key) ?? []
+    group.push(i)
+    averageGroups.set(key, group)
+  })
+  for (const group of averageGroups.values()) {
+    group.sort((a, b) => ['current', 'best', 'worst'].indexOf(blocks[a].sortBy) - ['current', 'best', 'worst'].indexOf(blocks[b].sortBy))
+    renderIndexes.push(...group)
+  }
+  const renderCells = (preview = false) => renderIndexes.map((i) => {
+    const item = blocks[i]
+    const missing = Number.isNaN(results[i].value) || (!item.session && loadingEvent)
+    const label = item.statType === 'single' ? item.sortBy === 'best' ? 'pb' : 'worst' : item.statType === 'mean' ? 'avg' : item.averageCount === 0 ? 'avg' : `${item.averageCount === 3 ? 'mo3' : `ao${item.averageCount}`}${item.sortBy === 'best' ? ' pb' : item.sortBy === 'worst' ? ' worst' : ''}`
+    return <button key={i} type="button" className="cube-stat-cell" data-featured={i === featuredIndex ? true : undefined} data-state={missing ? 'missing' : 'ready'}
+      aria-pressed={preview ? selectedIndex === i : undefined}
+      aria-label={preview ? `Block ${i + 1}: ${blockLabel(item)}` : blockLabel(item)}
+      disabled={!preview && (missing || !results[i].solves.length || item.statType === 'mean')}
+      onClick={() => preview ? setSelected(i) : setDetail({ title: blockLabel(item), ids: results[i].solves.map((solve) => solve.id), session: item.session })}>
+      <span className="cube-stat-label">{label}{!item.session && ' · event'}</span>
+      <span className="cube-stat-value" style={missing || item.color === 'text' ? undefined : { color: STAT_COLORS[item.color] }}>{valueLabel(i)}</span>
+    </button>
+  })
   return <>
-    <div className="cube-stats-grid module-stats-grid" aria-label="Session statistics" aria-busy={loadingEvent}>{cells(false)}</div>
+    <div className="module-stats-grid" role="group" aria-label="Session statistics" aria-busy={loadingEvent}>
+      {renderCells()}
+    </div>
     {validDetail && detailSolves.length === 1 && <SolveDetailModal key={detailSolves[0].id} solve={detailSolves[0]} index={detailSource.indexOf(detailSolves[0])} precision={precision} event={event} onClose={() => setDetail(null)} />}
     {validDetail && detailSolves.length > 1 && <AverageDetailModal title={detail.title} solves={detailSolves} precision={precision} onClose={() => setDetail(null)} />}
     {customize && <Modal open title="Customize Stats" wide onClose={onCustomizeClose}>
       <div className="customize-stats" onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
         <section>
           <div className="module-editor-heading"><strong>Your stats layout · {blocks.length} / 16</strong><button type="button" className="btn-ghost" disabled={blocks.length >= 16} onClick={() => { set('statsBlocks', [...blocks, { ...DEFAULT_STATS_BLOCKS[blocks.length % DEFAULT_STATS_BLOCKS.length] }]); setSelected(blocks.length) }}>Add block</button></div>
-          <div className="cube-stats-grid customize-stats-preview">{cells(true)}</div>
+          <div className="cube-stats-grid customize-stats-preview">{renderCells(true)}</div>
           <p>Select a block to edit its value and color. Changes save automatically.</p>
           <div className="module-editor-save" role="status">Saved to this device</div>
         </section>
