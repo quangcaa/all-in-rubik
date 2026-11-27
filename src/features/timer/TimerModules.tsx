@@ -1,12 +1,15 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
-import { SlidersHorizontalIcon } from 'lucide-react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { InfoIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react'
+import { confirmDialog } from '../../components/dialogs'
+import { db } from '../../db/db'
+import { ScramblePreview } from './ScramblePreview'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { useSettings } from '../../store/settings'
 import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'
 import { formatSolve, formatTime } from '../../lib/format'
 import type { Penalty, Solve } from '../../lib/types'
-import type { EventId } from '../../lib/events'
+import { eventInfo, type EventId } from '../../lib/events'
 import { useCurrentSession } from './useCurrentSession'
 import { StatsPanel } from './StatsPanel'
 import { SolveDetailModal } from './solve-detail-modal'
@@ -18,24 +21,50 @@ function ModuleEmpty({ title = 'No solves yet', children }: { title?: string; ch
   return <div className="module-empty"><strong>{title}</strong><p>{children}</p></div>
 }
 
+const lastSolveDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
 export function LastSolveModule({ solves, precision, event }: { solves: Solve[]; precision: 2 | 3; event: EventId }) {
+  const latest = solves.at(-1)
+  if (!latest) return <ModuleEmpty>Complete a solve to see your latest result.</ModuleEmpty>
+  return <LastSolveContent key={latest.id} latest={latest} count={solves.length} precision={precision} event={event} />
+}
+
+function LastSolveContent({ latest, count, precision, event }: { latest: Solve; count: number; precision: 2 | 3; event: EventId }) {
   const [detail, setDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const latest = solves.at(-1)
-  if (!latest) return <ModuleEmpty>Your latest time, scramble and penalties will appear here.</ModuleEmpty>
-  const changePenalty = async (penalty: Penalty) => {
+  const pending = useRef(false)
+  const date = new Date(latest.createdAt)
+  const validDate = Number.isFinite(date.getTime())
+  const perform = async (action: () => Promise<void>, message: string) => {
+    if (pending.current) return
+    pending.current = true
     setSaving(true)
     setError('')
-    try { await setPenalty(latest.id, penalty) } catch { setError('Could not save penalty. Please try again.') } finally { setSaving(false) }
+    try { await action() } catch { setError(message) } finally { pending.current = false; setSaving(false) }
   }
-  return <div className="module-last-solve">
-    <div className="module-last-meta"><span>Solve #{solves.length}</span><time dateTime={new Date(latest.createdAt).toISOString()}>{new Date(latest.createdAt).toLocaleString()}</time></div>
-    <button type="button" className="module-last-time" onClick={() => setDetail(true)} aria-label="Open last solve">{formatSolve(latest, precision)}<span>View details</span></button>
-    <div className="module-penalties" role="group" aria-label="Last solve penalty" aria-busy={saving}>{(['none', '+2', 'DNF'] as const).map((penalty) => <button type="button" key={penalty} disabled={saving} aria-pressed={latest.penalty === penalty} onClick={() => { void changePenalty(penalty) }}>{penalty === 'none' ? 'OK' : penalty}</button>)}</div>
+  const changePenalty = (penalty: Penalty) => perform(async () => {
+    const updated = await setPenalty(latest.id, latest.penalty === penalty ? 'none' : penalty)
+    if (!updated) throw new Error('Solve no longer exists')
+  }, 'Could not save penalty. Please try again.')
+  const remove = () => perform(async () => {
+    if (!await confirmDialog('Delete this solve? This cannot be undone.')) return
+    await db.solves.delete(latest.id)
+  }, 'Could not delete this solve. Please try again.')
+  return <div className="module-last-solve" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
+    <div className="module-last-meta"><span>Solve #{count} · {eventInfo(event).name}</span><time dateTime={validDate ? date.toISOString() : undefined}>{validDate ? lastSolveDate.format(date) : 'Date unavailable'}</time></div>
+    <div className="module-last-result">
+      <div className="module-last-time">{formatSolve(latest, precision)}</div>
+      {latest.scramble && <div className="module-last-preview" role="img" aria-label={`${eventInfo(event).name} scramble preview`}><ScramblePreview event={event} scramble={latest.scramble} mode="2D" /></div>}
+    </div>
+    {latest.comment && <p className="module-last-note">{latest.comment}</p>}
     {error && <p className="module-error" role="alert">{error}</p>}
-    <div className="module-last-scramble"><span>Scramble</span><p>{latest.scramble || 'No scramble recorded'}</p></div>
-    {detail && <SolveDetailModal key={latest.id} solve={latest} index={solves.length - 1} event={event} precision={precision} onClose={() => setDetail(false)} />}
+    <div className="module-last-actions" aria-busy={saving}>
+      <button type="button" className="module-last-info" disabled={saving} onClick={() => setDetail(true)} aria-label="View last solve details" title="View last solve details"><InfoIcon size={18} aria-hidden="true" /></button>
+      <div className="module-penalties" role="group" aria-label="Last solve penalty">{(['+2', 'DNF'] as const).map((penalty) => <button type="button" key={penalty} data-penalty={penalty} disabled={saving} aria-pressed={latest.penalty === penalty} onClick={() => { void changePenalty(penalty) }}>{penalty}</button>)}</div>
+      <button type="button" className="module-last-delete" disabled={saving} onClick={() => { void remove() }} aria-label="Delete last solve" title="Delete last solve"><Trash2Icon size={16} aria-hidden="true" /></button>
+    </div>
+    {detail && <SolveDetailModal solve={latest} index={count - 1} event={event} precision={precision} onClose={() => setDetail(false)} />}
   </div>
 }
 export function ChartModule({ type, solves, precision }: { type: TimerModule; solves: Solve[]; precision: 2 | 3 }) {

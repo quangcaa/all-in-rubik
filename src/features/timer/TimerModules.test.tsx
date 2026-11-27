@@ -6,6 +6,11 @@ import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
 import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'
 import { readFileSync } from 'node:fs'
 const moduleStyles = readFileSync(new URL('./timerModules.css', import.meta.url), 'utf8')
+const moduleSource = readFileSync(new URL('./TimerModules.tsx', import.meta.url), 'utf8')
+vi.mock('../../components/cube/TwistyCube', () => ({
+  TwistyCube: ({ puzzle, setupAlg, visualization }: { puzzle: string; setupAlg: string; visualization: string }) =>
+    <div data-preview-puzzle={puzzle} data-preview-scramble={setupAlg} data-preview-mode={visualization} />,
+}))
 vi.mock('../../store/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../store/settings')>()
   return { ...actual, useSettings: Object.assign((selector = (state: ReturnType<typeof actual.useSettings.getState>) => state) => selector(actual.useSettings.getState()), actual.useSettings) }
@@ -159,14 +164,97 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('Solves / time range')
     expect(markup).toContain('<figcaption')
   })
-  it('separates latest time, metadata and explicit penalty state', () => {
+  it('shows only the latest result with compact event and localized date metadata', () => {
     const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: '+2', scramble: 'R U', createdAt: 1700000000000 }
-    const markup = renderToStaticMarkup(<LastSolveModule solves={[solve]} precision={2} event="333" />)
-    expect(markup).toContain('Solve #1')
-    expect(markup).toContain('dateTime=')
-    expect(markup).toContain('View details')
-    expect(markup).toContain('aria-pressed="true">+2')
-    expect(markup).toContain('R U')
+    const markup = renderToStaticMarkup(<LastSolveModule solves={[{ ...solve, id: 'old', time: 99990, scramble: 'Old scramble' }, solve]} precision={2} event="333oh" />)
+    expect(markup).toContain('Solve #2 · 3x3 One-Handed')
+    expect(markup).toContain(`dateTime="${new Date(solve.createdAt).toISOString()}"`)
+    expect(markup).toContain(new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(solve.createdAt))
+    expect(markup).toContain('<div class="module-last-time">14.34+</div>')
+    expect(markup).not.toContain('Open last solve')
+    expect(markup).toContain('data-preview-puzzle="3x3x3"')
+    expect(markup).toContain('data-preview-scramble="R U"')
+    expect(markup).toContain('data-preview-mode="2D"')
+    expect(markup).toContain('aria-label="Delete last solve"')
+    expect(markup).not.toContain('role="dialog"')
+    expect(markup).not.toContain('Delete this solve?')
+    expect(markup.match(/<button\b/g)).toHaveLength(4)
+    expect(markup).toContain('aria-label="View last solve details"')
+    expect(markup).not.toContain('Old scramble')
+    expect(markup).not.toContain('99.99')
+    expect(markup).not.toContain('View details</span>')
+    expect(markup).not.toContain('module-last-note')
+    expect(markup).not.toContain('module-last-scramble')
+    expect(markup).not.toContain('<summary>Scramble')
+    expect(markup).not.toContain('twisty-player')
+  })
+  it.each(['none', '+2', 'DNF'] as const)('keeps exclusive explicit penalty controls for %s in initial SSR', (penalty) => {
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12345, penalty, scramble: '', createdAt: 1700000000000 }
+    const markup = renderToStaticMarkup(<LastSolveModule solves={[solve]} precision={3} event="333" />)
+    const buttons = markup.match(/<button[^>]*data-penalty=[^>]*>[^<]+<\/button>/g) ?? []
+    expect(buttons).toHaveLength(2)
+    expect(buttons.filter((button) => button.includes('aria-pressed="true"'))).toHaveLength(penalty === 'none' ? 0 : 1)
+    if (penalty !== 'none') expect(buttons.find((button) => button.includes(`data-penalty="${penalty}"`))).toContain('aria-pressed="true"')
+    expect(markup).not.toContain('>OK</button>')
+    expect(markup).not.toContain('data-penalty="none"')
+    expect(buttons.every((button) => !button.includes('disabled=""'))).toBe(true)
+    expect(markup).toContain('aria-busy="false"')
+    expect(markup).toContain(`<div class="module-last-time">${penalty === 'DNF' ? 'DNF(12.345)' : penalty === '+2' ? '14.345+' : '12.345'}</div>`)
+    expect(markup).not.toContain('Open last solve')
+    expect(markup).not.toContain('module-last-preview')
+    expect(markup).not.toContain('No scramble recorded')
+    expect(markup).not.toContain('role="alert"')
+  })
+  it('uses the existing unsupported-puzzle fallback rather than inventing a diagram', () => {
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'none', scramble: 'Custom moves', createdAt: 1700000000000 }
+    const markup = renderToStaticMarkup(<LastSolveModule solves={[solve]} precision={2} event="other" />)
+    expect(markup).toContain('Custom puzzle · no preview')
+    expect(markup).not.toContain('data-preview-puzzle')
+    expect(markup).not.toContain('module-last-scramble')
+  })
+  it('wires Info alone to details and keeps guarded toggle/delete contracts (source inspection, not clicks)', () => {
+    const source = moduleSource.slice(moduleSource.indexOf('function LastSolveContent'), moduleSource.indexOf('export function ChartModule'))
+    expect(source.match(/setDetail\(true\)/g)).toHaveLength(1)
+    expect(source).toMatch(/className="module-last-info"[^\n]*onClick=\{\(\) => setDetail\(true\)\}/)
+    expect(source).toContain("latest.penalty === penalty ? 'none' : penalty")
+    expect(source).toContain('if (pending.current) return')
+    expect(source).toContain("if (!await confirmDialog('Delete this solve? This cannot be undone.')) return")
+    expect(source).toContain('await db.solves.delete(latest.id)')
+    expect(source).toContain('Could not delete this solve. Please try again.')
+    expect(moduleSource).toContain('<LastSolveContent key={latest.id}')
+  })
+  it('renders an existing note safely and preserves full long scramble content', () => {
+    const scramble = 'R U '.repeat(200)
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'none', scramble, comment: '<b>Good solve</b>\nNext note', createdAt: 1700000000000 }
+    const markup = renderToStaticMarkup(<LastSolveModule solves={[solve]} precision={2} event="minx" />)
+    expect(markup).toContain('Megaminx')
+    expect(markup).toContain('<p class="module-last-note">&lt;b&gt;Good solve&lt;/b&gt;\nNext note</p>')
+    expect(markup).not.toContain('module-last-scramble')
+    expect(markup).not.toContain('<b>Good solve</b>')
+  })
+  it('keeps the Last Solve empty state minimal without controls or a redundant module title', () => {
+    const markup = renderToStaticMarkup(<LastSolveModule solves={[]} precision={2} event="333" />)
+    expect(markup).toContain('No solves yet')
+    expect(markup).toContain('Complete a solve to see your latest result.')
+    expect(markup).not.toContain('<button')
+    expect(markup).not.toContain('<svg')
+    expect(markup).not.toContain('<details')
+    expect(markup).not.toContain('Last Solve')
+  })
+  it('scopes restrained Last Solve styling with wrapping and touch targets', () => {
+    expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-body.module-type-last-solve \{[^}]*padding: 6px/)
+    expect(moduleStyles).toMatch(/\.module-last-time \{[^}]*font-weight: 600;[^}]*font-variant-numeric: tabular-nums;[^}]*animation: none/)
+    expect(moduleStyles).not.toContain('.module-last-time:hover')
+    expect(moduleStyles).toMatch(/\.module-last-result \{[^}]*display: flex;[^}]*align-items: center/)
+    expect(moduleStyles).toMatch(/\.module-last-preview \{[^}]*max-width: 220px; height: clamp\(120px, 36cqw, 152px\)/)
+    expect(moduleStyles).toContain('.module-last-delete { margin-left: auto; }')
+    expect(moduleStyles).toMatch(/\.module-last-info, \.module-last-delete, \.module-last-solve \.module-penalties button \{[^}]*min-width: 36px; min-height: 36px/)
+    expect(moduleStyles).toMatch(/button\[aria-pressed=true\] \{[^}]*font-weight: 700/)
+    expect(moduleStyles).toMatch(/\.module-last-actions \{[^}]*flex-wrap: wrap;[^}]*margin-top: auto/)
+    expect(moduleStyles).not.toContain('.module-last-scramble')
+    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty="+2"][aria-pressed=true] { color: #facc15; }')
+    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty=DNF][aria-pressed=true] { color: #ef4444; }')
+    expect(moduleStyles).toMatch(/@media \(max-width: 1023px\), \(pointer: coarse\) \{\s*\.module-last-info, \.module-last-delete, \.module-last-solve \.module-penalties button \{ min-width: 44px; min-height: 44px;/)
   })
   it('renders all nine configured metrics with current and PB averages paired without changing settings', () => {
     const blocks = useSettings.getState().statsBlocks.map((block) => ({ ...block }))
