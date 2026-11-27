@@ -215,12 +215,81 @@ describe('selectable timer modules', () => {
     const preview = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
     expect([...preview.matchAll(/aria-label="Block (\d+):/g)].map((match) => Number(match[1]))).toEqual([2, 7, 4, 6, 9, 1, 8, 3, 10, 5])
     expect(preview).toContain('aria-pressed="true" aria-label="Block 1: worst event ao5"')
-    expect(preview).toContain('Editing block 1')
+    expect(preview).toMatch(/<h3[^>]*>Block 1<\/h3>/)
     expect([...preview.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
       ...[...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1]),
       ...[...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1]),
     ])
     expect(useSettings.getState().statsBlocks).toEqual(blocks)
+  })
+  it('renders the focused editor with shadcn controls, accessible swatches and honest autosave status', () => {
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    expect(markup).toContain('aria-label="Stats preview"')
+    expect(markup).toContain('class="module-stat-count">9/16</span>')
+    expect(markup).toContain('Changes save automatically on this device')
+    expect(markup).not.toContain('Saved to this device')
+    expect(markup.match(/role="combobox"/g)).toHaveLength(2)
+    expect(markup).toContain('Single</span>')
+    expect(markup).toContain('Best</span>')
+    expect(markup).toContain('aria-pressed="true">Session</button>')
+    expect(markup).toContain('Only solves in the current session.')
+    expect(markup.match(/class="module-stat-swatch"/g)).toHaveLength(9)
+    expect(markup).toContain('aria-label="Accent value color" aria-pressed="true"')
+    expect(markup).toContain('aria-label="Default value color" aria-pressed="false"')
+    expect(markup).toContain('lucide-check')
+    expect(markup).not.toContain('Stat color')
+    const preview = markup.slice(markup.indexOf('aria-label="Select a stats block"'), markup.indexOf('Select a block to customize it.'))
+    expect(preview.match(/aria-label="Block /g)).toHaveLength(9)
+    expect(preview).not.toContain('disabled=""')
+  })
+  it.each([1, 16])('enforces editor add and remove boundaries for %i blocks in SSR', (length) => {
+    useSettings.setState({ statsBlocks: Array.from({ length }, () => ({ ...DEFAULT_SETTINGS.statsBlocks[0] })) })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const add = markup.match(/<button\b[^>]*>[^]*?Add block<\/button>/g)?.at(-1)?.split('<button').at(-1) ?? ''
+    const remove = markup.slice(markup.indexOf('module-stat-remove')).split('</button>')[0]
+    expect(add.includes('disabled=""')).toBe(length === 16)
+    expect(remove.includes('disabled=""')).toBe(length === 1)
+    expect(markup).toContain(`${length}/16</span>`)
+    expect(markup.match(/aria-label="Block /g)).toHaveLength(length)
+  })
+  it('renders rolling count values, every preset and event scope without native dropdowns', () => {
+    useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], session: false, averageCount: 250, color: 'text' }] })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    expect(markup).toContain('Rolling average</span>')
+    expect(markup).toMatch(/<input[^>]*type="number"[^>]*min="3"[^>]*max="10000"[^>]*aria-invalid="false"[^>]*aria-describedby="[^"]+-count-help"[^>]*value="250"/)
+    const presets = markup.slice(markup.indexOf('aria-label="Average presets"'), markup.indexOf('<label', markup.indexOf('aria-label="Average presets"')))
+    for (const value of [3, 5, 10, 12, 25, 50, 100, 250, 500, 1000]) expect(presets).toContain(`>${value}</button>`)
+    expect(presets).toContain('aria-pressed="true">250</button>')
+    expect(markup).toContain('aria-pressed="true">All event sessions</button>')
+    expect(markup).toContain('Solves from every session for the current event.')
+    expect(markup).toContain('aria-label="Default value color" aria-pressed="true"')
+    expect(markup).toContain('background:var(--timer-ink)')
+    const nativeSelects = markup.match(/<select\b[^>]*>/g) ?? []
+    expect(nativeSelects).toHaveLength(2)
+    for (const select of nativeSelects) expect(select).toContain('aria-hidden="true"')
+  })
+  it('explains mean accurately and disables the irrelevant overall-average result', () => {
+    useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[2]] })
+    const mean = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    expect(mean).toContain('Mean (non-DNF)</span>')
+    expect(mean).toContain('Arithmetic mean of all non-DNF solves, displayed as avg.')
+    expect(mean.match(/role="combobox"/g)).toHaveLength(1)
+    expect(mean).not.toContain('Number of solves')
+    useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], averageCount: 0 }] })
+    const overall = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    expect(overall).toMatch(/<input[^>]*type="checkbox"[^>]*checked=""/)
+    expect(overall.match(/<button[^>]*role="combobox"[^>]*disabled=""/g)).toHaveLength(1)
+    expect(overall).toContain('Overall average always uses the current result.')
+    expect(overall).not.toContain('Average presets')
+    expect(overall).not.toContain('Number of solves')
+  })
+  it('bounds the mobile preview and keeps editor targets touch-sized without changing the main grid', () => {
+    expect(moduleStyles).toContain('.module-stat-preview-section { position: sticky; top: 0;')
+    expect(moduleStyles).toContain('.module-stat-preview-section { position: static; }')
+    expect(moduleStyles).toContain('height: clamp(200px, 32dvh, 280px)')
+    expect(moduleStyles).toContain('.customize-stats [data-slot=button] { min-height: 44px;')
+    expect(moduleStyles).toContain('box-shadow: inset 0 0 0 2px var(--timer-accent)')
+    expect(moduleStyles).toContain('.module-stat-presets { display: flex; flex-wrap: wrap;')
   })
   it('separates event scope, shows loading and preserves all 16 duplicate configured cells', () => {
     const single = DEFAULT_SETTINGS.statsBlocks[0]
@@ -367,17 +436,17 @@ describe('selectable timer modules', () => {
   })
   it('keeps tab and panel borders neutral while retaining keyboard-only focus outlines', () => {
     const buttonRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button \{([^}]+)\}/)?.[1]
-    const interactionRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button:is\(:hover, :focus, :focus-visible, :active, \[aria-expanded=true\]\) \{([^}]+)\}/)?.[1]
+    const interactionRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button:is\(:hover, :focus-visible, :active, \[aria-expanded=true\]\):not\(:disabled\) \{([^}]+)\}/)?.[1]
     for (const rule of [buttonRule, interactionRule]) {
       expect(rule).toMatch(/border:\s*1px solid var\(--timer-border\)/)
       expect(rule).toMatch(/box-shadow:\s*none/)
     }
-    expect(buttonRule).toMatch(/transition:\s*none/)
+    expect(buttonRule).toMatch(/transition:\s*background-color 150ms ease/)
     expect(buttonRule).toMatch(/animation:\s*none/)
     expect(moduleStyles).not.toContain('.timer-module-toolbar button:hover:not(:disabled)')
     expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus:not\(:focus-visible\) \{ outline: none; \}/)
-    expect(buttonRule).toMatch(/background:\s*var\(--timer-surface\)/)
-    expect(interactionRule).toMatch(/background:\s*color-mix\(in srgb, var\(--timer-ink\) 5%, var\(--timer-surface\)\)/)
+    expect(buttonRule).toMatch(/background:\s*var\(--timer-bg\)/)
+    expect(interactionRule).toMatch(/background:\s*color-mix\(in srgb, var\(--timer-ink\) 5%, var\(--timer-bg\)\)/)
     expect(interactionRule).toMatch(/color:\s*var\(--timer-ink\)/)
     expect(interactionRule).not.toContain('--timer-accent')
     expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus-visible \{[^}]*outline:\s*2px solid var\(--timer-ink\);[^}]*outline-offset:\s*-2px/)

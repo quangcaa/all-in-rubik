@@ -1,4 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { CheckIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { Modal } from '../../components/Modal'
@@ -13,6 +17,78 @@ import { SolveDetailModal } from './solve-detail-modal'
 import './timerModules.css'
 
 const EMPTY_SOLVES: Solve[] = []
+const AVERAGE_PRESETS = [3, 5, 10, 12, 25, 50, 100, 250, 500, 1000]
+const STAT_TYPES = { single: 'Single', average: 'Rolling average', mean: 'Mean (non-DNF)' }
+
+function StatsBlockEditor({ block, index, canRemove, onUpdate, onRemove }: {
+  block: StatsBlock
+  index: number
+  canRemove: boolean
+  onUpdate: (patch: Partial<StatsBlock>) => void
+  onRemove: () => void
+}) {
+  const id = useId()
+  const [count, setCount] = useState(String(block.averageCount))
+  const [error, setError] = useState(false)
+  const committedCount = useRef(block.averageCount)
+  const overall = block.statType === 'average' && block.averageCount === 0
+  const commitCount = () => {
+    const value = Number(count)
+    if (!Number.isInteger(value) || value < 3 || value > 10000) {
+      setError(true)
+      return
+    }
+    setError(false)
+    if (value !== committedCount.current) {
+      committedCount.current = value
+      onUpdate({ averageCount: value })
+    }
+  }
+  const metric = block.statType === 'average' ? overall ? 'Overall average' : block.averageCount === 3 ? 'mo3' : `ao${block.averageCount}` : STAT_TYPES[block.statType]
+  return <section className="module-stat-editor" aria-labelledby={`${id}-heading`}>
+    <header className="module-stat-editor-title"><h3 id={`${id}-heading`}>Block {index + 1}</h3><span>{metric}</span></header>
+    <div className="module-stat-field">
+      <label htmlFor={`${id}-type`}>Stat type</label>
+      <Select value={block.statType} onValueChange={(value) => {
+        const statType = value as StatsBlock['statType']
+        onUpdate({ statType, sortBy: statType === 'mean' || (statType === 'average' && block.averageCount === 0) ? 'current' : statType === 'single' && block.sortBy === 'current' ? 'best' : block.sortBy })
+      }}>
+        <SelectTrigger id={`${id}-type`} aria-describedby={`${id}-metric-help`}><SelectValue>{STAT_TYPES[block.statType]}</SelectValue></SelectTrigger>
+        <SelectContent>{Object.entries(STAT_TYPES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+      </Select>
+      <p id={`${id}-metric-help`}>{block.statType === 'mean' ? 'Arithmetic mean of all non-DNF solves, displayed as avg.' : block.statType === 'single' ? 'The fastest or slowest non-DNF solve.' : 'mo3 uses a mean; larger averages use AIR trimming rules.'}</p>
+    </div>
+    {block.statType === 'average' && <div className="module-stat-field">
+      <label className="module-stat-checkbox"><input type="checkbox" checked={overall} onChange={(e) => onUpdate({ averageCount: e.target.checked ? 0 : 5, sortBy: 'current' })} />Overall average</label>
+      {overall ? <p>Use every solve in the selected scope.</p> : <>
+        <label htmlFor={`${id}-count`}>Number of solves</label>
+        <Input id={`${id}-count`} name="averageCount" autoComplete="off" type="number" inputMode="numeric" min={3} max={10000} step={1} value={count} aria-invalid={error} aria-describedby={`${id}-count-help${error ? ` ${id}-count-error` : ''}`} onChange={(e) => { setCount(e.target.value); setError(false) }} onBlur={commitCount} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitCount() } }} />
+        <p id={`${id}-count-help`}>Choose 3–10,000 solves.</p>
+        {error && <p className="module-stat-error" id={`${id}-count-error`} role="alert">Choose an integer from 3 to 10,000.</p>}
+        <div className="module-stat-presets" role="group" aria-label="Average presets">{AVERAGE_PRESETS.map((value) => <Button type="button" variant="outline" key={value} aria-pressed={block.averageCount === value} onClick={() => { setCount(String(value)); setError(false); committedCount.current = value; if (value !== block.averageCount) onUpdate({ averageCount: value }) }}>{value}</Button>)}</div>
+      </>}
+    </div>}
+    {block.statType !== 'mean' && <div className="module-stat-field">
+      <label htmlFor={`${id}-result`}>Result</label>
+      <Select value={block.sortBy} disabled={overall} onValueChange={(value) => onUpdate({ sortBy: value as StatsBlock['sortBy'] })}>
+        <SelectTrigger id={`${id}-result`} aria-describedby={overall ? `${id}-result-help` : undefined}><SelectValue>{block.sortBy === 'current' ? 'Current' : block.sortBy === 'best' ? 'Best' : 'Worst'}</SelectValue></SelectTrigger>
+        <SelectContent>{block.statType === 'average' && <SelectItem value="current">Current</SelectItem>}<SelectItem value="best">Best</SelectItem><SelectItem value="worst">Worst</SelectItem></SelectContent>
+      </Select>
+      {overall && <p id={`${id}-result-help`}>Overall average always uses the current result.</p>}
+    </div>}
+    <fieldset className="module-stat-field"><legend>Solve scope</legend>
+      <div className="module-stat-scope" role="group" aria-label="Solve scope">{[true, false].map((session) => <Button type="button" variant="outline" key={String(session)} aria-pressed={block.session === session} onClick={() => onUpdate({ session })}>{session ? 'Session' : 'All event sessions'}</Button>)}</div>
+      <p>{block.session ? 'Only solves in the current session.' : 'Solves from every session for the current event.'}</p>
+    </fieldset>
+    <fieldset className="module-stat-field"><legend>Value color</legend>
+      <div className="module-stat-colors">{(Object.keys(STAT_COLORS) as StatsBlock['color'][]).map((color) => <button type="button" key={color} className="module-stat-swatch" aria-label={`${color === 'text' ? 'Default' : color[0].toUpperCase() + color.slice(1)} value color`} aria-pressed={block.color === color} onClick={() => onUpdate({ color })}>
+        <span style={{ background: color === 'text' ? 'var(--timer-ink)' : STAT_COLORS[color] }}>{block.color === color && <CheckIcon aria-hidden="true" />}</span>
+      </button>)}</div>
+      <p>Applies to the value only. Labels stay neutral.</p>
+    </fieldset>
+    <footer className="module-stat-editor-footer"><Button type="button" variant="ghost" className="module-stat-remove" disabled={!canRemove} onClick={onRemove}><Trash2Icon aria-hidden="true" />Remove block</Button>{!canRemove && <p>Keep at least one block.</p>}</footer>
+  </section>
+}
 
 interface Props {
   solves: Solve[]
@@ -83,28 +159,13 @@ export function StatsPanel({ solves, precision, event = '333', customize = false
     {validDetail && detailSolves.length > 1 && <AverageDetailModal title={detail.title} solves={detailSolves} precision={precision} onClose={() => setDetail(null)} />}
     {customize && <Modal open title="Customize Stats" wide onClose={onCustomizeClose}>
       <div className="customize-stats" onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
-        <section>
-          <div className="module-editor-heading"><strong>Your stats layout · {blocks.length} / 16</strong><button type="button" className="btn-ghost" disabled={blocks.length >= 16} onClick={() => { set('statsBlocks', [...blocks, { ...DEFAULT_STATS_BLOCKS[blocks.length % DEFAULT_STATS_BLOCKS.length] }]); setSelected(blocks.length) }}>Add block</button></div>
-          <div className="cube-stats-grid customize-stats-preview">{renderCells(true)}</div>
-          <p>Select a block to edit its value and color. Changes save automatically.</p>
-          <div className="module-editor-save" role="status">Saved to this device</div>
+        <section className="module-stat-preview-section" aria-label="Stats preview">
+          <div className="module-editor-heading"><h3>Preview <span className="module-stat-count">{blocks.length}/16</span></h3><Button type="button" variant="outline" disabled={blocks.length >= 16} onClick={() => { set('statsBlocks', [...blocks, { ...DEFAULT_STATS_BLOCKS[blocks.length % DEFAULT_STATS_BLOCKS.length] }]); setSelected(blocks.length) }}><PlusIcon aria-hidden="true" />Add block</Button></div>
+          <div className="cube-stats-grid customize-stats-preview" role="group" aria-label="Select a stats block">{renderCells(true)}</div>
+          <p>Select a block to customize it.</p>
+          <div className="module-editor-save" role="status">Changes save automatically on this device</div>
         </section>
-        <section className="module-stat-editor">
-          <h3>Editing block {selectedIndex + 1}</h3>
-          <label>Stat type<select value={block.statType} onChange={(e) => { const statType = e.target.value as StatsBlock['statType']; update({ statType, sortBy: statType === 'single' && block.sortBy === 'current' ? 'best' : statType === 'mean' ? 'current' : block.sortBy }) }}><option value="single">Single</option><option value="average">Average</option><option value="mean">Mean (non-DNF)</option></select></label>
-          {block.statType === 'average' && <>
-            <label className="module-checkbox"><input type="checkbox" checked={block.averageCount === 0} onChange={(e) => update({ averageCount: e.target.checked ? 0 : 5, sortBy: 'current' })} />Overall average</label>
-            {!!block.averageCount && <><label>Number of solves (3–10,000)<input key={`${selectedIndex}-${block.averageCount}`} type="number" min="3" max="10000" defaultValue={block.averageCount} onBlur={(e) => { const count = Number(e.target.value); if (Number.isInteger(count) && count >= 3 && count <= 10000) { e.target.setCustomValidity(''); update({ averageCount: count }) } else { e.target.setCustomValidity('Choose an integer from 3 to 10,000.'); e.target.reportValidity() } }} onInput={(e) => e.currentTarget.setCustomValidity('')} /></label>
-              <div className="module-stat-presets">{[3, 5, 10, 12, 25, 50, 100, 250, 500, 1000].map((count) => <button type="button" className="btn-ghost" key={count} aria-pressed={block.averageCount === count} onClick={() => update({ averageCount: count })}>{count}</button>)}</div></>}
-          </>}
-          {block.statType !== 'mean' && <label>Stat result<select value={block.sortBy} onChange={(e) => update({ sortBy: e.target.value as StatsBlock['sortBy'] })} disabled={block.statType === 'average' && block.averageCount === 0}>
-            {block.statType === 'average' && <option value="current">Current</option>}<option value="best">Best</option><option value="worst">Worst</option>
-          </select></label>}
-          <label className="module-checkbox"><input type="checkbox" checked={block.session} onChange={(e) => update({ session: e.target.checked })} />Session solves only</label>
-          <p>When unchecked: all sessions for the current event. Mean excludes DNF; averages use AIR trimming rules.</p>
-          <label>Stat color<select value={block.color} onChange={(e) => update({ color: e.target.value as StatsBlock['color'] })}>{Object.keys(STAT_COLORS).map((color) => <option key={color} value={color}>{color}</option>)}</select></label>
-          <button type="button" className="btn-ghost" disabled={blocks.length <= 1} onClick={() => { set('statsBlocks', blocks.filter((_, i) => i !== selectedIndex)); setSelected(Math.max(0, selectedIndex - 1)) }}>Remove block</button>
-        </section>
+        <StatsBlockEditor key={`${selectedIndex}-${blocks.length}-${block.statType}-${block.averageCount === 0}`} block={block} index={selectedIndex} canRemove={blocks.length > 1} onUpdate={update} onRemove={() => { set('statsBlocks', blocks.filter((_, i) => i !== selectedIndex)); setSelected(Math.max(0, selectedIndex - 1)) }} />
       </div>
     </Modal>}
   </>
