@@ -18,6 +18,7 @@ vi.mock('../../store/settings', async (importOriginal) => {
 vi.mock('./useCurrentSession', () => ({ useCurrentSession: () => ({ solves: [], times: [], session: { event: '333' } }) }))
 vi.mock('../../components/Modal', () => ({ Modal: ({ open, children }: { open: boolean; children: ReactNode }) => open ? children : null }))
 import { ChartModule, LastSolveModule, TimerModules } from './TimerModules'
+import { distributionRangeLabel } from './moduleStats'
 import { StatsPanel } from './StatsPanel'
 import type { Solve } from '../../lib/types'
 import { TimerWorkspace } from './TimerWorkspace'
@@ -156,13 +157,34 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('last 14 days')
     expect(markup).not.toContain('recharts')
   })
-  it('explains all-DNF charts and labels populated charts with their units', () => {
+  it.each(['time-graph', 'time-distribution'] as const)('explains all-DNF %s charts', (type) => {
     const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'DNF', scramble: 'R U', createdAt: Date.now() }
-    expect(renderToStaticMarkup(<ChartModule type="time-graph" solves={[solve]} precision={2} />)).toContain('all DNF')
-    const markup = renderToStaticMarkup(<ChartModule type="time-distribution" solves={[{ ...solve, penalty: 'none' }]} precision={2} />)
+    expect(renderToStaticMarkup(<ChartModule type={type} solves={[solve]} precision={2} />)).toContain('all DNF')
+  })
+  it('keeps distribution focused on its accessible chart without extra text', () => {
+    const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'none', scramble: 'R U', createdAt: Date.now() }
+    const markup = renderToStaticMarkup(<ChartModule type="time-distribution" solves={[solve, { ...solve, id: 'dnf', penalty: 'DNF' }]} precision={2} />)
     expect(markup).toContain('aria-label="Time Distribution"')
-    expect(markup).toContain('Solves / time range')
-    expect(markup).toContain('<figcaption')
+    expect(markup).toContain('module-chart-canvas')
+    expect(markup).not.toContain('module-chart-axis')
+    expect(markup).not.toContain('module-chart-summary')
+    expect(markup).not.toContain('<figcaption')
+    expect(markup).not.toContain('Solves / time range')
+    expect(markup).not.toContain('completed ·')
+    expect(markup).not.toContain('DNF excluded')
+    expect(moduleSource).toContain('`Time range: ${label}`')
+    expect(moduleSource).not.toContain("label.split('–')[0]")
+    expect(moduleSource).toContain('day: distributionRangeLabel(bin.from, bin.to)')
+    expect(moduleSource).toContain('<YAxis allowDecimals={false}')
+  })
+  it.each([
+    [12000, 12600, '12–12.6'],
+    [1000, 1100, '1–1.1'],
+    [58000, 60000, '58–1:00'],
+    [60000, 60400, '1:00–1:00.4'],
+    [120000, 180000, '2:00–3:00'],
+  ] as const)('shows the complete %i–%i ms interval without redundant precision', (from, to, label) => {
+    expect(distributionRangeLabel(from, to)).toBe(label)
   })
   it('keeps time graph focused on the chart without redundant headings or summaries', () => {
     const solve: Solve = { id: '1', sessionId: 'session', time: 12340, penalty: 'none', scramble: 'R U', createdAt: Date.now() }
@@ -174,23 +196,26 @@ describe('selectable timer modules', () => {
     expect(moduleSource).toContain('name="ao5"')
     expect(moduleSource).toContain('name="ao12"')
   })
-  it('contains consistency chart overflow at the canvas without hiding scrollable panel content', () => {
-    const canvas = moduleStyles.match(/\.module-type-consistency \.module-chart-canvas \{([^}]+)\}/)?.[1]
+  it('contains both bar chart overflows at the canvas without hiding scrollable panel content', () => {
+    const canvas = moduleStyles.match(/:is\(\.module-type-consistency, \.module-type-time-distribution\) \.module-chart-canvas \{([^}]+)\}/)?.[1]
     expect(canvas).toMatch(/overflow:\s*clip/)
     const body = moduleStyles.match(/\.timer-module-slot > \.timer-module-body \{([^}]+)\}/)?.[1]
     expect(body).toMatch(/overflow:\s*auto/)
     const consistencyBody = moduleStyles.match(/\.timer-module-slot > \.timer-module-body.module-type-consistency \{([^}]+)\}/)?.[1]
     expect(consistencyBody).not.toMatch(/overflow/)
+    const distributionBody = moduleStyles.match(/\.timer-module-slot > \.timer-module-body.module-type-time-distribution \{([^}]+)\}/)?.[1]
+    expect(distributionBody).toMatch(/padding:\s*6px/)
+    expect(distributionBody).not.toMatch(/overflow/)
     const sharedCanvas = moduleStyles.match(/\.module-chart-canvas \{([^}]+)\}/)?.[1]
     expect(sharedCanvas).not.toMatch(/overflow/)
     expect(moduleSource).toContain('margin={{ left: 0, right: 16, top: 8, bottom: 0 }}')
     expect(moduleSource).toContain("width={type === 'consistency' ? 32 : 40}")
   })
-  it('disables only consistency tooltip travel while retaining default in-chart positioning (source inspection)', () => {
+  it('disables tooltip travel for both bar charts while retaining default in-chart positioning (source inspection)', () => {
     const tooltips = moduleSource.match(/<Tooltip\b[^\n]+/g) ?? []
     expect(tooltips).toHaveLength(2)
     expect(tooltips[0]).not.toContain('isAnimationActive')
-    expect(tooltips[1]).toContain("isAnimationActive={type === 'consistency' ? false : undefined}")
+    expect(tooltips[1]).toContain('isAnimationActive={false}')
     expect(tooltips[1]).not.toMatch(/\b(?:position|portal|allowEscapeViewBox|wrapperStyle)=/)
     expect(tooltips[1]).toContain("formatter={(value) => [value, 'Solves']}")
   })

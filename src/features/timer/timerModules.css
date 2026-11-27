@@ -202,7 +202,7 @@
 .module-chart .recharts-default-tooltip { border: 1px solid var(--timer-border) !important; border-radius: 3px; background: var(--timer-surface) !important; color: var(--timer-ink); font-size: 12px; }
 .module-chart-caption { flex: none; padding: 7px 12px 10px; border-top: 1px solid var(--timer-border); font-size: 11px; line-height: 1.5; }
 .timer-module-slot > .timer-module-body.module-type-consistency { padding: 6px; background: var(--timer-surface); }
-.module-type-consistency .module-chart-canvas { overflow: clip; }
+:is(.module-type-consistency, .module-type-time-distribution) .module-chart-canvas { overflow: clip; }
 .module-chart-modern { padding: 0; gap: 8px; font-family: var(--font-sans); font-size: 14px; font-variant-numeric: tabular-nums; }
 .module-chart-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .module-chart-summary strong { color: var(--timer-ink); font-size: 16px; font-weight: 500; }

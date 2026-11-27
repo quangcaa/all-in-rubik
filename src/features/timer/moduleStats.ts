@@ -1,5 +1,5 @@
 import type { Solve } from '../../lib/types'
-import { effectiveTime } from '../../lib/format'
+import { effectiveTime, formatTime } from '../../lib/format'
 import type { StatsBlock } from '../../store/timerModules'
 import { rollingAverages, sessionSummary, trimmedAverage, mean } from '../stats/averages'
 
@@ -39,15 +39,21 @@ export function graphData(solves: Solve[]) {
   const seconds = (value: number) => Number.isFinite(value) ? value / 1000 : null
   return times.map((time, i) => ({ solve: i + 1, time: seconds(time), ao5: seconds(ao5[i]), ao12: seconds(ao12[i]) }))
 }
+export function distributionRangeLabel(from: number, to: number) {
+  const label = (time: number) => formatTime(time, 2).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+  return `${label(from)}–${label(to)}`
+}
 export function distributionData(solves: Solve[]) {
   const times = solves.map(effectiveTime).filter(Number.isFinite)
   if (!times.length) return []
   const min = times.reduce((value, time) => Math.min(value, time), Infinity)
   const max = times.reduce((value, time) => Math.max(value, time), -Infinity)
-  const count = Math.min(10, Math.max(1, Math.ceil(Math.sqrt(times.length))))
-  const width = max === min ? 1 : (max - min) / count
-  const bins = Array.from({ length: max === min ? 1 : count }, (_, i) => ({ from: min + i * width, to: max === min || i === count - 1 ? max : min + (i + 1) * width, count: 0 }))
-  times.forEach((time) => bins[Math.min(bins.length - 1, Math.floor((time - min) / width))].count++)
+  const from = Math.floor(min / 1000) * 1000
+  const to = Math.max(from + 1000, Math.ceil(max / 1000) * 1000)
+  const count = min === max ? 1 : 10
+  const width = (to - from) / count
+  const bins = Array.from({ length: count }, (_, i) => ({ from: from + i * width, to: from + (i + 1) * width, count: 0 }))
+  times.forEach((time) => bins[Math.min(count - 1, Math.floor((time - from) / width))].count++)
   return bins
 }
 export function consistencyData(solves: Solve[], now = new Date()) {

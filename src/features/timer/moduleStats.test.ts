@@ -33,6 +33,35 @@ describe('timer module statistics', () => {
     expect(data.reduce((sum, bin) => sum + bin.count, 0)).toBe(3)
     expect(distributionData([solve(1000, 1), solve(1000, 2)])).toHaveLength(1)
   })
+  it('uses ten equal intervals between outward-rounded second boundaries', () => {
+    const data = distributionData([solve(12340, 1), solve(17890, 2)])
+    expect(data).toHaveLength(10)
+    expect(data[0]).toEqual({ from: 12000, to: 12600, count: 1 })
+    expect(data.at(-1)).toEqual({ from: 17400, to: 18000, count: 1 })
+    expect(data.every((bin) => bin.to - bin.from === 600)).toBe(true)
+    expect(data.reduce((sum, bin) => sum + bin.count, 0)).toBe(2)
+  })
+  it('counts internal boundaries once on the right and includes the final maximum', () => {
+    const data = distributionData([10000, 10099, 10100, 10101, 10999, 11000].map((time, i) => solve(time, i)))
+    expect(data.map((bin) => bin.count)).toEqual([2, 2, 0, 0, 0, 0, 0, 0, 0, 2])
+    expect(data.at(-1)?.to).toBe(11000)
+  })
+  it.each([0, 1000, 12345, 60000])('gives singleton and repeated %i ms times a nonzero interval', (time) => {
+    const from = Math.floor(time / 1000) * 1000
+    expect(distributionData([solve(time, 1)])).toEqual([{ from, to: from + 1000, count: 1 }])
+    expect(distributionData([solve(time, 1), solve(time, 2)])).toEqual([{ from, to: from + 1000, count: 2 }])
+  })
+  it('includes effective +2 times, excludes DNF and keeps empty intervals across a minute', () => {
+    const solves = [solve(58000, 1), solve(58000, 2, '+2'), solve(62000, 3), solve(999999, 4, 'DNF')]
+    const data = distributionData(solves)
+    expect(data[0]).toEqual({ from: 58000, to: 58400, count: 1 })
+    expect(data[5]).toEqual({ from: 60000, to: 60400, count: 1 })
+    expect(data.at(-1)).toEqual({ from: 61600, to: 62000, count: 1 })
+    expect(data.filter((bin) => bin.count === 0)).toHaveLength(7)
+    expect(data.reduce((sum, bin) => sum + bin.count, 0)).toBe(3)
+    expect(solves[1].time).toBe(58000)
+    expect(distributionData([])).toEqual([])
+  })
   it('counts actual solves on 14 local calendar days including DNF', () => {
     const now = new Date(2026, 2, 15, 12)
     const solves = [solve(1000, new Date(2026, 2, 15).getTime(), 'DNF'), solve(1000, new Date(2026, 2, 2).getTime()), solve(1000, new Date(2026, 2, 1).getTime())]
