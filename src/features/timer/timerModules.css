@@ -220,6 +220,9 @@
 .module-type-time-graph .module-empty strong { font-size: 16px; }
 .module-type-time-graph .recharts-legend-item-text { color: var(--timer-ink) !important; font-family: var(--font-sans); }
 .module-type-time-graph .recharts-legend-item { margin-inline: 6px !important; }
+.timer-module-slot > .timer-module-body.module-type-time-distribution { padding: 6px; background: var(--timer-surface); }
+.module-type-time-distribution .module-empty { padding: 6px; font-size: 14px; }
+.module-type-time-distribution .module-empty strong { font-size: 16px; }
 .timer-module-slot > .timer-module-body.module-type-last-solve { padding: 6px; background: var(--timer-surface); }
 .timer-module-body > .module-last-solve { display: flex; flex: 1 0 auto; flex-direction: column; align-items: stretch; gap: 10px; padding: 6px; }
 .module-last-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; color: var(--timer-muted); font-size: 16px; overflow-wrap: anywhere; }

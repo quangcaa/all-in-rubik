@@ -75,9 +75,9 @@ export function ChartModule({ type, solves, precision }: { type: TimerModule; so
   if (!solves.length || (type !== 'consistency' && !distribution.length)) return <ModuleEmpty title={solves.length ? 'No completed times to chart (all DNF)' : 'No solves yet'}>{type === 'consistency' ? 'Build a daily practice rhythm. Your last 14 days will appear here.' : 'Complete a solve to start exploring your times.'}</ModuleEmpty>
   const ticks = (value: number) => formatTime(value * 1000, precision)
   const caption = type === 'consistency' ? 'Session solves per day · last 14 local calendar days · includes DNF' : `${solves.length - dnf} completed · ${dnf} DNF excluded from ${type === 'time-graph' ? 'time points (gaps retained)' : 'distribution'}`
-  return <figure className={`module-chart${type === 'consistency' || type === 'time-graph' ? ' module-chart-modern' : ''}`} aria-label={MODULE_OPTIONS.find((option) => option.value === type)?.label}>
+  return <figure className="module-chart module-chart-modern" aria-label={MODULE_OPTIONS.find((option) => option.value === type)?.label}>
     {type === 'consistency' && <div className="module-chart-summary"><strong>Daily practice</strong><span>{consistency.filter((day) => day.count > 0).length} / 14 active days</span></div>}
-    <div className="module-chart-axis">{type === 'time-graph' ? 'Time / solve number' : type === 'consistency' ? 'Solves / day' : 'Solves / time range'}</div>
+    <div className="module-chart-axis">{type === 'time-graph' ? 'Time / solve number' : type === 'consistency' ? 'Solves / day' : 'Solves / time range · ticks show range starts'}</div>
     <div className="module-chart-canvas"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
       {type === 'time-graph' ? <LineChart data={graph} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
@@ -88,7 +88,11 @@ export function ChartModule({ type, solves, precision }: { type: TimerModule; so
         <Line type="linear" name="Time" dataKey="time" stroke="var(--timer-accent, var(--app-accent))" strokeWidth={2} dot={graph.length < 40 ? { r: 2, strokeWidth: 0 } : false} activeDot={{ r: 5 }} isAnimationActive={false} connectNulls={false} />
         <Line name="ao5" dataKey="ao5" stroke="#2563eb" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} connectNulls={false} /><Line name="ao12" dataKey="ao12" stroke="#d97706" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} connectNulls={false} />
       </LineChart> : <BarChart data={type === 'consistency' ? consistency : distribution.map((bin) => ({ day: bin.from === bin.to ? formatTime(bin.from, precision) : `${formatTime(bin.from, precision)}–${formatTime(bin.to, precision)}`, count: bin.count }))} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray={type === 'consistency' ? '3 5' : undefined} /><XAxis dataKey="day" minTickGap={32} tickLine={false} axisLine={false} tickMargin={type === 'consistency' ? 10 : undefined} /><YAxis allowDecimals={false} width={32} tickLine={false} axisLine={false} /><Tooltip cursor={type === 'consistency' ? { fill: 'var(--timer-border)', opacity: 0.3 } : undefined} formatter={type === 'consistency' ? (value) => [value, 'Solves'] : undefined} /><Bar name="Solves" dataKey="count" fill={type === 'consistency' ? 'var(--timer-accent, var(--app-accent))' : 'var(--app-accent)'} radius={type === 'consistency' ? [3, 3, 0, 0] : undefined} maxBarSize={28} isAnimationActive={false} />
+        <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
+        <XAxis dataKey="day" minTickGap={32} tickLine={false} axisLine={false} tickMargin={10} tickFormatter={type === 'time-distribution' ? (label: string) => label.split('–')[0] : undefined} />
+        <YAxis allowDecimals={false} width={type === 'consistency' ? 32 : 40} tickLine={false} axisLine={false} />
+        <Tooltip cursor={{ fill: 'var(--timer-border)', opacity: 0.3 }} labelFormatter={type === 'time-distribution' ? (label) => `Time range: ${label}` : undefined} formatter={(value) => [value, 'Solves']} />
+        <Bar name="Solves" dataKey="count" fill="var(--timer-accent, var(--app-accent))" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false} />
       </BarChart>}
     </ResponsiveContainer></div>
     <figcaption className="module-chart-caption">{caption}</figcaption>
