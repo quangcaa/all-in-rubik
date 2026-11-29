@@ -403,6 +403,7 @@ select option {
 .timer-navigation > div { width: 256px; min-height: 0; }
 .timer-shell[data-navigation-open=true] .timer-navigation { visibility: visible; border-right-width: 1px; }
 .timer-shell-main { min-width: 0; min-height: 0; overflow: hidden; }
+.timer-shell-main-page { overflow-y: auto; padding-top: 60px; }
 @media (max-width: 767px) {
   .timer-shell, .timer-shell[data-navigation-open=true] { grid-template-columns: minmax(0, 1fr); }
   .timer-shell-brand { left: 8px; }

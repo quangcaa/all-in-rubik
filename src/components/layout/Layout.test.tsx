@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 import { useFocusMode } from './focusMode'
@@ -15,6 +15,27 @@ const navigation = () => host.querySelector<HTMLElement>('#timer-navigation')!
 const shell = () => host.querySelector<HTMLElement>('.timer-shell')!
 async function clickToggle() {
   await act(async () => { toggle().click() })
+}
+
+function RoutedLayout() {
+  const location = useLocation()
+  return (
+    <Layout>
+      <Routes>
+        <Route path="*" element={<div data-page={location.pathname}><Link to="/learn/notation">Notation</Link></div>} />
+      </Routes>
+    </Layout>
+  )
+}
+
+async function renderRoute(path: string) {
+  await act(async () => {
+    root.render(<MemoryRouter key={path} initialEntries={[path]}><RoutedLayout /></MemoryRouter>)
+  })
+}
+
+async function navigateTo(path: string) {
+  await act(async () => { navigation().querySelector<HTMLAnchorElement>(`a[href="${path}"]`)!.click() })
 }
 
 beforeEach(async () => {
@@ -37,7 +58,87 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-describe('Timer docked navigation', () => {
+describe('Unified docked navigation', () => {
+  it.each(['/settings', '/stats', '/learn', '/trainer'])('starts hidden on %s regardless of legacy sidebar preference', async (path) => {
+    localStorage.setItem('air-rail-collapsed', '0')
+    await renderRoute(path)
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(navigation().getAttribute('aria-hidden')).toBe('true')
+    expect(navigation().hasAttribute('inert')).toBe(true)
+    expect(shell().dataset.navigationOpen).toBe('false')
+    expect(host.querySelectorAll('aside')).toHaveLength(1)
+    expect(host.querySelector('.timer-product-brand')?.textContent).toBe('All In Rubik')
+    expect(host.querySelector('main')?.classList.contains('timer-shell-main-page')).toBe(true)
+    expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(path)
+    expect(localStorage.getItem('air-rail-collapsed')).toBe('0')
+  })
+
+  it('preserves the same shell, toggle, sidebar and desktop expanded state across routes', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), { matches: false, media: query }))
+    await renderRoute('/')
+    const brand = toggle()
+    const sidebar = navigation()
+    const originalShell = shell()
+    await clickToggle()
+    for (const path of ['/settings', '/stats', '/learn', '/trainer', '/']) {
+      await navigateTo(path)
+      expect(toggle()).toBe(brand)
+      expect(navigation()).toBe(sidebar)
+      expect(shell()).toBe(originalShell)
+      expect(shell().dataset.navigationOpen).toBe('true')
+      expect(toggle().getAttribute('aria-expanded')).toBe('true')
+      expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe(path)
+      expect(navigation().querySelectorAll('a[aria-current="page"]')).toHaveLength(1)
+      expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(path)
+    }
+    await clickToggle()
+    await act(async () => { host.querySelector<HTMLAnchorElement>('main a')!.click() })
+    expect(shell().dataset.navigationOpen).toBe('false')
+    expect(toggle()).toBe(brand)
+    expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/learn')
+  })
+
+  it('closes the mobile overlay when choosing a page without replacing the toggle', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), { matches: query === '(max-width: 767px)', media: query }))
+    await renderRoute('/settings')
+    const brand = toggle()
+    await clickToggle()
+    await navigateTo('/stats')
+    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/stats')
+    expect(shell().dataset.navigationOpen).toBe('false')
+    expect(navigation().hasAttribute('inert')).toBe(true)
+    expect(toggle()).toBe(brand)
+  })
+
+  it.each(['focus', 'manualFocus'] as const)('ignores stale %s outside the timer and scopes it again on return', async (field) => {
+    await act(async () => { useFocusMode.setState({ [field]: true }) })
+    await renderRoute('/settings')
+    expect(toggle().parentElement?.hidden).toBe(false)
+    await clickToggle()
+    for (const path of ['/stats', '/learn', '/trainer']) {
+      await navigateTo(path)
+      expect(toggle().parentElement?.hidden).toBe(false)
+      expect(shell().dataset.navigationOpen).toBe('true')
+      expect(navigation().hasAttribute('inert')).toBe(false)
+    }
+    await navigateTo('/')
+    expect(toggle().parentElement?.hidden).toBe(true)
+    expect(navigation().hasAttribute('inert')).toBe(true)
+    await act(async () => { useFocusMode.setState({ [field]: false }) })
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(host.querySelector('main')?.classList.contains('timer-shell-main-page')).toBe(false)
+  })
+
+  it.each(['/settings', '/stats', '/learn', '/trainer'])('supports Escape outside the timer on %s', async (path) => {
+    await renderRoute(path)
+    await clickToggle()
+    const link = navigation().querySelector<HTMLAnchorElement>('a')!
+    link.focus()
+    await act(async () => { link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+    expect(shell().dataset.navigationOpen).toBe('false')
+    expect(document.activeElement).toBe(toggle())
+  })
+
   it('toggles the resolved system theme and keeps explicit light/dark shortcuts usable', async () => {
     const media = new EventTarget() as EventTarget & { matches: boolean }
     media.matches = true
