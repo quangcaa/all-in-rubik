@@ -1,6 +1,6 @@
 .cube-desk .cube-desk-panels {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  flex-basis: clamp(256px, 34dvh, 380px);
+  flex-basis: clamp(220px, 28dvh, 320px);
   margin: 0 12px 12px;
   background: var(--timer-bg);
   overflow: visible;
