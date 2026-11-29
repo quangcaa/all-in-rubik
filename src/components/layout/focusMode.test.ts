@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import page from '../../features/timer/TimerPage.tsx?raw'
+import layout from './Layout.tsx?raw'
 import { TimerWorkspace } from '../../features/timer/TimerWorkspace'
 import { ScrambleBar } from '../../features/timer/ScrambleBar'
 
@@ -83,7 +84,7 @@ describe('manual timer focus', () => {
     expect(page).toContain('hidden={manualFocus}')
     expect(page).toContain('aria-label="Exit focus mode"')
     expect(page).toContain('onClick={() => setManualFocus(false)}')
-    expect(page).toContain('className="h-8 w-8"')
+    expect(layout).toContain('className="h-8 w-8"')
     expect(page).not.toContain('requestFullscreen')
   })
 })

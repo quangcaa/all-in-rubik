@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '../Modal'
 import { NavigationDrawerContext } from './navigationDrawer'
 import { NavLink, useLocation } from 'react-router-dom'
@@ -43,13 +43,13 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 
 const RAIL_KEY = 'air-rail-collapsed'
 
-function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function SidebarBody({ collapsed, onNavigate, showBrand = true }: { collapsed: boolean; onNavigate?: () => void; showBrand?: boolean }) {
   const theme = useSettings((s) => s.theme)
   const set = useSettings((s) => s.set)
 
   return (
     <div className="flex h-full flex-col">
-      <div className={`flex h-14 items-center gap-2.5 px-3 ${collapsed ? 'justify-center' : ''}`}>
+      {showBrand && <div className={`flex h-14 items-center gap-2.5 px-3 ${collapsed ? 'justify-center' : ''}`}>
         <NavLink to="/" onClick={onNavigate} aria-label="AIR — All in Rubik" className="flex min-w-0 items-center">
           {collapsed ? (
             <img src="/brand/cube-responsive-3x3-color.svg" alt="" width="500" height="580" className="h-8 w-auto shrink-0" />
@@ -60,7 +60,7 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
             </>
           )}
         </NavLink>
-      </div>
+      </div>}
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-2">
         {NAV_GROUPS.map((group) => (
@@ -136,6 +136,8 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
 
 export function Layout({ children }: { children: ReactNode }) {
   const focus = useFocusMode((s) => s.focus)
+  const manualFocus = useFocusMode((s) => s.manualFocus)
+  const timerNavigation = useRef<HTMLElement>(null)
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === '1')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -148,12 +150,42 @@ export function Layout({ children }: { children: ReactNode }) {
     setMobileOpen(false)
   }, [location.pathname])
 
+  useEffect(() => {
+    if (location.pathname !== '/') return
+    return useFocusMode.subscribe((state) => {
+      if (state.focus || state.manualFocus) setMobileOpen(false)
+    })
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (location.pathname !== '/' || !mobileOpen) return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      if (timerNavigation.current?.contains(document.activeElement)) {
+        document.getElementById('timer-navigation-toggle')?.focus({ preventScroll: true })
+      }
+      setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [location.pathname, mobileOpen])
+
   if (location.pathname === '/') return (
     <NavigationDrawerContext.Provider value={{ open: mobileOpen, openDrawer: () => setMobileOpen(true) }}>
-      <main inert={mobileOpen} className="h-full overflow-auto">{children}</main>
-      <Modal open={mobileOpen} onClose={() => setMobileOpen(false)} title="AIR navigation" variant="drawer">
-        <SidebarBody collapsed={false} onNavigate={() => setMobileOpen(false)} />
-      </Modal>
+      <div className="timer-shell" data-navigation-open={mobileOpen && !focus && !manualFocus}>
+        <div hidden={focus || manualFocus} className="timer-shell-brand timer-brand-group" onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation() }} onKeyUp={(event) => event.stopPropagation()}>
+          <button id="timer-navigation-toggle" type="button" className="timer-platform-brand" onClick={() => setMobileOpen((open) => !open)} aria-label={mobileOpen ? 'AIR — Close navigation' : 'AIR — Open navigation'} aria-expanded={mobileOpen} aria-controls="timer-navigation">
+            <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
+            <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
+          </button>
+          <span className="timer-product-brand text-sm font-semibold">{mobileOpen ? 'All In Rubik' : 'AIRTimer'}</span>
+        </div>
+        <aside ref={timerNavigation} id="timer-navigation" aria-label="AIR navigation" aria-hidden={!mobileOpen || focus || manualFocus} inert={!mobileOpen || focus || manualFocus} className="timer-navigation" onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation() }} onKeyUp={(event) => event.stopPropagation()}>
+          <SidebarBody collapsed={false} showBrand={false} onNavigate={() => setMobileOpen(false)} />
+        </aside>
+        <main className="timer-shell-main">{children}</main>
+      </div>
     </NavigationDrawerContext.Provider>
   )
 

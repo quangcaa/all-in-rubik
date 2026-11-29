@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigationDrawer } from '../../components/layout/navigationDrawer'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
@@ -50,7 +49,6 @@ function inspectionAlert(second: 8 | 12) {
 }
 
 export default function TimerPage() {
-  const navigation = useNavigationDrawer()
   const settings = useSettings()
   const { sessions, session, solves, times, setCurrent } = useCurrentSession()
   const event = session?.event ?? '333'
@@ -251,13 +249,7 @@ export default function TimerPage() {
     <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
       {manualFocus && <button type="button" className="timer-focus-exit" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
       <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
-        <div className="timer-brand-group">
-          <button type="button" className="timer-platform-brand" onClick={navigation.openDrawer} aria-label="AIR — Open navigation" aria-haspopup="dialog" aria-expanded={navigation.open} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
-            <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
-            <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
-          </button>
-          <span className="timer-product-brand text-sm font-semibold">AIRTimer</span>
-        </div>
+        <div className="timer-brand-slot" aria-hidden="true" />
         <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
         <div className="flex flex-wrap items-center gap-2">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
