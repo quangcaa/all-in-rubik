@@ -18,7 +18,7 @@ export const DEFAULT_STATS_BLOCKS: StatsBlock[] = [
   { statType: 'single', sortBy: 'best', averageCount: 5, session: true, color: 'accent' },
   { statType: 'single', sortBy: 'worst', averageCount: 5, session: true, color: 'red' },
   { statType: 'mean', sortBy: 'current', averageCount: 0, session: true, color: 'text' },
-  ...(['current', 'best'] as const).flatMap((sortBy) => [3, 5, 12].map((averageCount): StatsBlock => ({ statType: 'average', sortBy, averageCount, session: true, color: 'text' }))),
+  ...(['current', 'best'] as const).flatMap((sortBy) => [3, 5].map((averageCount): StatsBlock => ({ statType: 'average', sortBy, averageCount, session: true, color: 'text' }))),
 ]
 export function sanitizeModules(value: unknown): TimerModule[] {
   return DEFAULT_MODULES.map((fallback, i) => Array.isArray(value) && MODULE_OPTIONS.some((option) => option.value === value[i]) ? value[i] as TimerModule : fallback)

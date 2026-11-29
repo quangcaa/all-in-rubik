@@ -11,6 +11,13 @@ const storage = vi.hoisted(() => {
   return data
 })
 const { DEFAULT_SETTINGS, useSettings } = await import('./settings')
+const { sanitizeStatsBlocks } = await import('./timerModules')
+const legacyStatsBlocks = () => [
+  { statType: 'single', sortBy: 'best', averageCount: 5, session: true, color: 'accent' },
+  { statType: 'single', sortBy: 'worst', averageCount: 5, session: true, color: 'red' },
+  { statType: 'mean', sortBy: 'current', averageCount: 0, session: true, color: 'text' },
+  ...(['current', 'best'] as const).flatMap((sortBy) => [3, 5, 12].map((averageCount) => ({ statType: 'average', sortBy, averageCount, session: true, color: 'text' }))),
+]
 
 describe('settings compatibility and reset', () => {
   beforeEach(() => {
@@ -51,6 +58,36 @@ describe('settings compatibility and reset', () => {
     expect(useSettings.getState().timerModules).toEqual(DEFAULT_SETTINGS.timerModules)
     expect(useSettings.getState().statsBlocks).toEqual(DEFAULT_SETTINGS.statsBlocks)
     expect(useSettings.getState().statsBlocks).not.toBe(DEFAULT_SETTINGS.statsBlocks)
+  })
+  it('upgrades only the exact persisted nine-block default to seven blocks', async () => {
+    const blocks = legacyStatsBlocks()
+    expect(sanitizeStatsBlocks(blocks)).toEqual(blocks)
+    storage.set('air-settings', JSON.stringify({ version: 1, state: { statsBlocks: blocks, averages: [5, 12, 50], theme: 'light' } }))
+    await useSettings.persist.rehydrate()
+    expect(useSettings.getState().statsBlocks).toEqual(DEFAULT_SETTINGS.statsBlocks)
+    expect(useSettings.getState().statsBlocks).toHaveLength(7)
+    expect(useSettings.getState().statsBlocks).not.toBe(DEFAULT_SETTINGS.statsBlocks)
+    expect(useSettings.getState().averages).toEqual([5, 12, 50])
+    expect(useSettings.getState().theme).toBe('light')
+  })
+  it.each([
+    ['color', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 5 ? { ...block, color: 'blue' } : block)],
+    ['scope', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 5 ? { ...block, session: false } : block)],
+    ['count', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 3 ? { ...block, averageCount: 10 } : block)],
+    ['result', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 5 ? { ...block, sortBy: 'worst' } : block)],
+    ['type', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 3 ? { ...block, statType: 'mean' } : block)],
+    ['order', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.toReversed()],
+    ['removed block', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.slice(1)],
+    ['added block', (blocks: ReturnType<typeof legacyStatsBlocks>) => [...blocks, { ...blocks[5] }]],
+    ['ao12 only', (blocks: ReturnType<typeof legacyStatsBlocks>) => [blocks[5], blocks[8]]],
+    ['missing field', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 5 ? { statType: block.statType, sortBy: block.sortBy, averageCount: block.averageCount, session: block.session } : block)],
+    ['extra field', (blocks: ReturnType<typeof legacyStatsBlocks>) => blocks.map((block, i) => i === 5 ? { ...block, custom: true } : block)],
+  ])('preserves persisted custom layouts with %s instead of migrating them', async (_name, customize) => {
+    const blocks = customize(legacyStatsBlocks())
+    storage.set('air-settings', JSON.stringify({ version: 1, state: { statsBlocks: blocks } }))
+    await useSettings.persist.rehydrate()
+    expect(useSettings.getState().statsBlocks).toEqual(sanitizeStatsBlocks(blocks))
+    expect(useSettings.getState().statsBlocks.some((block) => block.statType === 'average' && block.averageCount === 12)).toBe(true)
   })
   it('persists every input mode without changing existing settings versions', async () => {
     for (const mode of ['timer', 'stackmat', 'smartcube', 'smarttimer', 'typing'] as const) {

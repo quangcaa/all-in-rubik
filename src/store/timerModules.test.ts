@@ -9,6 +9,12 @@ describe('timer module preferences', () => {
     expect(sanitizeModules(['none', 'none', 'none', 'stats'])).toEqual(['none', 'none', 'none'])
     expect(sanitizeModules(['time-graph', 'bad'])).toEqual(['time-graph', DEFAULT_MODULES[1], DEFAULT_MODULES[2]])
   })
+  it('defaults to seven metrics without removing customized ao12 blocks', () => {
+    expect(DEFAULT_STATS_BLOCKS).toHaveLength(7)
+    expect(DEFAULT_STATS_BLOCKS.filter((block) => block.statType === 'average').map((block) => [block.averageCount, block.sortBy])).toEqual([[3, 'current'], [5, 'current'], [3, 'best'], [5, 'best']])
+    const blocks = ['current', 'best'].map((sortBy) => ({ ...DEFAULT_STATS_BLOCKS[3], averageCount: 12, sortBy }))
+    expect(sanitizeStatsBlocks(blocks)).toEqual(blocks)
+  })
   it('restores missing blocks and bounds layouts to one through sixteen', () => {
     expect(sanitizeStatsBlocks([])).toEqual(DEFAULT_STATS_BLOCKS)
     expect(sanitizeStatsBlocks(null)).not.toBe(DEFAULT_STATS_BLOCKS)

@@ -313,26 +313,56 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty=DNF][aria-pressed=true] { color: #ef4444; }')
     expect(moduleStyles).toMatch(/@media \(max-width: 1023px\), \(pointer: coarse\) \{\s*\.module-last-info, \.module-last-delete, \.module-last-solve \.module-penalties button \{ min-width: 44px; min-height: 44px;/)
   })
-  it('renders all nine configured metrics with current and PB averages paired without changing settings', () => {
+  it('renders seven default metrics in four rows with current and PB averages paired without changing settings', () => {
     const blocks = useSettings.getState().statsBlocks.map((block) => ({ ...block }))
     const solves: Solve[] = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, sessionId: 'session', time: 10000 + i * 1000, penalty: 'none', scramble: 'R U', createdAt: i }))
     const markup = renderToStaticMarkup(<StatsPanel solves={solves} times={[]} averages={[]} precision={2} />)
     expect(markup).toContain('class="module-stats-grid" role="group" aria-label="Session statistics" aria-busy="false"')
     expect(markup).not.toContain('<table')
-    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(9)
+    expect(markup).not.toContain('ao12')
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(7)
     expect(markup.match(/data-featured="true"/g)).toHaveLength(1)
+    expect((blocks.length + 1) / 2).toBe(4)
+    expect(moduleStyles).toContain('flex-basis: clamp(220px, 28dvh, 320px)')
+    expect(moduleStyles).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] { grid-row: span 2; }')
     expect(markup).toMatch(/class="cube-stat-cell" data-featured="true"[^>]*aria-label="best session single"/)
     expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
-      'pb', 'worst', 'avg', 'mo3', 'mo3 pb', 'ao5', 'ao5 pb', 'ao12', 'ao12 pb',
+      'pb', 'worst', 'avg', 'mo3', 'mo3 pb', 'ao5', 'ao5 pb',
     ])
     expect([...markup.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((match) => match[1])).toEqual([
       'best session single', 'worst session single', 'current session Mean',
-      'current session mo3', 'best session mo3', 'current session ao5', 'best session ao5', 'current session ao12', 'best session ao12',
+      'current session mo3', 'best session mo3', 'current session ao5', 'best session ao5',
     ])
     expect(markup).toContain('style="color:var(--app-accent)"')
     expect(markup).toContain('style="color:#dc2626"')
     expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session Mean"[^>]*disabled=""[^>]*><span[^>]*>avg<\/span><span class="cube-stat-value">15.50<\/span>/)
     expect(useSettings.getState().statsBlocks).toEqual(blocks)
+  })
+  it('retains custom ao12 blocks beyond the four-row viewport instead of shrinking rows', () => {
+    const blocks = [
+      ...DEFAULT_SETTINGS.statsBlocks,
+      { ...DEFAULT_SETTINGS.statsBlocks[4], averageCount: 12 },
+      { ...DEFAULT_SETTINGS.statsBlocks[6], averageCount: 12 },
+    ]
+    useSettings.setState({ statsBlocks: blocks })
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(9)
+    expect(markup).toContain('>ao12</span>')
+    expect(markup).toContain('>ao12 pb</span>')
+    expect(useSettings.getState().statsBlocks).toEqual(blocks)
+    const grid = moduleStyles.match(/\.customize-stats-preview\.cube-stats-grid \{([^}]+)\}/)?.[1]
+    expect(grid).toContain('grid-auto-rows: max(44px, calc((100% - 12px) / 4))')
+    expect(grid).toContain('overflow: auto')
+    // Panel border (2px), outer padding (12px), then three 4px row gaps.
+    for (const panelHeight of [220, 260, 320]) {
+      const viewportHeight = panelHeight - 2 - 12
+      const rowHeight = Math.max(44, (viewportHeight - 12) / 4)
+      expect(4 * rowHeight + 3 * 4).toBe(viewportHeight)
+      expect(5 * rowHeight + 4 * 4).toBeGreaterThan(viewportHeight)
+      expect(14 + 22 + 2 * 4).toBeLessThanOrEqual(rowHeight)
+    }
+    expect(Math.max(44, (160 - 12) / 4)).toBe(44)
   })
   it('groups rolling averages by first-seen metric and scope with stable current, best and worst duplicates', () => {
     const average = DEFAULT_SETTINGS.statsBlocks[4]
@@ -370,7 +400,7 @@ describe('selectable timer modules', () => {
   it('renders the focused editor with shadcn controls, accessible swatches and honest autosave status', () => {
     const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
     expect(markup).toContain('aria-label="Stats preview"')
-    expect(markup).toContain('class="module-stat-count">9/16</span>')
+    expect(markup).toContain('class="module-stat-count">7/16</span>')
     expect(markup).toContain('Changes save automatically on this device')
     expect(markup).not.toContain('Saved to this device')
     expect(markup.match(/role="combobox"/g)).toHaveLength(2)
@@ -384,7 +414,7 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('lucide-check')
     expect(markup).not.toContain('Stat color')
     const preview = markup.slice(markup.indexOf('aria-label="Select a stats block"'), markup.indexOf('Select a block to customize it.'))
-    expect(preview.match(/aria-label="Block /g)).toHaveLength(9)
+    expect(preview.match(/aria-label="Block /g)).toHaveLength(7)
     expect(preview).not.toContain('disabled=""')
   })
   it.each([1, 16])('enforces editor add and remove boundaries for %i blocks in SSR', (length) => {
@@ -452,7 +482,10 @@ describe('selectable timer modules', () => {
     expect(markup).not.toContain('<table')
   })
   it('features only the first best single while preserving nonrolling order and duplicate blocks', () => {
-    const blocks = [...DEFAULT_SETTINGS.statsBlocks]
+    const blocks = [
+      ...DEFAULT_SETTINGS.statsBlocks.slice(0, 3),
+      ...(['current', 'best'] as const).flatMap((sortBy) => [3, 5, 12].map((averageCount) => ({ ...DEFAULT_SETTINGS.statsBlocks[3], sortBy, averageCount }))),
+    ]
     blocks[0] = { ...blocks[1] }
     blocks[4] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
     blocks[7] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
@@ -531,11 +564,13 @@ describe('selectable timer modules', () => {
     const grid = moduleStyles.match(/\.module-type-stats \.module-stats-grid,\s*\.customize-stats-preview\.cube-stats-grid \{([^}]+)\}/)?.[1]
     expect(grid).toContain('display: grid; flex: 1')
     expect(grid).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
-    expect(grid).toContain('grid-auto-flow: row; grid-auto-rows: minmax(64px, 1fr)')
+    expect(grid).toContain('grid-auto-flow: row; grid-auto-rows: max(44px, calc((100% - 12px) / 4))')
+    expect(grid).toContain('align-content: start; width: 100%; height: 100%')
+    expect(grid).not.toMatch(/grid-auto-rows:[^;]*1fr/)
     expect(grid).toContain('min-width: 0; min-height: 0; gap: 4px; overflow: auto')
     expect(grid).toContain('background: transparent; font-family: var(--font-sans)')
     const cell = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-cell \{([^}]+)\}/)?.[1]
-    expect(cell).toContain('min-height: 64px; padding: 6px; gap: 0')
+    expect(cell).toContain('min-height: 44px; padding: 4px 6px; gap: 0')
     expect(cell).toContain('align-items: stretch; justify-content: flex-start')
     expect(cell).toContain('border: 0; border-radius: var(--radius-md)')
     expect(cell).toContain('background: color-mix(in srgb, var(--timer-ink) 3%, var(--timer-surface)); box-shadow: none')
@@ -543,11 +578,12 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] { grid-row: span 2; }')
     expect(moduleStyles).toContain('.cube-stat-cell:only-child { grid-column: 1 / -1; }')
     const label = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-label \{([^}]+)\}/)?.[1]
-    expect(label).toContain('font-size: 14px; font-weight: 400')
+    expect(label).toContain('font-size: 14px; font-weight: 400; line-height: 1;')
+    expect(label).toContain('overflow: hidden; white-space: nowrap; text-overflow: ellipsis')
     expect(label).toContain('color: var(--timer-muted); text-transform: none')
     const value = moduleStyles.match(/:is\(\.module-stats-grid, \.customize-stats-preview\) \.cube-stat-value \{([^}]+)\}/)?.[1]
     expect(value).toContain('display: flex; flex: 1; align-items: center; justify-content: center')
-    expect(value).toContain('font-size: 22px; font-weight: 600')
+    expect(value).toContain('font-size: 22px; font-weight: 600; line-height: 1;')
     expect(value).toContain('color: var(--timer-ink); font-variant-numeric: tabular-nums')
     expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] .cube-stat-value { font-size: 32px; }')
     expect(moduleStyles).toContain('button.cube-stat-cell[data-state=missing]:hover .cube-stat-value { color: var(--timer-muted); }')

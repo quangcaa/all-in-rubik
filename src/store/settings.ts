@@ -55,6 +55,19 @@ export const DEFAULT_SETTINGS: Settings = {
   statsBlocks: DEFAULT_STATS_BLOCKS.map((block) => ({ ...block })),
 }
 
+const LEGACY_DEFAULT_STATS_BLOCKS: StatsBlock[] = [
+  ...DEFAULT_STATS_BLOCKS.slice(0, 3),
+  ...(['current', 'best'] as const).flatMap((sortBy) => [3, 5, 12].map((averageCount): StatsBlock => ({ statType: 'average', sortBy, averageCount, session: true, color: 'text' }))),
+]
+
+function isLegacyDefaultStatsBlocks(value: unknown): boolean {
+  return Array.isArray(value) && value.length === LEGACY_DEFAULT_STATS_BLOCKS.length && value.every((block, index) => {
+    const expected = LEGACY_DEFAULT_STATS_BLOCKS[index]
+    return block !== null && typeof block === 'object' && Object.keys(block).length === Object.keys(expected).length &&
+      (Object.keys(expected) as (keyof StatsBlock)[]).every((key) => block[key] === expected[key])
+  })
+}
+
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
@@ -68,7 +81,7 @@ export const useSettings = create<SettingsStore>()(
       merge: (persisted, current) => {
         const restored = { ...current, ...(persisted as Partial<Settings>) }
         restored.timerModules = sanitizeModules(restored.timerModules)
-        restored.statsBlocks = sanitizeStatsBlocks(restored.statsBlocks)
+        restored.statsBlocks = sanitizeStatsBlocks(isLegacyDefaultStatsBlocks(restored.statsBlocks) ? DEFAULT_STATS_BLOCKS : restored.statsBlocks)
         if (restored.timerInput === 'stackmat') restored.timerInput = 'timer'
         return restored
       },
