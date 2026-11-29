@@ -599,6 +599,8 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('.customize-stats-preview .cube-stat-cell[aria-pressed=true]')
     expect(moduleStyles).toContain('@media (prefers-reduced-motion: reduce)')
     expect(moduleStyles).toContain('.customize-stats button:focus-visible')
+    expect(moduleStyles).toMatch(/\.timer-module-slot \[data-slot='select-trigger'\]:focus-visible,\s*\.customize-stats \[data-slot='select-trigger'\]:focus-visible \{\s*outline: none;\s*box-shadow: none;\s*\}/)
+    expect(moduleStyles).toContain('outline: 2px solid var(--timer-accent, var(--app-accent))')
   })
   it('matches dropdown option typography and row sizing without changing shared selects', () => {
     const triggerRule = moduleStyles.match(/\.timer-module-toolbar \.navbar-dropdown-trigger \{([^}]+)\}/)?.[1]
@@ -630,7 +632,7 @@ describe('selectable timer modules', () => {
     expect(interactionRule).toMatch(/background:\s*color-mix\(in srgb, var\(--timer-ink\) 5%, var\(--timer-bg\)\)/)
     expect(interactionRule).toMatch(/color:\s*var\(--timer-ink\)/)
     expect(interactionRule).not.toContain('--timer-accent')
-    expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus-visible \{[^}]*outline:\s*2px solid var\(--timer-ink\);[^}]*outline-offset:\s*-2px/)
+    expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus-visible \{\s*outline: none;\s*box-shadow: none;\s*\}/)
     expect(moduleStyles).toMatch(/\.cube-desk \.cube-desk-panels:hover,[^}]*\.timer-module-slot:hover \{ border-color: var\(--timer-border\); \}/)
   })
   it.each([{ active: true, busy: false }, { active: false, busy: true }])('inerts lower panels when active=$active and busy=$busy', ({ active, busy }) => {

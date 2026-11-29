@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NavbarDropdown } from '../NavbarDropdown'
+
+const styles = readFileSync(resolve('src/index.css'), 'utf8')
 
 let root: Root
 let host: HTMLDivElement
@@ -84,6 +88,30 @@ afterEach(async () => {
 })
 
 describe('NavbarDropdown with real Radix Select', () => {
+  it('keeps keyboard focus without an outline, accent border or selection ring', async () => {
+    const { trigger } = await open()
+    expect(trigger.className).toContain('border-input')
+    expect(trigger.className).not.toMatch(/focus-visible:(?:border|ring)/)
+    const focusRule = styles.match(/\[data-slot='select-trigger'\]:focus-visible,\s*\.navbar-dropdown-trigger:focus-visible,\s*\.timer-page :is\(\[data-slot='select-trigger'\], \.navbar-dropdown-trigger\):focus-visible \{([^}]+)\}/)?.[1]
+    expect(focusRule).toContain('outline: none')
+    expect(focusRule).toContain('box-shadow: none')
+    expect(focusRule).not.toMatch(/border-color|outline-offset|accent/)
+    expect(styles).not.toContain('.navbar-dropdown-trigger[aria-expanded=true]')
+    expect(styles).toContain('.navbar-dropdown-option.is-active { background: var(--app-surface-raised); }')
+    expect(styles).toContain('.navbar-dropdown-check { display: inline-flex; flex: 0 0 12px; color: var(--app-accent); }')
+  })
+  it('restores trigger focus after pointer selection without focus ring classes', async () => {
+    const { viewport, onChange, trigger } = await open(30, false, true)
+    const option = viewport.querySelectorAll<HTMLElement>('[role="option"]')[2]
+    await pointer(trigger, 'pointerup')
+    await pointer(option, 'pointermove')
+    await pointer(option, 'pointerup')
+    await flush()
+    expect(onChange).toHaveBeenCalledWith('2')
+    expect(document.querySelector('[role="listbox"]')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(trigger.className).not.toMatch(/focus-visible:(?:border|ring)/)
+  })
   it('scrolls after pointer opening in StrictMode', async () => {
     const { viewport } = await open(30, true, true)
     expect(viewport).not.toBeNull()

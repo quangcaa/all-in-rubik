@@ -82,8 +82,8 @@
 .cube-desk .cube-desk-panels > .timer-module-slot:hover { border-color: var(--timer-border); }
 .timer-module-toolbar .navbar-dropdown-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .timer-module-slot > .timer-module-toolbar > button:focus-visible {
-  outline: 2px solid var(--timer-ink);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: none;
 }
 .timer-module-slot button:focus-visible,
 .timer-module-slot select:focus-visible,
@@ -92,6 +92,11 @@
 .customize-stats input:focus-visible {
   outline: 2px solid var(--timer-accent, var(--app-accent));
   outline-offset: -2px;
+}
+.timer-module-slot [data-slot='select-trigger']:focus-visible,
+.customize-stats [data-slot='select-trigger']:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .module-empty button:hover:not(:disabled),
 .module-penalties button:hover:not(:disabled) { border-color: var(--timer-accent); color: var(--timer-accent); }
