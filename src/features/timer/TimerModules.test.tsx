@@ -75,6 +75,18 @@ describe('selectable timer modules', () => {
     expect(markup).not.toContain('Current scramble ·')
     expect(markup).toContain('aria-label="Customize Stats"')
   })
+  it('uses theme-aware module surfaces including scramble while preserving the None page background', () => {
+    for (const selector of [
+      '.cube-desk-panels > .timer-module-slot',
+      '.timer-module-slot > .timer-module-body.module-type-scramble',
+      '.timer-module-body.module-type-scramble > .module-scramble-preview',
+    ]) {
+      const rule = moduleStyles.split(`${selector} {`)[1]?.split('}')[0]
+      expect(rule).toContain('background: var(--timer-surface);')
+    }
+    const none = moduleStyles.split('.cube-desk-panels > .timer-module-slot:has(> .module-type-none) {')[1]?.split('}')[0]
+    expect(none).toContain('background: var(--timer-bg);')
+  })
   it('keeps compact selectors discoverable by hover, keyboard, open state and touch', () => {
     expect(moduleStyles).toContain('@media (hover: hover) and (pointer: fine)')
     expect(moduleStyles).toContain('.timer-module-slot:hover .timer-module-toolbar')

@@ -200,8 +200,8 @@
   .module-stats-grid .cube-stat-cell[data-featured=true] .cube-stat-value { font-size: 28px; }
 }
 
-.timer-module-slot > .timer-module-body.module-type-scramble { padding: 6px; align-items: stretch; justify-content: center; background: #fff; }
-.timer-module-body.module-type-scramble > .module-scramble-preview { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; max-width: 100%; padding: 6px; border-radius: var(--radius-md); background: #fff; overflow: auto; }
+.timer-module-slot > .timer-module-body.module-type-scramble { padding: 6px; align-items: stretch; justify-content: center; background: var(--timer-surface); }
+.timer-module-body.module-type-scramble > .module-scramble-preview { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; max-width: 100%; padding: 6px; border-radius: var(--radius-md); background: var(--timer-surface); overflow: auto; }
 .module-scramble-preview .module-preview-widget { display: flex; flex: 1; min-height: 120px; align-items: center; justify-content: center; padding: 0; color: var(--timer-muted); font-family: var(--font-sans); font-size: 14px; }
 .module-scramble-preview .module-preview-widget > div { width: 100%; max-width: 400px; height: 100%; }
 .module-scramble-preview .module-preview-widget > p { max-width: 34ch; margin: 0; text-align: center; }
