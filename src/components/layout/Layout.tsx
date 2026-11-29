@@ -89,12 +89,14 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
         ))}
       </nav>
 
-      <div className="space-y-0.5 border-t border-slate-200 px-2 py-2 dark:border-slate-800">
+      <div className="flex items-center justify-between px-2 py-2">
         <NavLink
           to="/settings"
           onClick={onNavigate}
+          aria-label="Settings"
+          title="Settings"
           className={({ isActive }) =>
-            `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors ${
+            `order-2 flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
               isActive
                 ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
@@ -102,15 +104,14 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
           }
         >
           <SettingsIcon className="h-5 w-5 shrink-0" />
-          <span>Settings</span>
         </NavLink>
         <button
           onClick={() => set('theme', dark ? 'light' : 'dark')}
           title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
+          aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="order-1 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
         >
           {dark ? <SunIcon className="h-5 w-5 shrink-0" /> : <MoonIcon className="h-5 w-5 shrink-0" />}
-          <span>{dark ? 'Light mode' : 'Dark mode'}</span>
         </button>
       </div>
     </div>

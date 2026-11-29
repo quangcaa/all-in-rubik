@@ -152,7 +152,12 @@ describe('Unified docked navigation', () => {
     await act(async () => { media.matches = false; media.dispatchEvent(new Event('change')) })
     expect(themeButton().title).toBe('Switch to dark theme')
     await act(async () => { media.matches = true; media.dispatchEvent(new Event('change')) })
-    expect(themeButton().textContent).toBe('Light mode')
+    expect(themeButton().getAttribute('aria-label')).toBe('Switch to light theme')
+    expect(themeButton().textContent).toBe('')
+    const settingsLink = navigation().querySelector<HTMLAnchorElement>('a[href="/settings"]')!
+    expect(settingsLink.getAttribute('aria-label')).toBe('Settings')
+    expect(settingsLink.textContent).toBe('')
+    expect(settingsLink.parentElement?.className).not.toContain('border-t')
     await act(async () => { themeButton().click() })
     expect(useSettings.getState().theme).toBe('light')
     await act(async () => { themeButton().click() })
