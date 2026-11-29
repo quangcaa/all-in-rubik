@@ -90,16 +90,15 @@
 .modal-surface .btn-danger { background: #be123c; color: var(--dialog-on-accent); }
 .modal-surface .btn-danger:hover { background: #9f1239; }
 .modal-surface .modal-delete { margin-right: auto; background: transparent; color: var(--dialog-danger); }
-.modal-surface .modal-delete:hover { background: color-mix(in srgb, var(--dialog-danger) 10%, var(--dialog-bg)); }
-.modal-surface :is(button, a):focus-visible { outline: 2px solid var(--dialog-accent); outline-offset: 3px; }
-.modal-surface button:active:not(:disabled) { transform: translateY(1px); }
+.modal-surface .modal-delete:hover { background: transparent; color: #ef4444; }
+.modal-surface :is(button, a):focus-visible { outline: 2px solid var(--focus-neutral); outline-offset: 3px; }
 .modal-surface button:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .modal-surface .modal-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; padding: 0; margin-right: -12px; background: transparent; border-color: transparent; color: var(--dialog-muted); }
-.modal-surface .modal-close:hover { color: var(--dialog-ink); background: var(--dialog-tint); }
-.modal-surface :is(.input, .select) { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--dialog-border); border-radius: 0; background: var(--dialog-bg); color: var(--dialog-ink); font-family: inherit; font-size: 1rem; line-height: 1.5; }
-.modal-surface :is(.input, .select):hover { border-color: var(--dialog-muted); }
+.modal-surface .modal-close:hover { color: var(--action-hover-fg); }
+.modal-surface :is(.input, .select) { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--field-border); border-radius: 0; background: var(--field-bg); color: var(--dialog-ink); font-family: inherit; font-size: 1rem; line-height: 1.5; }
 .modal-surface :is(.input, .select)::placeholder { color: var(--dialog-muted); }
-.modal-surface :is(.input, .select, .session-select):is(:focus, :focus-visible) { border-color: var(--dialog-accent); outline: none; box-shadow: none; --tw-ring-shadow: 0 0 #0000; }
+.modal-surface :is(select.input, .select, .session-select):is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+.modal-surface .input:not(select):focus-visible { outline: 2px solid var(--focus-neutral); outline-offset: 2px; }
 .modal-surface :is(.input, .select):disabled { opacity: 0.55; cursor: not-allowed; }
 .modal-surface textarea.input { height: auto; min-height: 96px; resize: vertical; }
 .modal-surface .modal-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--dialog-border); }

@@ -53,7 +53,7 @@ export function Modal({ open, onClose, onExited, title, children, wide, headerAc
     onPointerDownOutside: (event: Event) => { if (closeDisabled) event.preventDefault() },
     onCloseAutoFocus: (event: Event) => { if (opener.current?.isConnected) { event.preventDefault(); opener.current.focus({ preventScroll: true }) } },
   }
-  const actions = <div className="modal-header-actions">{headerActions}<Button type="button" variant="ghost" size="icon-sm" disabled={closeDisabled} onClick={requestClose} aria-label="Close dialog"><XIcon /></Button></div>
+  const actions = <div className="modal-header-actions">{headerActions}<Button type="button" variant="icon-action" size="icon-sm" disabled={closeDisabled} onClick={requestClose} aria-label="Close dialog"><XIcon /></Button></div>
   if (variant === 'drawer') return <Sheet open={open} onOpenChange={(next) => { if (!next) requestClose() }}>
     <SheetContent side="left" showCloseButton={false} className="app-navigation-sheet" {...interactionProps}>
       <header className="modal-header"><SheetTitle>{title ?? 'Navigation'}</SheetTitle>{actions}</header>

@@ -157,6 +157,11 @@ describe('Unified docked navigation', () => {
     const settingsLink = navigation().querySelector<HTMLAnchorElement>('a[href="/settings"]')!
     expect(settingsLink.getAttribute('aria-label')).toBe('Settings')
     expect(settingsLink.textContent).toBe('')
+    for (const control of [settingsLink, themeButton()]) {
+      expect(control.className).toContain('icon-action')
+      expect(control.className).toContain('h-11 w-11')
+      expect(control.className).not.toMatch(/hover:(?:bg|border|ring)/)
+    }
     expect(settingsLink.parentElement?.className).not.toContain('border-t')
     await act(async () => { themeButton().click() })
     expect(useSettings.getState().theme).toBe('light')

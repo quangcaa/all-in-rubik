@@ -5,6 +5,7 @@ import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NavbarDropdown } from '../NavbarDropdown'
+import { buttonVariants } from './button'
 
 const styles = readFileSync(resolve('src/index.css'), 'utf8')
 
@@ -88,11 +89,26 @@ afterEach(async () => {
 })
 
 describe('NavbarDropdown with real Radix Select', () => {
+  it('shares Appearance tokens while keeping icon hover color-only and focus neutral', () => {
+    const classes = buttonVariants({ variant: 'icon-action', size: 'icon-sm' })
+    expect(classes).toContain('icon-action')
+    expect(classes).toContain('size-7')
+    expect(classes).not.toMatch(/hover:(?:bg|border|ring)|translate-y|focus-visible:ring/)
+    const hover = styles.match(/\.icon-action:hover:not\(:disabled\) \{([^}]+)\}/)?.[1]
+    expect(hover?.trim()).toBe('color: var(--action-hover-fg);')
+    expect(styles).toContain('--action-hover-fg: var(--app-accent)')
+    expect(styles).toContain('--field-border: var(--app-border)')
+    expect(styles).toContain('--field-bg: var(--app-bg)')
+    expect(styles).toContain('--focus-neutral: var(--app-muted)')
+    expect(styles).toContain('.icon-action-danger { --action-hover-fg: #ef4444; }')
+    expect(styles).toContain('.icon-action:is([aria-current=page], [aria-pressed=true], [aria-expanded=true])')
+    expect(styles).toContain('background: var(--item-hover-bg)')
+  })
   it('keeps keyboard focus without an outline, accent border or selection ring', async () => {
     const { trigger } = await open()
     expect(trigger.className).toContain('border-input')
     expect(trigger.className).not.toMatch(/focus-visible:(?:border|ring)/)
-    const focusRule = styles.match(/\[data-slot='select-trigger'\]:focus-visible,\s*\.navbar-dropdown-trigger:focus-visible,\s*\.timer-page :is\(\[data-slot='select-trigger'\], \.navbar-dropdown-trigger\):focus-visible \{([^}]+)\}/)?.[1]
+    const focusRule = styles.match(/:is\(select\.input, \.select, \.session-select, \[data-slot='select-trigger'\]\):is\(:focus, :focus-visible\) \{([^}]+)\}/)?.[1]
     expect(focusRule).toContain('outline: none')
     expect(focusRule).toContain('box-shadow: none')
     expect(focusRule).not.toMatch(/border-color|outline-offset|accent/)

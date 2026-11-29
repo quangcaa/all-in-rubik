@@ -230,14 +230,14 @@ export default function TimerPage() {
 
   return (
     <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
-      {manualFocus && <button type="button" className="timer-focus-exit" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
+      {manualFocus && <button type="button" className="timer-focus-exit icon-action" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
       <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
         <div className="timer-brand-slot" aria-hidden="true" />
         <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
         <div className="flex flex-wrap items-center gap-2">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
-          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors has-[button:focus-visible]:border-[var(--app-accent)] has-[button[aria-expanded=true]]:border-[var(--app-accent)] [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
+          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
             <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
             <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
             <TimerActionsMenu />

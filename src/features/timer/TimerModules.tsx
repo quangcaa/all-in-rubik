@@ -60,9 +60,9 @@ function LastSolveContent({ latest, count, precision, event }: { latest: Solve; 
     {latest.comment && <p className="module-last-note">{latest.comment}</p>}
     {error && <p className="module-error" role="alert">{error}</p>}
     <div className="module-last-actions" aria-busy={saving}>
-      <button type="button" className="module-last-info" disabled={saving} onClick={() => setDetail(true)} aria-label="View last solve details" title="View last solve details"><InfoIcon size={18} aria-hidden="true" /></button>
+      <button type="button" className="module-last-info icon-action" disabled={saving} onClick={() => setDetail(true)} aria-label="View last solve details" title="View last solve details"><InfoIcon size={18} aria-hidden="true" /></button>
       <div className="module-penalties" role="group" aria-label="Last solve penalty">{(['+2', 'DNF'] as const).map((penalty) => <button type="button" key={penalty} data-penalty={penalty} disabled={saving} aria-pressed={latest.penalty === penalty} onClick={() => { void changePenalty(penalty) }}>{penalty}</button>)}</div>
-      <button type="button" className="module-last-delete" disabled={saving} onClick={() => { void remove() }} aria-label="Delete last solve" title="Delete last solve"><Trash2Icon size={16} aria-hidden="true" /></button>
+      <button type="button" className="module-last-delete icon-action icon-action-danger" disabled={saving} onClick={() => { void remove() }} aria-label="Delete last solve" title="Delete last solve"><Trash2Icon size={16} aria-hidden="true" /></button>
     </div>
     {detail && <SolveDetailModal solve={latest} index={count - 1} event={event} precision={precision} onClose={() => setDetail(false)} />}
   </div>
@@ -118,7 +118,7 @@ export function TimerModules({ disabled, widgets }: { disabled: boolean; widgets
     </div>
     {settings.timerModules.map((type, slot) => <section key={slot} id={`${id}-panel-${slot}`} data-mobile-selected={selectedSlot === slot} className={`timer-module-slot cube-desk-${slot === 0 ? 'solves' : slot === 1 ? 'stats' : 'preview'}`} aria-label={`Module ${slot + 1}: ${MODULE_OPTIONS.find((option) => option.value === type)?.label}`}>
     <div id={`${id}-tools-${slot}`} className="timer-module-toolbar" onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
-      {type === 'stats' && <button type="button" disabled={disabled} aria-label="Customize Stats" title="Customize Stats" onClick={() => setCustomizeSlot(slot)}><SlidersHorizontalIcon size={16} aria-hidden="true" /></button>}
+      {type === 'stats' && <button type="button" className="icon-action" disabled={disabled} aria-label="Customize Stats" title="Customize Stats" onClick={() => setCustomizeSlot(slot)}><SlidersHorizontalIcon size={16} aria-hidden="true" /></button>}
       <NavbarDropdown label={`Module ${slot + 1}`} value={type} options={[...MODULE_OPTIONS]} disabled={disabled} onChange={(value) => settings.set('timerModules', settings.timerModules.map((current, i) => i === slot ? value as TimerModule : current))} />
     </div>
     <div className={`timer-module-body module-type-${type}${type === 'solves' ? ' cube-desk-solves' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>

@@ -210,7 +210,7 @@ export default function TrainerPage() {
         {focusCase && (
           <span className="chip flex items-center gap-2 bg-indigo-600 text-white">
             Training: {focusCase.name}
-            <button onClick={() => setParams({})} aria-label="Clear case filter" className="font-bold">
+            <button onClick={() => setParams({})} aria-label="Clear case filter" className="icon-action font-bold [--action-fg:white] [--action-hover-fg:white]">
               ✕
             </button>
           </span>

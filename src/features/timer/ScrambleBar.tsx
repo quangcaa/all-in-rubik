@@ -138,7 +138,7 @@ function TinyButton({ label, onClick, disabled, children }: { label: string; onC
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="scramble-text-action inline-flex min-h-11 min-w-11 items-center justify-center px-2 py-1 text-2xs font-medium text-slate-400 transition-colors hover:text-emerald-400 active:text-emerald-300 disabled:pointer-events-none disabled:opacity-40"
+      className="scramble-text-action icon-action inline-flex min-h-11 min-w-11 items-center justify-center px-2 py-1 text-2xs font-medium transition-colors active:text-emerald-300 disabled:pointer-events-none disabled:opacity-40"
     >
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         {children}

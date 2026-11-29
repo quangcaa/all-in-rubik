@@ -284,7 +284,7 @@ describe('selectable timer modules', () => {
   it('wires Info alone to details and keeps guarded toggle/delete contracts (source inspection, not clicks)', () => {
     const source = moduleSource.slice(moduleSource.indexOf('function LastSolveContent'), moduleSource.indexOf('export function ChartModule'))
     expect(source.match(/setDetail\(true\)/g)).toHaveLength(1)
-    expect(source).toMatch(/className="module-last-info"[^\n]*onClick=\{\(\) => setDetail\(true\)\}/)
+    expect(source).toMatch(/className="module-last-info icon-action"[^\n]*onClick=\{\(\) => setDetail\(true\)\}/)
     expect(source).toContain("latest.penalty === penalty ? 'none' : penalty")
     expect(source).toContain('if (pending.current) return')
     expect(source).toContain("useSettings.getState().confirmBeforeDelete && !await confirmDialog('Delete this solve? This cannot be undone.')")
@@ -600,7 +600,7 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('.cube-stat-cell[data-featured=true] .cube-stat-value { font-size: 32px; }')
     expect(moduleStyles).toContain('button.cube-stat-cell[data-state=missing]:hover .cube-stat-value { color: var(--timer-muted); }')
     expect(moduleStyles).not.toMatch(/\.cube-stat-cell:disabled[^{}]*\{[^}]*color:/)
-    expect(moduleStyles).toContain('.cube-stat-cell:hover { background: color-mix(in srgb, var(--timer-ink) 6%, var(--timer-surface)); }')
+    expect(moduleStyles).toContain('.cube-stat-cell:hover { background: var(--item-hover-bg); }')
     expect(moduleStyles).toContain('button.cube-stat-cell:hover:not(:disabled):not([data-state=missing]) .cube-stat-value { color: var(--timer-ink); }')
     const compact = moduleStyles.match(/@container \(max-width: 340px\) \{([^}]+\}[^}]+\})/)?.[1]
     expect(compact).toContain('font-size: 20px')
@@ -612,7 +612,7 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('@media (prefers-reduced-motion: reduce)')
     expect(moduleStyles).toContain('.customize-stats button:focus-visible')
     expect(moduleStyles).toMatch(/\.timer-module-slot \[data-slot='select-trigger'\]:focus-visible,\s*\.customize-stats \[data-slot='select-trigger'\]:focus-visible \{\s*outline: none;\s*box-shadow: none;\s*\}/)
-    expect(moduleStyles).toContain('outline: 2px solid var(--timer-accent, var(--app-accent))')
+    expect(moduleStyles).toContain('outline: 2px solid var(--focus-neutral)')
   })
   it('matches dropdown option typography and row sizing without changing shared selects', () => {
     const triggerRule = moduleStyles.match(/\.timer-module-toolbar \.navbar-dropdown-trigger \{([^}]+)\}/)?.[1]
@@ -631,20 +631,22 @@ describe('selectable timer modules', () => {
   })
   it('keeps tab and panel borders neutral while retaining keyboard-only focus outlines', () => {
     const buttonRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button \{([^}]+)\}/)?.[1]
-    const interactionRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button:is\(:hover, :focus-visible, :active, \[aria-expanded=true\]\):not\(:disabled\) \{([^}]+)\}/)?.[1]
-    for (const rule of [buttonRule, interactionRule]) {
-      expect(rule).toMatch(/border:\s*1px solid var\(--timer-border\)/)
-      expect(rule).toMatch(/box-shadow:\s*none/)
-    }
+    const interactionRule = moduleStyles.match(/\.timer-module-slot > \.timer-module-toolbar > button:not\(\.icon-action\):is\(:hover, :active, \[aria-expanded=true\]\):not\(:disabled\) \{([^}]+)\}/)?.[1]
+    const iconRule = moduleStyles.match(/\.timer-module-toolbar > \.icon-action:hover:not\(:disabled\) \{([^}]+)\}/)?.[1]
+    expect(buttonRule).toMatch(/border:\s*1px solid var\(--timer-border\)/)
+    expect(buttonRule).toMatch(/box-shadow:\s*none/)
+    expect(iconRule).toContain('color: var(--action-hover-fg)')
+    expect(iconRule).not.toMatch(/background|border|ring|shadow/)
+    expect(interactionRule).not.toMatch(/border|shadow/)
     expect(buttonRule).toMatch(/transition:\s*background-color 150ms ease/)
     expect(buttonRule).toMatch(/animation:\s*none/)
     expect(moduleStyles).not.toContain('.timer-module-toolbar button:hover:not(:disabled)')
     expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus:not\(:focus-visible\) \{ outline: none; \}/)
     expect(buttonRule).toMatch(/background:\s*var\(--timer-bg\)/)
-    expect(interactionRule).toMatch(/background:\s*color-mix\(in srgb, var\(--timer-ink\) 5%, var\(--timer-bg\)\)/)
-    expect(interactionRule).toMatch(/color:\s*var\(--timer-ink\)/)
+    expect(interactionRule).toContain('background: var(--item-hover-bg)')
+    expect(interactionRule).toContain('color: var(--action-hover-fg)')
     expect(interactionRule).not.toContain('--timer-accent')
-    expect(moduleStyles).toMatch(/\.timer-module-slot > \.timer-module-toolbar > button:focus-visible \{\s*outline: none;\s*box-shadow: none;\s*\}/)
+    expect(moduleStyles).toContain('outline: 2px solid var(--focus-neutral)')
     expect(moduleStyles).toMatch(/\.cube-desk \.cube-desk-panels:hover,[^}]*\.timer-module-slot:hover \{ border-color: var\(--timer-border\); \}/)
   })
   it.each([{ active: true, busy: false }, { active: false, busy: true }])('inerts lower panels when active=$active and busy=$busy', ({ active, busy }) => {

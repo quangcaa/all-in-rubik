@@ -65,18 +65,12 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
-                  className={({ isActive }) =>
-                    `group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
-                    }`
-                  }
+                  className="app-nav-item group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors"
                 >
                   {({ isActive }) => (
                     <>
                       {isActive && (
-                        <span className="absolute top-1/2 left-0 h-5 w-0.5 -translate-y-1/2 rounded-r bg-indigo-500" />
+                        <span className="absolute top-1/2 left-0 h-5 w-0.5 -translate-y-1/2 rounded-r bg-[var(--app-accent)]" />
                       )}
                       <Icon className="h-5 w-5 shrink-0" />
                       <span className="truncate">{item.label}</span>
@@ -95,13 +89,7 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
           onClick={onNavigate}
           aria-label="Settings"
           title="Settings"
-          className={({ isActive }) =>
-            `order-2 flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
-              isActive
-                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
-            }`
-          }
+          className="icon-action order-2 flex h-11 w-11 items-center justify-center rounded-lg"
         >
           <SettingsIcon className="h-5 w-5 shrink-0" />
         </NavLink>
@@ -109,7 +97,7 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
           onClick={() => set('theme', dark ? 'light' : 'dark')}
           title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
           aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="order-1 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
+          className="icon-action order-1 flex h-11 w-11 items-center justify-center rounded-lg"
         >
           {dark ? <SunIcon className="h-5 w-5 shrink-0" /> : <MoonIcon className="h-5 w-5 shrink-0" />}
         </button>

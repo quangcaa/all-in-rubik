@@ -41,7 +41,7 @@ function SessionMenuViewport({ children }: { children: ReactNode }) {
 
   const scrollButton = (direction: -1 | 1) => (
     <button type="button" tabIndex={-1} aria-label={direction === -1 ? 'Scroll up' : 'Scroll down'}
-      className="z-10 flex shrink-0 cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
+      className="icon-action z-10 flex shrink-0 cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') startScrolling(direction) }}
       onPointerLeave={stopScrolling} onPointerUp={stopScrolling} onPointerCancel={stopScrolling}
       onPointerDown={(event) => { event.preventDefault(); startScrolling(direction) }}

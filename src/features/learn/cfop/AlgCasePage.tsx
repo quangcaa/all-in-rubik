@@ -83,8 +83,8 @@ export default function AlgCasePage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => ref.current?.play()}><PlayIcon data-icon="inline-start" />Play</Button>
             <Button variant="outline" size="sm" onClick={() => ref.current?.pause()}><PauseIcon data-icon="inline-start" />Pause</Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => ref.current?.jumpToStart()} aria-label="Jump to start"><RewindIcon /></Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => ref.current?.jumpToEnd()} aria-label="Jump to end"><ForwardIcon /></Button>
+            <Button variant="icon-action" size="icon-sm" onClick={() => ref.current?.jumpToStart()} aria-label="Jump to start"><RewindIcon /></Button>
+            <Button variant="icon-action" size="icon-sm" onClick={() => ref.current?.jumpToEnd()} aria-label="Jump to end"><ForwardIcon /></Button>
             <NavbarDropdown label="Playback speed" value={String(tempo)} onChange={(value) => setTempo(Number(value))}
               options={[0.3, 0.5, 1, 1.5, 2].map((value) => ({ value: String(value), label: `${value}×` }))} />
             <Button variant="ghost" size="sm" aria-pressed={backView !== 'none'} onClick={() => setBackView(backView === 'none' ? 'side-by-side' : 'none')}>{backView === 'none' ? 'Back view' : 'Hide back'}</Button>
