@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { initialHardwareState, transitionHardware, type HardwareTimerEvent } from './hardware-timer-state'
 
 describe('hardware timer lifecycle', () => {
-  function attempt(inspection = false) {
+  function attempt(inspection = false, inspectionDuration = 15) {
     let state = initialHardwareState()
     return {
       get state() { return state },
       send(event: HardwareTimerEvent, now = 0, enabled = true) {
-        const next = transitionHardware(state, event, now, enabled, inspection)
+        const next = transitionHardware(state, event, now, enabled, inspection, inspectionDuration)
         state = next.state
         return next.result
       },
@@ -24,6 +24,12 @@ describe('hardware timer lifecycle', () => {
     timer.send({ type: 'running' }, 1000)
     expect(timer.send({ type: 'stopped', time: 12345 }, 14000)).toEqual({ time: 12345, penalty: 'none' })
     expect(timer.send({ type: 'stopped', time: 12345 }, 14100)).toBeUndefined()
+  })
+  it.each([[20000, 'none'], [20001, '+2'], [22000, '+2'], [22001, 'DNF']])('uses custom inspection boundaries at %i ms', (used, penalty) => {
+    const timer = attempt(true, 20)
+    timer.send({ type: 'reset', inspect: true }, 100)
+    timer.send({ type: 'running' }, Number(used) + 100)
+    expect(timer.send({ type: 'stopped', time: 1000 })?.penalty).toBe(penalty)
   })
   it('uses received running time to compensate for audio latency', () => {
     const timer = attempt()

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 import { useFocusMode } from './focusMode'
 import { useModalCount } from '../Modal'
+import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
 
 let host: HTMLDivElement
 let root: Root
@@ -19,6 +20,7 @@ async function clickToggle() {
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   localStorage.clear()
+  useSettings.setState({ ...DEFAULT_SETTINGS })
   useFocusMode.setState({ focus: false, manualFocus: false })
   host = document.createElement('div')
   document.body.append(host)
@@ -36,6 +38,28 @@ afterEach(async () => {
 })
 
 describe('Timer docked navigation', () => {
+  it('toggles the resolved system theme and keeps explicit light/dark shortcuts usable', async () => {
+    const media = new EventTarget() as EventTarget & { matches: boolean }
+    media.matches = true
+    vi.stubGlobal('matchMedia', () => media)
+    await act(async () => {
+      useSettings.getState().set('theme', 'system')
+      root.render(<MemoryRouter key="theme"><Layout><div /></Layout></MemoryRouter>)
+    })
+    const themeButton = () => navigation().querySelector<HTMLButtonElement>('button[title^="Switch to"]')!
+    expect(themeButton().title).toBe('Switch to light theme')
+    await act(async () => { media.matches = false; media.dispatchEvent(new Event('change')) })
+    expect(themeButton().title).toBe('Switch to dark theme')
+    await act(async () => { media.matches = true; media.dispatchEvent(new Event('change')) })
+    expect(themeButton().textContent).toBe('Light mode')
+    await act(async () => { themeButton().click() })
+    expect(useSettings.getState().theme).toBe('light')
+    await act(async () => { themeButton().click() })
+    expect(useSettings.getState().theme).toBe('dark')
+    await act(async () => { themeButton().click() })
+    expect(useSettings.getState().theme).toBe('light')
+  })
+
   it('keeps one stable brand toggle and interactive timer content without a modal', async () => {
     const brand = toggle()
     const parent = brand.parentElement

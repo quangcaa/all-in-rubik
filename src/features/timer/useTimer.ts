@@ -11,6 +11,9 @@ export type TimerPhase = 'idle' | 'inspecting' | 'holding' | 'ready' | 'running'
 
 export interface TimerOptions {
   inspection: boolean
+  inspectionDuration?: number
+  stopKey?: 'any' | 'space'
+  escapeAction?: 'cancel' | 'ignore'
   holdTime: number
   /** Cho phép bắt phím/chạm (tắt khi đang mở modal, đang gõ input…) */
   enabled: boolean
@@ -20,7 +23,7 @@ export interface TimerOptions {
 
 const INSPECTION_MS = 15000
 /** Quá 15s → +2, quá 17s → DNF (luật WCA A3c) */
-const DNF_MS = 17000
+const GRACE_MS = 2000
 
 export function useTimer(opts: TimerOptions) {
   const [phase, setPhase] = useState<TimerPhase>('idle')
@@ -55,7 +58,7 @@ export function useTimer(opts: TimerOptions) {
 
   const tickInspection = useCallback(() => {
     const used = performance.now() - inspectStartRef.current
-    setInspectionLeft(INSPECTION_MS - used)
+    setInspectionLeft((optsRef.current.inspectionDuration ?? 15) * 1000 - used)
     for (const s of [8, 12] as const) {
       if (used >= s * 1000 && !alertsRef.current.has(s)) {
         alertsRef.current.add(s)
@@ -68,8 +71,9 @@ export function useTimer(opts: TimerOptions) {
   const inspectionPenalty = (): Penalty => {
     if (!optsRef.current.inspection || !inspectStartRef.current) return 'none'
     const used = performance.now() - inspectStartRef.current
-    if (used > DNF_MS) return 'DNF'
-    if (used > INSPECTION_MS) return '+2'
+    const limit = (optsRef.current.inspectionDuration ?? 15) * 1000
+    if (used > limit + GRACE_MS) return 'DNF'
+    if (used > limit) return '+2'
     return 'none'
   }
 
@@ -77,7 +81,7 @@ export function useTimer(opts: TimerOptions) {
     stopRaf()
     const penalty = inspectionPenalty()
     if (penalty === 'DNF') {
-      // Quá 17 giây inspection: ghi DNF ngay, không chạy timer
+      // Quá thời lượng inspection và 2 giây gia hạn: ghi DNF ngay.
       inspectStartRef.current = 0
       go('stopped')
       setElapsed(0)
@@ -104,7 +108,7 @@ export function useTimer(opts: TimerOptions) {
     stopRaf()
     alertsRef.current = new Set()
     inspectStartRef.current = performance.now()
-    setInspectionLeft(INSPECTION_MS)
+    setInspectionLeft((optsRef.current.inspectionDuration ?? 15) * 1000)
     go('inspecting')
     rafRef.current = requestAnimationFrame(tickInspection)
   }, [go, tickInspection])
@@ -195,10 +199,11 @@ export function useTimer(opts: TimerOptions) {
         return
       }
       if (e.code === 'Escape') {
-        cancel()
+        if (optsRef.current.escapeAction !== 'ignore') cancel()
         return
       }
       if (phaseRef.current === 'running') {
+        if (optsRef.current.stopKey === 'space' && e.code !== 'Space') return
         // Phím bất kỳ dừng timer (trừ phím bổ trợ đứng một mình)
         if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
         e.preventDefault()

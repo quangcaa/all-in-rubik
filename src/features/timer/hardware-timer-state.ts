@@ -22,7 +22,7 @@ export function initialHardwareState(): HardwareTimerState {
 
 export function transitionHardware(
   state: HardwareTimerState, event: HardwareTimerEvent, now: number,
-  enabled: boolean, inspection: boolean,
+  enabled: boolean, inspection: boolean, inspectionDuration = 15,
 ): { state: HardwareTimerState; result?: { time: number; penalty: Penalty } } {
   if (!enabled || ['cancel', 'disconnect', 'signal-lost'].includes(event.type)) {
     return { state: initialHardwareState() }
@@ -53,7 +53,7 @@ export function transitionHardware(
       return { state: {
         ...state, phase: 'running', elapsed: event.time ?? 0,
         startedAt: now - (event.time ?? 0), inspectionAt: null,
-        penalty: inspected > 17000 ? 'DNF' : inspected > 15000 ? '+2' : 'none',
+        penalty: inspected > inspectionDuration * 1000 + 2000 ? 'DNF' : inspected > inspectionDuration * 1000 ? '+2' : 'none',
       } }
     }
     case 'stopped':

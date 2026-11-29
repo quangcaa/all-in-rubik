@@ -40,8 +40,8 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   const scrambleStyle = {
     fontFamily: '"Roboto Mono Variable", monospace',
     fontWeight: 400,
-    fontSize: longScramble ? Math.min(fontSize, 18) : fontSize,
-    '--scramble-font-size': `${longScramble ? Math.min(fontSize, 18) : fontSize}px`,
+    fontSize,
+    '--scramble-font-size': `${fontSize}px`,
     lineHeight: longScramble ? 1.9 : 1.7,
   } as CSSProperties
 

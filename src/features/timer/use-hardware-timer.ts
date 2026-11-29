@@ -8,6 +8,7 @@ export function useHardwareTimer(options: {
   mode: TimerInput
   enabled: boolean
   inspection: boolean
+  inspectionDuration?: number
   onFinish: (time: number, penalty: Penalty) => Promise<void>
   onInspectionAlert?: (second: 8 | 12) => void
 }) {
@@ -32,7 +33,7 @@ export function useHardwareTimer(options: {
     const opts = optionsRef.current
     if ((!opts.enabled || resultPending.current) && !['cancel', 'disconnect', 'signal-lost'].includes(event.type)) return
     const previous = stateRef.current
-    const next = transitionHardware(previous, event, performance.now(), opts.enabled, opts.inspection)
+    const next = transitionHardware(previous, event, performance.now(), opts.enabled, opts.inspection, opts.inspectionDuration)
     stateRef.current = next.state
     if (next.state !== previous) {
       setState(next.state)
@@ -159,7 +160,7 @@ export function useHardwareTimer(options: {
     return () => cancelAnimationFrame(frame)
   }, [state.startedAt, state.inspectionAt])
 
-  const left = 15000 - (state.inspectionAt == null ? 0 : now - state.inspectionAt)
+  const left = (options.inspectionDuration ?? 15) * 1000 - (state.inspectionAt == null ? 0 : now - state.inspectionAt)
   return {
     phase: state.phase, status, notice, error, connect, disconnect,
     elapsed: state.startedAt == null ? state.elapsed : Math.max(0, now - state.startedAt),

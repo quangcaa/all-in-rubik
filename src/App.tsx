@@ -17,10 +17,25 @@ const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 
 export default function App() {
   const theme = useSettings((s) => s.theme)
+  const accent = useSettings((s) => s.accentColor)
+  const background = useSettings((s) => s.backgroundColor)
+  const font = useSettings((s) => s.timerFont)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'system' && !!media?.matches)
+    apply()
+    media?.addEventListener('change', apply)
+    return () => media?.removeEventListener('change', apply)
   }, [theme])
+  useEffect(() => {
+    const root = document.documentElement
+    if (accent) root.style.setProperty('--color-brand', accent)
+    else root.style.removeProperty('--color-brand')
+    if (background) root.style.setProperty('--app-bg', background)
+    else root.style.removeProperty('--app-bg')
+    root.style.setProperty('--preferred-timer-font', font === 'mono' ? 'var(--font-mono)' : font === 'sans' ? 'var(--font-sans)' : 'var(--font-timer)')
+  }, [accent, background, font])
 
   return (
     <Layout>

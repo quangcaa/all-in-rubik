@@ -66,7 +66,7 @@ export function TimerDisplay({
 
   return (
     <div
-      style={{ '--timer-scale': scale, '--timer-fit': `${140 / text.length}cqw`, ...(containerSized ? { fontSize: `clamp(1rem, ${Math.min(13 * scale, 140 / text.length)}cqw, ${8 * scale}rem)` } : {}) } as CSSProperties}
+      style={{ fontFamily: 'var(--preferred-timer-font, var(--font-timer))', '--timer-scale': scale, '--timer-fit': `${140 / text.length}cqw`, ...(containerSized ? { fontSize: `clamp(1rem, ${Math.min(13 * scale, 140 / text.length)}cqw, ${8 * scale}rem)` } : {}) } as CSSProperties}
       className={`timer-digits max-w-full font-mono leading-none font-semibold tabular-nums tracking-tight transition-colors ${containerSized ? '' : phase === 'running' && runningDisplay === 'hidden' ? 'text-4xl sm:text-5xl md:text-6xl' : 'text-[clamp(3.5rem,13vw,8rem)]'} ${color}`}
     >
       {decimal ? <><span>{decimal[1]}</span><span className="timer-fraction">{decimal[2]}</span>{decimal[3] && <span className="timer-fraction">{decimal[3]}</span>}</> : text}

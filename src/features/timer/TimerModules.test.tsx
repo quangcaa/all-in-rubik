@@ -287,7 +287,7 @@ describe('selectable timer modules', () => {
     expect(source).toMatch(/className="module-last-info"[^\n]*onClick=\{\(\) => setDetail\(true\)\}/)
     expect(source).toContain("latest.penalty === penalty ? 'none' : penalty")
     expect(source).toContain('if (pending.current) return')
-    expect(source).toContain("if (!await confirmDialog('Delete this solve? This cannot be undone.')) return")
+    expect(source).toContain("useSettings.getState().confirmBeforeDelete && !await confirmDialog('Delete this solve? This cannot be undone.')")
     expect(source).toContain('await db.solves.delete(latest.id)')
     expect(source).toContain('Could not delete this solve. Please try again.')
     expect(moduleSource).toContain('<LastSolveContent key={latest.id}')

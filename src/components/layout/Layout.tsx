@@ -46,6 +46,16 @@ const RAIL_KEY = 'air-rail-collapsed'
 function SidebarBody({ collapsed, onNavigate, showBrand = true }: { collapsed: boolean; onNavigate?: () => void; showBrand?: boolean }) {
   const theme = useSettings((s) => s.theme)
   const set = useSettings((s) => s.set)
+  const [systemDark, setSystemDark] = useState(() => !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!media) return
+    const update = () => setSystemDark(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const dark = theme === 'dark' || theme === 'system' && systemDark
 
   return (
     <div className="flex h-full flex-col">
@@ -120,14 +130,14 @@ function SidebarBody({ collapsed, onNavigate, showBrand = true }: { collapsed: b
           {!collapsed && <span>Settings</span>}
         </NavLink>
         <button
-          onClick={() => set('theme', theme === 'dark' ? 'light' : 'dark')}
-          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          onClick={() => set('theme', dark ? 'light' : 'dark')}
+          title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
           className={`flex h-9 w-full items-center gap-2.5 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100 ${
             collapsed ? 'justify-center px-0' : 'px-2.5'
           }`}
         >
-          {theme === 'dark' ? <SunIcon className="h-5 w-5 shrink-0" /> : <MoonIcon className="h-5 w-5 shrink-0" />}
-          {!collapsed && <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+          {dark ? <SunIcon className="h-5 w-5 shrink-0" /> : <MoonIcon className="h-5 w-5 shrink-0" />}
+          {!collapsed && <span>{dark ? 'Light mode' : 'Dark mode'}</span>}
         </button>
       </div>
     </div>

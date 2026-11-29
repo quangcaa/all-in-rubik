@@ -26,27 +26,7 @@ import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
 import { FullscreenIcon, TimerIcon } from '../../components/layout/icons'
 
-/** WCA inspection alerts: announce "8 seconds" / "12 seconds", fall back to a beep */
-function inspectionAlert(second: 8 | 12) {
-  if ('speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(second === 8 ? 'Eight seconds' : 'Twelve seconds')
-    u.lang = 'en-US'
-    u.rate = 1.3
-    speechSynthesis.cancel()
-    speechSynthesis.speak(u)
-    return
-  }
-  try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    osc.frequency.value = second === 8 ? 660 : 880
-    osc.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + (second === 8 ? 0.15 : 0.35))
-  } catch {
-    // ignore browsers that block audio
-  }
-}
+import { inspectionAlert } from './inspection-audio'
 
 export default function TimerPage() {
   const settings = useSettings()
@@ -174,6 +154,9 @@ export default function TimerPage() {
   const inspectionEnabled = settings.inspection && !['333bf', '444bf', '555bf', '333mbf', '333fm'].includes(event)
   const timer = useTimer({
     inspection: inspectionEnabled,
+    inspectionDuration: settings.inspectionDuration,
+    stopKey: settings.stopKey,
+    escapeAction: settings.escapeAction,
     holdTime: settings.holdTime,
     enabled: mode === 'timer' && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
     onFinish: (t, p) => { void saveSolve(t, p, undefined, true) },
@@ -188,7 +171,7 @@ export default function TimerPage() {
   const hardwareMode = mode === 'stackmat' || mode === 'smarttimer'
   const inspectionIndicatorVisible = inspectionEnabled && (mode === 'timer' || hardwareMode)
   const hardware = useHardwareTimer({
-    mode, inspection: inspectionEnabled,
+    mode, inspection: inspectionEnabled, inspectionDuration: settings.inspectionDuration,
     enabled: hardwareMode && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
     onFinish: (time, penalty) => saveSolve(time, penalty, undefined, true),
     onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,

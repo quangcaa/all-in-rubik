@@ -48,7 +48,7 @@ function LastSolveContent({ latest, count, precision, event }: { latest: Solve; 
     if (!updated) throw new Error('Solve no longer exists')
   }, 'Could not save penalty. Please try again.')
   const remove = () => perform(async () => {
-    if (!await confirmDialog('Delete this solve? This cannot be undone.')) return
+    if (useSettings.getState().confirmBeforeDelete && !await confirmDialog('Delete this solve? This cannot be undone.')) return
     await db.solves.delete(latest.id)
   }, 'Could not delete this solve. Please try again.')
   return <div className="module-last-solve" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>

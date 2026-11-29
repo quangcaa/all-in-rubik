@@ -8,6 +8,12 @@
 .settings-page .settings-nav button:hover { background: var(--app-surface); color: var(--app-ink); }
 .settings-page .settings-nav button[aria-current=page] { color: var(--app-ink); background: var(--app-surface); font-weight: 600; }
 .settings-content { min-width: 0; }
+.settings-page > input[type=search] { margin-bottom: 24px; }
+.settings-search-results .settings-section:not(:has(.settings-row)) { display: none; }
+.settings-search-results :is(.settings-subheading, .settings-note, .settings-timer-preview, .settings-scramble-preview) { display: none; }
+.settings-search-empty { color: var(--app-muted); }
+.settings-search-results:has(.settings-row) .settings-search-empty { display: none; }
+.settings-search-results .settings-data-tools { display: none; }
 .settings-section > h2 { padding-bottom: 16px; border-bottom: 1px solid var(--app-border); font-size: 16px; font-weight: 600; }
 .settings-subheading { padding: 24px 0 4px; font-size: 16px; font-weight: 500; }
 .settings-page .settings-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, .85fr); align-items: center; gap: 28px; padding: 18px 0; border-bottom: 1px solid var(--app-border); }

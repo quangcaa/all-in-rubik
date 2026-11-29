@@ -1,10 +1,12 @@
 import { db, uid } from './db'
+import { exportPreferences, parsePreferences, useSettings } from '../store/settings'
 import type { AlgProgress, Penalty, Session, Solve, TrainerResult } from '../lib/types'
 import type { EventId } from '../lib/events'
 
 export interface BackupFile {
   app: 'all-in-rubik'
-  version: 1
+  version: 1 | 2
+  preferences?: ReturnType<typeof exportPreferences>
   exportedAt: number
   sessions: Session[]
   solves: Solve[]
@@ -19,7 +21,7 @@ export async function exportAll(): Promise<BackupFile> {
     db.algProgress.toArray(),
     db.trainerResults.toArray(),
   ])
-  return { app: 'all-in-rubik', version: 1, exportedAt: Date.now(), sessions, solves, algProgress, trainerResults }
+  return { app: 'all-in-rubik', version: 2, preferences: exportPreferences(), exportedAt: Date.now(), sessions, solves, algProgress, trainerResults }
 }
 
 export function downloadJson(data: unknown, filename: string) {
@@ -55,6 +57,9 @@ function isBackup(d: unknown): d is BackupFile {
 }
 
 async function importBackup(d: BackupFile, mode: 'merge' | 'replace'): Promise<ImportSummary> {
+  if (d.version !== 1 && d.version !== 2) throw new Error('Unsupported backup version.')
+  if (!Array.isArray(d.solves) || (d.algProgress !== undefined && !Array.isArray(d.algProgress)) || (d.trainerResults !== undefined && !Array.isArray(d.trainerResults))) throw new Error('Invalid backup tables.')
+  const preferences = d.preferences === undefined ? null : parsePreferences(d.preferences)
   await db.transaction('rw', [db.sessions, db.solves, db.algProgress, db.trainerResults], async () => {
     if (mode === 'replace') {
       await Promise.all([db.sessions.clear(), db.solves.clear(), db.algProgress.clear(), db.trainerResults.clear()])
@@ -64,6 +69,7 @@ async function importBackup(d: BackupFile, mode: 'merge' | 'replace'): Promise<I
     await db.algProgress.bulkPut(d.algProgress ?? [])
     await db.trainerResults.bulkPut(d.trainerResults ?? [])
   })
+  if (preferences) useSettings.setState(preferences)
   return { sessions: d.sessions.length, solves: d.solves.length }
 }
 
