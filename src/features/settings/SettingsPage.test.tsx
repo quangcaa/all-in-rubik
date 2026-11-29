@@ -1,0 +1,156 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
+import SettingsPage from './SettingsPage'
+
+vi.mock('../timer/useCurrentSession', () => ({ useCurrentSession: () => ({ session: { id: 'practice', name: 'Practice' } }) }))
+vi.mock('../stats/StatsPage', () => ({ DataTools: ({ sessionId, sessionName }: { sessionId: string; sessionName: string }) => <div data-testid="data-tools" data-session-id={sessionId}>{sessionName}</div> }))
+vi.mock('../timer/TimerDisplay', () => ({ TimerDisplay: ({ timerSize }: { timerSize: number }) => <span data-testid="timer-preview">{timerSize}</span> }))
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  useSettings.setState({ ...DEFAULT_SETTINGS, currentSessionId: 'practice' })
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => { root.render(<SettingsPage />) })
+})
+
+afterEach(async () => {
+  await act(async () => { root.unmount() })
+  container.remove()
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+function button(text: string) {
+  const match = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((node) => node.textContent === text)
+  if (!match) throw new Error(`Missing button: ${text}`)
+  return match
+}
+
+function control<T extends HTMLElement = HTMLElement>(text: string): T {
+  const label = Array.from(container.querySelectorAll('label')).find((node) => node.textContent === text)
+  const node = label?.htmlFor ? document.getElementById(label.htmlFor) : null
+  if (!node) throw new Error(`Missing labelled control: ${text}`)
+  return node as T
+}
+
+async function click(node: HTMLElement) {
+  await act(async () => { node.click() })
+}
+
+async function changeInput(label: string, value: string) {
+  const input = control<HTMLInputElement>(label)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  return input
+}
+
+async function choose(label: string, option: string) {
+  await act(async () => { control(label).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })) })
+  const content = document.querySelector<HTMLElement>('[data-slot="select-content"]')!
+  expect(content.style.maxHeight).toBe('min(240px, var(--radix-select-content-available-height))')
+  const item = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((node) => node.textContent === option)
+  expect(item).toBeDefined()
+  await act(async () => {
+    item!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+}
+
+describe('Settings controls', () => {
+  it('persists timer controls and conditionally shows inspection alerts without erasing their value', async () => {
+    expect(control('Input method').getAttribute('role')).toBe('combobox')
+    const hint = control('Input method').getAttribute('aria-describedby')!
+    expect(document.getElementById(hint)?.textContent).toContain('Connect hardware')
+    await choose('Input method', 'Typing')
+    expect(useSettings.getState().timerInput).toBe('typing')
+    await choose('Time precision', '3 decimal places (0.001s)')
+    await choose('While running', 'Whole seconds')
+    await changeInput('Hold to start', '450')
+    await click(control('Zero out after solve'))
+    await click(control('Inspection alerts'))
+    await click(control('15-second inspection'))
+    expect(container.textContent).not.toContain('Inspection alerts')
+    expect(useSettings.getState().inspectionAlerts).toBe(false)
+    await click(control('15-second inspection'))
+    expect(control('Inspection alerts').getAttribute('aria-checked')).toBe('false')
+    expect(useSettings.getState()).toMatchObject({ precision: 3, runningDisplay: 'seconds', holdTime: 450, zeroOutAfterSolve: true })
+    expect(JSON.parse(localStorage.getItem('air-settings')!).state.holdTime).toBe(450)
+    await click(button('Behavior'))
+    await click(control('Confirm before deleting a solve'))
+    await click(control('Require a decimal point'))
+    expect(useSettings.getState()).toMatchObject({ confirmBeforeDelete: false, manualEntryRequireDecimal: true })
+  })
+
+  it('allows empty numeric drafts, restores blanks and clamps out-of-range values on blur', async () => {
+    const input = await changeInput('Hold to start', '')
+    expect(input.value).toBe('')
+    expect(useSettings.getState().holdTime).toBe(300)
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(input.value).toBe('300')
+    await changeInput('Hold to start', '2500')
+    expect(input.value).toBe('2500')
+    expect(useSettings.getState().holdTime).toBe(300)
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(input.value).toBe('2000')
+    expect(useSettings.getState().holdTime).toBe(2000)
+    await changeInput('Hold to start', '-5')
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(useSettings.getState().holdTime).toBe(0)
+  })
+
+  it('updates appearance controls and live previews, with independent size resets', async () => {
+    await click(button('Appearance'))
+    await choose('Theme', 'Light')
+    await choose('Scramble preview', 'Off')
+    await changeInput('Timer size', '125')
+    await changeInput('Scramble font size', '32')
+    expect(container.querySelector('[data-testid="timer-preview"]')?.textContent).toBe('125')
+    const preview = container.querySelector<HTMLElement>('[aria-label="Scramble text preview"] p')!
+    expect(preview.textContent).toContain("R U R' F2")
+    expect(preview.style.fontSize).toBe('32px')
+    expect(useSettings.getState()).toMatchObject({ theme: 'light', scramblePreview: 'off', timerSize: 125, scrambleFontSize: 32 })
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="Reset scramble font size"]')!)
+    expect(preview.style.fontSize).toBe(`${DEFAULT_SETTINGS.scrambleFontSize}px`)
+    expect(useSettings.getState().timerSize).toBe(125)
+    await click(button('Reset size'))
+    expect(useSettings.getState().timerSize).toBe(DEFAULT_SETTINGS.timerSize)
+    await click(button('Timer'))
+    await click(button('Appearance'))
+    expect(control('Theme').textContent).toBe('Light')
+  })
+
+  it('cancels reset, clears pending confirmation on navigation, and confirms full defaults while keeping the selected session', async () => {
+    await act(async () => { useSettings.setState({ holdTime: 500, timerModules: [], statsBlocks: [] }) })
+    await click(button('Reset'))
+    expect(container.textContent).toContain('statistics blocks')
+    await click(button('Reset to defaults'))
+    await click(button('Cancel'))
+    expect(useSettings.getState().holdTime).toBe(500)
+    await click(button('Reset to defaults'))
+    await click(button('Timer'))
+    await click(button('Reset'))
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    await click(button('Reset to defaults'))
+    await click(button('Confirm reset'))
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, currentSessionId: 'practice' })
+    expect(container.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it('keeps current-session data tools and explains local-only backup scope', async () => {
+    await click(button('Data'))
+    expect(container.querySelector('[data-testid="data-tools"]')?.getAttribute('data-session-id')).toBe('practice')
+    expect(container.textContent).toContain('Practice')
+    expect(container.textContent).toContain('Data backups do not include device preferences')
+    expect(container.textContent).toContain('not synced between devices')
+  })
+})
