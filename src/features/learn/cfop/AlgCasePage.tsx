@@ -7,7 +7,6 @@ import { Button } from '../../../components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '../../../components/ui/field'
 import { Input } from '../../../components/ui/input'
 import { casesOfSet, getCase, getGroupName, isAlgSetId, neighbourCases, stickeringOfSet } from '../../../data/algs'
-import { db, uid } from '../../../db/db'
 import type { LearnStatus } from '../../../lib/types'
 import { LearnNav } from '../LearnNav'
 import { AlgText, STATUS_DOT, STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
@@ -15,6 +14,11 @@ import { AlgText, STATUS_DOT, STATUS_LABEL, saveAlgProgress, useAlgProgressMap }
 const STATUSES: LearnStatus[] = ['unknown', 'learning', 'learned']
 
 export default function AlgCasePage() {
+  const { set, caseId } = useParams()
+  return <AlgCaseContent key={`${set}/${caseId}`} />
+}
+
+function AlgCaseContent() {
   const { set, caseId } = useParams()
   const progressMap = useAlgProgressMap()
   const ref = useRef<TwistyCubeHandle>(null)
@@ -52,7 +56,6 @@ export default function AlgCasePage() {
   }
   const mark = async (s: LearnStatus) => {
     await saveAlgProgress(algCase.id, { status: s })
-    if (s !== 'unknown') await db.trainerResults.add({ id: uid(), caseId: algCase.id, time: 0, createdAt: Date.now(), mode: 'timed' })
   }
 
   return (

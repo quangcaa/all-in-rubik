@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
-import { TwistyCube } from '../../components/cube/TwistyCube'
+import { TwistyCube, type TwistyCubeHandle } from '../../components/cube/TwistyCube'
 import { confirmDialog } from '../../components/dialogs'
 import { useModalCount } from '../../components/Modal'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
@@ -39,6 +39,15 @@ export default function TrainerPage() {
   const [lastResult, setLastResult] = useState<number | null>(null)
   const [sessionTimes, setSessionTimes] = useState<number[]>([])
   const [showAlg, setShowAlg] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const savingRef = useRef(false)
+  const pendingResult = useRef<Parameters<typeof db.trainerResults.add>[0] | null>(null)
+  const timedCaseRef = useRef<AlgCase | null>(null)
+  const cubeRef = useRef<TwistyCubeHandle>(null)
+  const recognitionStarted = useRef<number | null>(null)
+  const [promptReady, setPromptReady] = useState(false)
+  const [promptVersion, setPromptVersion] = useState(0)
 
   const results = useLiveQuery(() => db.trainerResults.orderBy('createdAt').reverse().limit(5000).toArray(), [])
   const stats = useMemo(() => statsByCase(results ?? []), [results])
@@ -88,6 +97,11 @@ export default function TrainerPage() {
   useEffect(() => clearScheduled, [])
 
   const advance = useCallback(() => {
+    if (savingRef.current || pendingResult.current) return
+    recognitionStarted.current = null
+    setSaveError(null)
+    setPromptReady(false)
+    setPromptVersion((v) => v + 1)
     const p = poolRef.current
     if (p.length === 0) {
       setCurrent(null)
@@ -97,11 +111,54 @@ export default function TrainerPage() {
     const next = pickWeighted(p, statsRef.current, currentRef.current?.id) ?? p[0]
     setCurrent(next)
     setChoices(buildChoices(next, p, casesOfSet(next.set)))
+    answerRef.current = null
     setAnswer(null)
   }, [])
 
+  useEffect(() => {
+    recognitionStarted.current = null
+    setPromptReady(false)
+    if (mode !== 'recognition' || !current) return
+    let cancelled = false
+    let frame = 0
+    const hasSvg = (root: Element | ShadowRoot): boolean => {
+      if (root instanceof Element && root.shadowRoot && hasSvg(root.shadowRoot)) return true
+      if (root.querySelector('svg')) return true
+      return Array.from(root.querySelectorAll('*')).some((el) => el.shadowRoot && hasSvg(el.shadowRoot))
+    }
+    const waitForPrompt = async () => {
+      const player = cubeRef.current?.player
+      if (!player) return
+      try {
+        await player.experimentalModel.legacyPosition.get()
+        if (cancelled) return
+        const check = () => {
+          if (cancelled) return
+          if (!hasSvg(player)) {
+            frame = requestAnimationFrame(check)
+            return
+          }
+          frame = requestAnimationFrame(() => {
+            if (cancelled) return
+            recognitionStarted.current = performance.now()
+            setPromptReady(true)
+          })
+        }
+        frame = requestAnimationFrame(check)
+      } catch {
+        if (!cancelled) setSaveError('Could not load the case prompt. Choose Next case to retry.')
+      }
+    }
+    void waitForPrompt()
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [current, mode, promptVersion])
+
   // Danh sách case thay đổi: giữ case hiện tại nếu vẫn còn trong phạm vi
   useEffect(() => {
+    if (timedCaseRef.current || savingRef.current || pendingResult.current) return
     if (pool.length === 0) {
       setCurrent(null)
       setChoices([])
@@ -117,9 +174,20 @@ export default function TrainerPage() {
   const timer = useTimer({
     inspection: false,
     holdTime: settings.holdTime,
-    enabled: mode === 'timed' && !!current && !modalOpen,
+    enabled: mode === 'timed' && !!current && !modalOpen && !saving && !saveError,
     onFinish: (time) => finishTimedRef.current(time),
   })
+
+  const timerActive = timer.phase !== 'idle' && timer.phase !== 'stopped'
+  const controlsLocked = timerActive || saving || !!pendingResult.current
+  useEffect(() => {
+    if (timerActive) {
+      timedCaseRef.current ??= currentRef.current
+      clearScheduled()
+    } else if (!savingRef.current && !pendingResult.current) {
+      timedCaseRef.current = null
+    }
+  }, [timerActive])
 
   // Reset khi đổi bộ / chế độ / case luyện riêng
   useEffect(() => {
@@ -131,28 +199,50 @@ export default function TrainerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setId, mode, focusId])
 
-  finishTimedRef.current = (time: number) => {
-    const c = currentRef.current
-    if (!c) return
-    setLastResult(time)
-    setSessionTimes((prev) => [...prev, time].slice(-200))
-    void db.trainerResults.add({ id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'timed' })
-    timer.cancel()
-    schedule(() => advance(), 250)
+  const saveResult = async () => {
+    const result = pendingResult.current
+    if (!result || savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await db.trainerResults.add(result)
+      pendingResult.current = null
+      timedCaseRef.current = null
+      if (result.mode === 'timed') {
+        setLastResult(result.time)
+        setSessionTimes((prev) => [...prev, result.time].slice(-200))
+      }
+      schedule(() => advance(), result.mode === 'timed' ? 250 : result.correct ? 550 : 1500)
+    } catch {
+      setSaveError('Could not save this attempt. Retry before continuing.')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
 
-  const answerRecognition = useCallback(
-    (choice: AlgCase) => {
-      const c = currentRef.current
-      if (!c || answerRef.current) return
-      const correct = choice.id === c.id
-      answerRef.current = choice.id
-      setAnswer(choice.id)
-      void db.trainerResults.add({ id: uid(), caseId: c.id, time: 0, createdAt: Date.now(), mode: 'recognition', correct })
-      schedule(() => advance(), correct ? 550 : 1500)
-    },
-    [advance],
-  )
+  finishTimedRef.current = (time: number) => {
+    const c = timedCaseRef.current ?? currentRef.current
+    if (!c || savingRef.current || pendingResult.current || time <= 0) return
+    pendingResult.current = { id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'timed' }
+    timer.cancel()
+    void saveResult()
+  }
+
+  const answerRecognition = (choice: AlgCase) => {
+    const c = currentRef.current
+    const started = recognitionStarted.current
+    if (!c || started === null || answerRef.current || savingRef.current || pendingResult.current) return
+    const correct = choice.id === c.id
+    const time = performance.now() - started
+    answerRef.current = choice.id
+    setAnswer(choice.id)
+    pendingResult.current = { id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'recognition', correct }
+    void saveResult()
+  }
+
+  const answerFromKeyboard = useEffectEvent((choice: AlgCase) => answerRecognition(choice))
 
   // Phím 1–4 chọn đáp án khi luyện nhận diện
   useEffect(() => {
@@ -163,12 +253,12 @@ export default function TrainerPage() {
       const n = Number(e.key)
       if (n >= 1 && n <= choices.length) {
         e.preventDefault()
-        answerRecognition(choices[n - 1])
+        answerFromKeyboard(choices[n - 1])
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, current, choices, answerRecognition, modalOpen])
+  }, [mode, current, choices, modalOpen])
 
   const chosenAlg = (c: AlgCase) => {
     const p = progressMap.get(c.id)
@@ -210,7 +300,7 @@ export default function TrainerPage() {
         {focusCase && (
           <span className="chip flex items-center gap-2 bg-indigo-600 text-white">
             Training: {focusCase.name}
-            <button onClick={() => setParams({})} aria-label="Clear case filter" className="icon-action font-bold [--action-fg:white] [--action-hover-fg:white]">
+            <button disabled={controlsLocked} onClick={() => setParams({})} aria-label="Clear case filter" className="icon-action font-bold [--action-fg:white] [--action-hover-fg:white]">
               ✕
             </button>
           </span>
@@ -222,17 +312,17 @@ export default function TrainerPage() {
         {SET_IDS.map((id) => (
           <button
             key={id}
-            disabled={!!focusCase}
+            disabled={!!focusCase || controlsLocked}
             onClick={() => setSetId(id)}
             className={`chip ${setId === id ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'} disabled:opacity-50`}
           >
             {id.toUpperCase()}
           </button>
         ))}
-        <NavbarDropdown label="Case group" value={group} disabled={!!focusCase} onChange={setGroup}
+        <NavbarDropdown label="Case group" value={group} disabled={!!focusCase || controlsLocked} onChange={setGroup}
           options={[{ value: 'all', label: `All groups (${setCases.length})` }, ...groupsOfSet(setId).map((g) => ({ value: g.id, label: g.name }))]} />
         <label className={`flex items-center gap-1 text-sm ${focusCase ? 'opacity-50' : ''}`}>
-          <Switch checked={onlyUnlearned} disabled={!!focusCase} onCheckedChange={setOnlyUnlearned} />
+          <Switch checked={onlyUnlearned} disabled={!!focusCase || controlsLocked} onCheckedChange={setOnlyUnlearned} />
           Only unlearned cases
         </label>
         <div className="ml-auto flex items-center gap-1">
@@ -240,6 +330,7 @@ export default function TrainerPage() {
           {(Object.keys(MODE_LABEL) as TrainerMode[]).map((m) => (
             <button
               key={m}
+              disabled={controlsLocked}
               onClick={() => setMode(m)}
               className={`chip ${mode === m ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
             >
@@ -251,6 +342,8 @@ export default function TrainerPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-start">
         <section className="card space-y-3">
+          {saving && <p role="status">Saving attempt…</p>}
+          {saveError && <div role="alert"><p>{saveError}</p>{pendingResult.current && <button disabled={saving} onClick={() => void saveResult()}>Retry save</button>}</div>}
           {!current ? (
             <div className="py-16 text-center text-slate-500">
               <p>No cases match the current filters.</p>
@@ -268,6 +361,8 @@ export default function TrainerPage() {
             <>
               <div className="mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
                 <TwistyCube
+                  key={`${current.id}/${promptVersion}/${mode}`}
+                  ref={cubeRef}
                   alg=""
                   setupAlg={current.setup ?? ''}
                   setupAnchor="end"
@@ -287,12 +382,13 @@ export default function TrainerPage() {
                     ? answer === current.id
                       ? 'Correct!'
                       : `Wrong — answer: ${current.name}`
-                    : 'Which case is this?'}
+                    : promptReady ? 'Which case is this?' : 'Loading case…'}
                 </p>
               )}
 
               {mode === 'timed' ? (
                 <>
+                  <p className="text-center text-xs text-slate-500">Self-reported physical cube time. Moves and solve correctness are not verified.</p>
                   <div
                     className="no-select flex cursor-pointer flex-col items-center gap-2 py-2"
                     onTouchStart={(e) => {
@@ -317,7 +413,7 @@ export default function TrainerPage() {
                   </div>
                   {sessionTimes.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-2 text-sm">
-                      <span className="chip bg-slate-100 dark:bg-slate-800">{sessionTimes.length} solves</span>
+                      <span className="chip bg-slate-100 dark:bg-slate-800">{sessionTimes.length} self-reported attempts</span>
                       <span className="chip bg-slate-100 dark:bg-slate-800">Avg {formatTime(sessionMean, settings.precision)}</span>
                       <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                         Best {formatTime(sessionBest, settings.precision)}
@@ -327,6 +423,7 @@ export default function TrainerPage() {
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       className="btn-ghost"
+                      disabled={controlsLocked}
                       onClick={() => {
                         clearScheduled()
                         advance()
@@ -363,7 +460,7 @@ export default function TrainerPage() {
                       return (
                         <button
                           key={c.id}
-                          disabled={!!answer}
+                          disabled={!!answer || !promptReady || saving}
                           onClick={() => answerRecognition(c)}
                           className={`rounded-lg border p-2 text-left transition-colors ${cls}`}
                         >
@@ -376,6 +473,7 @@ export default function TrainerPage() {
                   <div className="flex justify-center gap-2">
                     <button
                       className="btn-ghost"
+                      disabled={controlsLocked}
                       onClick={() => {
                         clearScheduled()
                         advance()

@@ -19,6 +19,7 @@ export interface CaseStat {
 export function statsByCase(results: TrainerResult[]): Map<string, CaseStat> {
   const acc = new Map<string, { attempts: number; timed: number; recognition: number; correct: number; best: number; sum: number }>()
   for (const r of results) {
+    if (r.mode !== 'recognition' && (!Number.isFinite(r.time) || r.time <= 0)) continue
     const a = acc.get(r.caseId) ?? { attempts: 0, timed: 0, recognition: 0, correct: 0, best: Infinity, sum: 0 }
     a.attempts++
     if (r.mode === 'recognition') {

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { AlgProgress, Session, Solve, TrainerResult } from '../lib/types'
+import type { AcademyAssessment, AcademyProgress, AlgProgress, Session, Solve, TrainerResult } from '../lib/types'
 import type { EventId } from '../lib/events'
 
 export const db = new Dexie('all-in-rubik') as Dexie & {
@@ -7,6 +7,8 @@ export const db = new Dexie('all-in-rubik') as Dexie & {
   solves: EntityTable<Solve, 'id'>
   algProgress: EntityTable<AlgProgress, 'caseId'>
   trainerResults: EntityTable<TrainerResult, 'id'>
+  academyProgress: EntityTable<AcademyProgress, 'lessonId'>
+  academyAssessments: EntityTable<AcademyAssessment, 'id'>
 }
 
 db.version(1).stores({
@@ -14,6 +16,11 @@ db.version(1).stores({
   solves: 'id, sessionId, [sessionId+createdAt], createdAt',
   algProgress: 'caseId, status',
   trainerResults: 'id, caseId, createdAt',
+})
+
+db.version(2).stores({
+  academyProgress: 'lessonId, status, updatedAt',
+  academyAssessments: 'id, lessonId, createdAt',
 })
 
 export const uid = () => crypto.randomUUID()

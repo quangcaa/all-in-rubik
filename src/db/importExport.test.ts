@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, exportPreferences, useSettings } from '../store/settings'
 import { exportAll, importFile } from './importExport'
+import { FOUNDATION } from '../features/learn/curriculum'
 
 const mocks = vi.hoisted(() => {
   const table = () => ({ toArray: vi.fn(async () => []), clear: vi.fn(), bulkPut: vi.fn() })
-  return { sessions: table(), solves: table(), algProgress: table(), trainerResults: table(), transaction: vi.fn(async (_mode, _tables, callback: () => Promise<void>) => callback()) }
+  return { sessions: table(), solves: table(), algProgress: table(), trainerResults: table(), academyProgress: table(), academyAssessments: table(), transaction: vi.fn(async (_mode, _tables, callback: () => Promise<unknown>) => callback()) }
 })
 vi.mock('./db', () => ({ db: mocks, uid: () => 'new-id' }))
 beforeEach(() => {
@@ -13,11 +14,71 @@ beforeEach(() => {
 })
 const backup = (version = 1) => ({ app: 'all-in-rubik', version, sessions: [], solves: [], algProgress: [], trainerResults: [] })
 
+describe('Academy backup v3', () => {
+  const progress = { lessonId: 'pieces', contentVersion: 1, status: 'passed', answers: { edge: 1, layer: 1 }, updatedAt: 10 }
+  const assessment = { id: 'a1', lessonId: 'pieces', contentVersion: 1, answers: { edge: 1, layer: 1 }, score: 2, total: 2, passed: true, createdAt: 10 }
+  it('exports and restores Academy records alongside legacy tables', async () => {
+    mocks.academyProgress.toArray.mockResolvedValueOnce([progress] as never[])
+    mocks.academyAssessments.toArray.mockResolvedValueOnce([assessment] as never[])
+    const exported = await exportAll()
+    expect(exported.academyProgress).toEqual([progress])
+    expect(exported.academyAssessments).toEqual([assessment])
+    await importFile(JSON.stringify(exported), 'replace')
+    expect(mocks.academyProgress.clear).toHaveBeenCalledOnce()
+    expect(mocks.academyProgress.bulkPut).toHaveBeenCalledWith([progress])
+    expect(mocks.academyAssessments.bulkPut).toHaveBeenCalledWith([assessment])
+  })
+  it('restores an exported v1 history after a lesson update, alongside retired IDs', async () => {
+    const retiredProgress = { ...progress, lessonId: 'retired-lesson', answers: { retiredQuestion: 4 } }
+    const retiredAssessment = { ...assessment, id: 'retired-attempt', lessonId: 'retired-lesson', answers: { retiredQuestion: 4 }, score: 1, total: 1 }
+    mocks.academyProgress.toArray.mockResolvedValueOnce([progress, retiredProgress] as never[])
+    mocks.academyAssessments.toArray.mockResolvedValueOnce([assessment, retiredAssessment] as never[])
+    const exported = await exportAll()
+    const lesson = FOUNDATION[0]!
+    const version = lesson.version
+    try {
+      lesson.version = 2
+      for (const mode of ['merge', 'replace'] as const) {
+        await importFile(JSON.stringify(exported), mode)
+        expect(mocks.academyProgress.bulkPut).toHaveBeenLastCalledWith([progress, retiredProgress])
+        expect(mocks.academyAssessments.bulkPut).toHaveBeenLastCalledWith([assessment, retiredAssessment])
+      }
+    } finally {
+      lesson.version = version
+    }
+  })
+  it.each([
+    { academyProgress: [{ ...progress, lessonId: 'retired-lesson', answers: { q: -1 } }], academyAssessments: [] },
+    { academyProgress: [{ ...progress, contentVersion: 2, updatedAt: -1 }], academyAssessments: [] },
+    { academyProgress: [], academyAssessments: [{ ...assessment, lessonId: 'retired-lesson', passed: 'true' }] },
+    { academyProgress: [], academyAssessments: [{ ...assessment, contentVersion: 2, score: 3 }] },
+    { academyProgress: [{ ...progress, answers: {} }], academyAssessments: [] },
+    { academyProgress: [progress, progress], academyAssessments: [] },
+    { academyProgress: [], academyAssessments: [{ ...assessment, score: 0 }] },
+    { academyProgress: [], academyAssessments: null },
+    {},
+  ])('rejects malformed v3 before replace touches any data', async (tables) => {
+    await expect(importFile(JSON.stringify({ ...backup(3), ...tables }), 'replace')).rejects.toThrow()
+    expect(mocks.transaction).not.toHaveBeenCalled()
+    expect(mocks.sessions.clear).not.toHaveBeenCalled()
+    expect(mocks.academyProgress.clear).not.toHaveBeenCalled()
+  })
+  it('keeps Academy records when merging old backups, clears them for a full replace', async () => {
+    await importFile(JSON.stringify(backup(1)), 'merge')
+    expect(mocks.academyProgress.clear).not.toHaveBeenCalled()
+    await importFile(JSON.stringify(backup(2)), 'replace')
+    expect(mocks.academyProgress.clear).toHaveBeenCalledOnce()
+    expect(mocks.academyAssessments.clear).toHaveBeenCalledOnce()
+  })
+})
+
 describe('backup preferences compatibility', () => {
-  it('exports v2 preferences without selected session or methods', async () => {
+  it('exports v3 preferences without selected session or methods', async () => {
     useSettings.getState().set('theme', 'system')
     const result = await exportAll()
-    expect(result.version).toBe(2)
+    expect(result.version).toBe(3)
+    expect(result.academyProgress).toEqual([])
+    expect(result.academyAssessments).toEqual([])
     expect(result.preferences?.preferences.theme).toBe('system')
     expect(result.preferences?.preferences).not.toHaveProperty('currentSessionId')
     expect(result.preferences?.preferences).not.toHaveProperty('set')

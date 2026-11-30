@@ -47,3 +47,22 @@ export interface TrainerResult {
   correct?: boolean
   mode: 'timed' | 'recognition'
 }
+
+export interface AcademyProgress {
+  lessonId: string
+  contentVersion: number
+  status: 'learning' | 'passed'
+  answers: Record<string, number>
+  updatedAt: number
+}
+
+export interface AcademyAssessment {
+  id: string
+  lessonId: string
+  contentVersion: number
+  answers: Record<string, number>
+  score: number
+  total: number
+  passed: boolean
+  createdAt: number
+}

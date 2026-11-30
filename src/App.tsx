@@ -8,6 +8,9 @@ import { useSettings } from './store/settings'
 const TimerPage = lazy(() => import('./features/timer/TimerPage'))
 const StatsPage = lazy(() => import('./features/stats/StatsPage'))
 const LearnHome = lazy(() => import('./features/learn/LearnHome'))
+const AcademyLessonPage = lazy(() => import('./features/learn/AcademyLessonPage'))
+const AcademyRoadmapPage = lazy(() => import('./features/learn/AcademyRoadmapPage'))
+const AcademyMethodsPage = lazy(() => import('./features/learn/AcademyMethodsPage'))
 const NotationPage = lazy(() => import('./features/learn/notation/NotationPage'))
 const BeginnerPage = lazy(() => import('./features/learn/beginner/BeginnerPage'))
 const AlgSetPage = lazy(() => import('./features/learn/cfop/AlgSetPage'))
@@ -51,6 +54,9 @@ export default function App() {
           <Route path="/" element={<TimerPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/learn" element={<LearnHome />} />
+          <Route path="/learn/roadmap" element={<AcademyRoadmapPage />} />
+          <Route path="/learn/methods" element={<AcademyMethodsPage />} />
+          <Route path="/learn/lesson/:lessonId" element={<AcademyLessonPage />} />
           <Route path="/learn/notation" element={<NotationPage />} />
           <Route path="/learn/beginner" element={<BeginnerPage />} />
           <Route path="/learn/:set" element={<AlgSetPage />} />
