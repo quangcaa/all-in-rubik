@@ -3,10 +3,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FOUNDATION } from './curriculum'
+import { CFOP_STARTER, FOUNDATION } from './curriculum'
 import AcademyLessonPage from './AcademyLessonPage'
 import LearnHome from './LearnHome'
 import AcademyMethodsPage from './AcademyMethodsPage'
+import AcademyRoadmapPage from './AcademyRoadmapPage'
 
 const storage = vi.hoisted(() => {
   const progress = new Map<string, unknown>()
@@ -65,6 +66,96 @@ describe('Academy learning flow', () => {
     await mountLesson('preservation')
     expect(container.textContent).toContain('Vẫn có thể đọc')
     expect(container.querySelectorAll('fieldset')).toHaveLength(2)
+  })
+  it.each(CFOP_STARTER)('reads $id freely, grades and restores CFOP draft/results on remount', async (lesson) => {
+    await mountLesson(lesson.id)
+    expect(container.textContent).toContain(`CFOP khởi đầu · Bài ${CFOP_STARTER.indexOf(lesson) + 1} / 3`)
+    expect(container.textContent).toContain('Vẫn có thể đọc')
+    expect(container.textContent).not.toContain('Optional cube exercise')
+    expect(container.querySelector('button[type="submit"]')?.hasAttribute('disabled')).toBe(true)
+    const first = lesson.questions[0]!
+    await answer(first.id, (first.correct + 1) % first.options.length)
+    for (const q of lesson.questions.slice(1)) await answer(q.id, q.correct)
+    await submit()
+    expect(container.textContent).toContain('Chưa đạt')
+    expect(container.textContent).toContain(first.explanation)
+    await answer(first.id, first.correct)
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await mountLesson(lesson.id)
+    expect(container.querySelectorAll<HTMLInputElement>(`input[name="${first.id}"]`)[first.correct]?.checked).toBe(true)
+    await submit()
+    expect(storage.progress.get(lesson.id)).toMatchObject({ status: 'passed', contentVersion: 1 })
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await mountLesson(lesson.id)
+    expect(container.textContent).toContain('Đã đạt kiểm tra kiến thức')
+    const nextLink = [...container.querySelectorAll('a')].find((a) => a.textContent?.startsWith('Bài tiếp:'))
+    const next = CFOP_STARTER[CFOP_STARTER.indexOf(lesson) + 1]
+    expect(nextLink?.getAttribute('href')).toBe(next ? `/learn/lesson/${next.id}` : undefined)
+    if (!next) expect([...container.querySelectorAll('a')].find((a) => a.textContent?.startsWith('Cuối nhóm'))?.getAttribute('href')).toBe('/learn/methods')
+  })
+  it('connects Foundation to Cross and resolves cross-group prerequisites on the roadmap', async () => {
+    await mountLesson('preservation')
+    expect([...container.querySelectorAll('a')].find((a) => a.textContent?.startsWith('Bài tiếp:'))?.getAttribute('href')).toBe('/learn/lesson/cfop-cross')
+    await act(async () => root.render(<MemoryRouter><AcademyRoadmapPage /></MemoryRouter>))
+    expect(container.querySelectorAll('.academy-roadmap-node')).toHaveLength(7)
+    const cross = container.querySelectorAll('.academy-roadmap-node')[4]!
+    expect(cross.textContent).toContain(FOUNDATION[3]!.title)
+    expect(cross.querySelector('a[href="/learn/lesson/preservation"]')).not.toBeNull()
+  })
+  it('discovers/resumes CFOP with separate counts and resolves recent CFOP assessments', async () => {
+    for (const lesson of FOUNDATION) storage.progress.set(lesson.id, { lessonId: lesson.id, contentVersion: 1, status: 'passed', answers: {}, updatedAt: 1 })
+    const lesson = CFOP_STARTER[1]!
+    storage.progress.set(lesson.id, { lessonId: lesson.id, contentVersion: 1, status: 'learning', answers: {}, updatedAt: 10 })
+    storage.assessments.set('recent', { id: 'recent', lessonId: lesson.id, contentVersion: 1, answers: {}, score: 0, total: 4, passed: false, createdAt: 10 })
+    await act(async () => root.render(<MemoryRouter><LearnHome /></MemoryRouter>))
+    expect([...container.querySelectorAll('a')].find((a) => a.textContent?.includes('Vào bài học'))?.getAttribute('href')).toBe(`/learn/lesson/${lesson.id}`)
+    expect(container.querySelector('progress[aria-label="Bài Foundation đạt kiểm tra"]')?.getAttribute('max')).toBe('4')
+    expect(container.querySelector('progress[aria-label="Bài Foundation đạt kiểm tra"]')?.getAttribute('value')).toBe('4')
+    expect(container.querySelector('progress[aria-label="Bài CFOP khởi đầu đạt kiểm tra"]')?.getAttribute('max')).toBe('3')
+    expect(container.querySelector('.border-t li a')?.textContent).toBe(lesson.title)
+    for (const l of CFOP_STARTER) expect(container.querySelector(`a[href="/learn/lesson/${l.id}"]`)).not.toBeNull()
+    await act(async () => root.render(<MemoryRouter><AcademyMethodsPage /></MemoryRouter>))
+    for (const l of CFOP_STARTER) expect(container.querySelector(`a[href="/learn/lesson/${l.id}"]`)).not.toBeNull()
+    expect([...container.querySelectorAll('a[href="/learn/f2l"]')].some((a) => a.textContent?.includes('Thư viện'))).toBe(true)
+  })
+  it.each([
+    { label: 'Phiên bản cũ', lessonId: FOUNDATION[0]!.id, contentVersion: FOUNDATION[0]!.version - 1 },
+    { label: 'Phiên bản mới hơn chương trình hiện tại', lessonId: CFOP_STARTER[0]!.id, contentVersion: CFOP_STARTER[0]!.version + 1 },
+    { label: 'Bài không còn trong chương trình hiện tại', lessonId: 'retired-lesson', contentVersion: 7 },
+  ])('distinguishes $label from current Foundation/CFOP assessments without changing completion', async (other) => {
+    for (const lesson of [...FOUNDATION, ...CFOP_STARTER]) storage.progress.set(lesson.id, { lessonId: lesson.id, contentVersion: lesson.version, status: 'passed', answers: {}, updatedAt: 1 })
+    const records = [
+      { id: 'foundation-current', lessonId: FOUNDATION[0]!.id, contentVersion: FOUNDATION[0]!.version, passed: true, createdAt: 10 },
+      { id: 'cfop-current', lessonId: CFOP_STARTER[0]!.id, contentVersion: CFOP_STARTER[0]!.version, passed: false, createdAt: 20 },
+      { id: 'other', lessonId: other.lessonId, contentVersion: other.contentVersion, passed: true, createdAt: 30 },
+    ].map((record) => ({ ...record, answers: {}, score: record.passed ? 4 : 0, total: 4 }))
+    for (const record of records) storage.assessments.set(record.id, record)
+    const savedProgress = structuredClone([...storage.progress.values()])
+    await act(async () => root.render(<MemoryRouter><LearnHome /></MemoryRouter>))
+    const rows = [...container.querySelectorAll('.border-t li')]
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.textContent).toContain(`Phiên bản ${other.contentVersion} · ${other.label}`)
+    expect(rows[0]!.textContent).toContain('Kết quả đã lưu: Đạt kiểm tra')
+    expect(rows[0]!.textContent).toContain('Không tính hoàn thành nội dung hiện tại')
+    expect(rows[0]!.querySelector('a')).toBeNull()
+    if (other.lessonId === 'retired-lesson') expect(rows[0]!.textContent).toContain(other.lessonId)
+    for (const [index, lesson, result] of [[1, CFOP_STARTER[0]!, 'Cần học lại'], [2, FOUNDATION[0]!, 'Đạt kiểm tra']] as const) {
+      expect(rows[index]!.querySelector('a')?.getAttribute('href')).toBe(`/learn/lesson/${lesson.id}`)
+      expect(rows[index]!.textContent).toContain(`Phiên bản ${lesson.version} · Nội dung hiện tại`)
+      expect(rows[index]!.textContent).toContain(result)
+      expect(rows[index]!.textContent).not.toContain('Không tính hoàn thành')
+    }
+    for (const [group, count] of [['Foundation', 4], ['CFOP khởi đầu', 3]] as const) {
+      const progress = container.querySelector(`progress[aria-label="Bài ${group} đạt kiểm tra"]`)
+      expect(progress?.getAttribute('value')).toBe(String(count))
+      expect(progress?.getAttribute('max')).toBe(String(count))
+    }
+    expect([...storage.assessments.values()]).toEqual(records)
+    expect([...storage.progress.values()]).toEqual(savedProgress)
+    expect(storage.academyProgress.put).not.toHaveBeenCalled()
+    expect(storage.academyAssessments.add).not.toHaveBeenCalled()
   })
   it('shows storage write errors without a false pass and allows retry', async () => {
     await mountLesson('pieces')

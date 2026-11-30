@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, exportPreferences, useSettings } from '../store/settings'
 import { exportAll, importFile } from './importExport'
-import { FOUNDATION } from '../features/learn/curriculum'
+import { CFOP_STARTER, FOUNDATION } from '../features/learn/curriculum'
 
 const mocks = vi.hoisted(() => {
   const table = () => ({ toArray: vi.fn(async () => []), clear: vi.fn(), bulkPut: vi.fn() })
@@ -62,6 +62,39 @@ describe('Academy backup v3', () => {
     expect(mocks.transaction).not.toHaveBeenCalled()
     expect(mocks.sessions.clear).not.toHaveBeenCalled()
     expect(mocks.academyProgress.clear).not.toHaveBeenCalled()
+  })
+  it('roundtrips mixed Foundation, current CFOP, historical/future CFOP and retired records', async () => {
+    const current = CFOP_STARTER.map((l) => ({ ...progress, lessonId: l.id, answers: Object.fromEntries(l.questions.map((q) => [q.id, q.correct])) }))
+    const currentAttempts = current.map((p, i) => ({ ...assessment, id: `cfop-${i}`, lessonId: p.lessonId, answers: p.answers, score: 4, total: 4 }))
+    const history = [
+      { ...progress, lessonId: 'cfop-cross', contentVersion: 2, answers: { futureQuestion: 9 } },
+      { ...progress, lessonId: 'retired-cfop', answers: { old: 2 } },
+    ]
+    const historyAttempts = [1, 2].map((version) => ({ ...assessment, id: `history-${version}`, lessonId: 'cfop-cross', contentVersion: version === 1 ? 2 : 3, answers: { historical: 9 }, score: 1, total: 1 }))
+    const records = [progress, ...current.filter((p) => p.lessonId !== 'cfop-cross'), ...history]
+    mocks.academyProgress.toArray.mockResolvedValueOnce(records as never[])
+    mocks.academyAssessments.toArray.mockResolvedValueOnce([assessment, ...currentAttempts, ...historyAttempts] as never[])
+    const exported = await exportAll()
+    for (const mode of ['merge', 'replace'] as const) {
+      await importFile(JSON.stringify(exported), mode)
+      expect(mocks.academyProgress.bulkPut).toHaveBeenLastCalledWith(records)
+      expect(mocks.academyAssessments.bulkPut).toHaveBeenLastCalledWith([assessment, ...currentAttempts, ...historyAttempts])
+    }
+  })
+  it.each(CFOP_STARTER)('rejects invalid current $id answers/grades before destructive clear', async (lesson) => {
+    const answers = Object.fromEntries(lesson.questions.map((q) => [q.id, q.correct]))
+    const p = { ...progress, lessonId: lesson.id, answers }
+    const a = { ...assessment, lessonId: lesson.id, answers, score: 4, total: 4 }
+    for (const tables of [
+      { academyProgress: [{ ...p, answers: { invented: 0 } }], academyAssessments: [] },
+      { academyProgress: [{ ...p, answers: { ...answers, [lesson.questions[0]!.id]: 99 } }], academyAssessments: [] },
+      { academyProgress: [p], academyAssessments: [{ ...a, score: 0 }] },
+      { academyProgress: [{ ...p, answers: {} }], academyAssessments: [] },
+    ]) {
+      await expect(importFile(JSON.stringify({ ...backup(3), ...tables }), 'replace')).rejects.toThrow()
+      expect(mocks.transaction).not.toHaveBeenCalled()
+      for (const table of [mocks.sessions, mocks.solves, mocks.algProgress, mocks.trainerResults, mocks.academyProgress, mocks.academyAssessments]) expect(table.clear).not.toHaveBeenCalled()
+    }
   })
   it('keeps Academy records when merging old backups, clears them for a full replace', async () => {
     await importFile(JSON.stringify(backup(1)), 'merge')

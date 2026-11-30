@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOUNDATION, gradeLesson, isPassed, lessonById, recommendLesson } from './curriculum'
+import { ACADEMY_GROUPS, ACADEMY_LESSONS, CFOP_STARTER, FOUNDATION, gradeLesson, isPassed, lessonById, recommendLesson } from './curriculum'
 import { validateAcademyBackup } from './academyValidation'
 import type { AcademyProgress } from '../../lib/types'
 
@@ -9,7 +9,11 @@ const passed: AcademyProgress = { lessonId: lesson.id, contentVersion: 1, answer
 
 describe('Foundation curriculum', () => {
   it('has stable unique IDs, valid questions, existing prerequisites and an acyclic graph', () => {
-    expect(new Set(FOUNDATION.map((l) => l.id)).size).toBe(FOUNDATION.length)
+    expect(FOUNDATION.map((l) => [l.id, l.version])).toEqual([['pieces', 1], ['notation', 1], ['inverse', 1], ['preservation', 1]])
+    expect(CFOP_STARTER.map((l) => [l.id, l.version])).toEqual([['cfop-cross', 1], ['cfop-f2l-pairs', 1], ['cfop-f2l-intuitive', 1]])
+    expect(CFOP_STARTER.map((l) => l.prerequisites)).toEqual([['preservation'], ['cfop-cross'], ['cfop-f2l-pairs']])
+    expect(ACADEMY_GROUPS.flatMap((g) => g.lessons)).toEqual(ACADEMY_LESSONS)
+    expect(new Set(ACADEMY_LESSONS.map((l) => l.id)).size).toBe(7)
     const visited = new Set<string>()
     const active = new Set<string>()
     const visit = (id: string) => {
@@ -22,11 +26,26 @@ describe('Foundation curriculum', () => {
       active.delete(id)
       visited.add(id)
     }
-    for (const l of FOUNDATION) {
+    for (const l of ACADEMY_LESSONS) {
       visit(l.id)
       expect(l.questions.length).toBeGreaterThan(0)
       expect(new Set(l.questions.map((q) => q.id)).size).toBe(l.questions.length)
       for (const q of l.questions) expect(q.correct >= 0 && q.correct < q.options.length).toBe(true)
+    }
+  })
+  it('recommends Cross after Foundation and resumes current CFOP drafts without blocking free reading', () => {
+    const foundationPassed: AcademyProgress[] = FOUNDATION.map((l) => ({ lessonId: l.id, contentVersion: l.version, status: 'passed', answers: Object.fromEntries(l.questions.map((q) => [q.id, q.correct])), updatedAt: 1 }))
+    expect(recommendLesson(foundationPassed)?.id).toBe('cfop-cross')
+    expect(recommendLesson([{ ...passed, lessonId: 'cfop-f2l-intuitive', status: 'learning', answers: {}, updatedAt: 9 }])?.id).toBe('cfop-f2l-intuitive')
+    const allPassed: AcademyProgress[] = ACADEMY_LESSONS.map((l) => ({ ...passed, lessonId: l.id }))
+    expect(recommendLesson(allPassed)).toBeUndefined()
+    expect(FOUNDATION.filter((l) => isPassed(l, allPassed.find((p) => p.lessonId === l.id)))).toHaveLength(4)
+    for (const l of CFOP_STARTER) {
+      expect(l.questions.length).toBeGreaterThanOrEqual(3)
+      expect(l.questions.length).toBeLessThanOrEqual(4)
+      expect(l.practice).not.toBe(true)
+      expect(gradeLesson(l, {}).passed).toBe(false)
+      expect(gradeLesson(l, Object.fromEntries(l.questions.map((q) => [q.id, q.correct]))).passed).toBe(true)
     }
   })
   it('does not count historic, future or retired progress toward current completion', () => {

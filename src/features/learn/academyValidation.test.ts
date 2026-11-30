@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validateAcademyBackup } from './academyValidation'
-import { FOUNDATION } from './curriculum'
+import { CFOP_STARTER, FOUNDATION } from './curriculum'
 
 const progress = { lessonId: 'pieces', contentVersion: 1, status: 'passed', answers: { oldQuestion: 4 }, updatedAt: 10 }
 const assessment = { id: 'historic', lessonId: 'pieces', contentVersion: 1, answers: { oldQuestion: 4 }, score: 1, total: 1, passed: true, createdAt: 10 }
@@ -15,6 +15,15 @@ describe('Academy historical backup validation', () => {
     } finally {
       lesson.version = version
     }
+  })
+  it.each(CFOP_STARTER)('preserves historical CFOP v1 after $id updates without regrading', (lesson) => {
+    const version = lesson.version
+    const p = { ...progress, lessonId: lesson.id }
+    const a = { ...assessment, lessonId: lesson.id }
+    try {
+      lesson.version = 2
+      expect(validateAcademyBackup([p], [a])).toEqual({ progress: [p], assessments: [a] })
+    } finally { lesson.version = version }
   })
   it.each([
     { lessonId: 'retired-lesson', contentVersion: 1 },
