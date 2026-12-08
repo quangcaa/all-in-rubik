@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { confirmDialog } from '../../components/dialogs'
 import { useModalCount } from '../../components/Modal'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
-import { Switch } from '../../components/ui/switch'
 import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
 import { db, uid } from '../../db/db'
 import { formatTime } from '../../lib/format'
@@ -62,18 +61,19 @@ export default function TrainerPage() {
 
   return (
     <div className="trainer-page flex h-full min-h-0 flex-col">
-      <header className="trainer-header flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="mr-auto text-lg font-semibold">Trainer</h1>
-        <span className="text-xs text-[var(--timer-muted)]">{learned}/{setCases.length} learned</span>
-        <button type="button" className="btn-primary disabled:opacity-50" disabled={!pool.length} onClick={() => setSession(pool)}>Train</button>
-        <div className="flex w-full flex-wrap items-center gap-2">
+      <header className="timer-page-header trainer-header" aria-label="Training filters and actions">
+        <div className="timer-brand-slot" aria-hidden="true" />
+        <div className="trainer-header-filters flex min-w-0 items-center gap-2">
           <NavbarDropdown label="Algorithm set" value={setId} onChange={(id) => { setSetId(id as AlgSetId); setGroup('all') }}
             options={SET_IDS.map((id) => ({ value: id, label: id.toUpperCase() }))} />
           <NavbarDropdown label="Case group" value={group} onChange={setGroup}
             options={[{ value: 'all', label: 'All groups' }, ...groupsOfSet(setId).map((option) => ({ value: option.id, label: option.name }))]} />
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--timer-muted)]">
-            <Switch checked={onlyUnlearned} onCheckedChange={setOnlyUnlearned} /> Only unlearned
-          </label>
+          <NavbarDropdown label="Learning status" value={onlyUnlearned ? 'unlearned' : 'all'} onChange={(value) => setOnlyUnlearned(value === 'unlearned')}
+            options={[{ value: 'all', label: 'All statuses' }, { value: 'unlearned', label: 'Unlearned' }]} />
+        </div>
+        <div className="trainer-header-actions flex items-center gap-2">
+          <span className="whitespace-nowrap text-xs text-[var(--timer-muted)]">{learned}/{setCases.length} learned</span>
+          <button type="button" className="btn-primary disabled:opacity-50" disabled={!pool.length} onClick={() => setSession(pool)}>Train</button>
         </div>
       </header>
       <div className="page-scroll trainer-catalog-scroll flex-1">
@@ -173,10 +173,14 @@ function TrainingSession({ cases, stats, progress, onClose }: {
 
   return (
     <div className="trainer-page trainer-session flex h-full min-h-0 flex-col">
-      <header className="trainer-header flex shrink-0 flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-lg font-semibold">Trainer <span className="text-sm font-normal text-[var(--timer-muted)]">/ {current.set.toUpperCase()}</span></h1>
-        <button type="button" className="btn-ghost" disabled={locked || cases.length < 2} onClick={advance}>Next case</button>
-        <button type="button" className="btn-subtle" disabled={locked} onClick={onClose}>Close</button>
+      <header className="timer-page-header trainer-header" aria-label="Training session actions" inert={active}
+        onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+        <div className="timer-brand-slot" aria-hidden="true" />
+        <div className="trainer-header-set text-sm text-[var(--timer-muted)]">{current.set.toUpperCase()}</div>
+        <div className="trainer-header-actions flex items-center gap-2">
+          <button type="button" className="btn-ghost" disabled={locked || cases.length < 2} onClick={advance}>Next case</button>
+          <button type="button" className="btn-subtle" disabled={locked} onClick={onClose}>Close</button>
+        </div>
       </header>
       {saving && <p className="px-4 py-1 text-sm" role="status">Saving attempt…</p>}
       {saveError && <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-sm" role="alert"><p>Could not save this attempt. Retry before continuing.</p><button type="button" className="btn-subtle" onClick={() => void saveResult()}>Retry save</button></div>}

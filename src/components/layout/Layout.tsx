@@ -114,7 +114,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const [navigationOpen, setNavigationOpen] = useState(false)
   const isTimer = location.pathname === '/'
-  const product = isTimer ? 'AIRTimer' : /^\/trainer\/?$/i.test(location.pathname) ? 'AIRTrainer' : 'All In Rubik'
+  const isTrainer = /^\/trainer\/?$/i.test(location.pathname)
+  const product = navigationOpen ? 'All In Rubik' : isTimer ? 'AIRTimer' : isTrainer ? 'AIRTrainer' : 'All In Rubik'
   const navigationHidden = isTimer && (focus || manualFocus)
 
   if (navigationHidden && navigationOpen) setNavigationOpen(false)
@@ -153,7 +154,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
             <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
           </button>
-          <span className="timer-product-brand text-sm font-semibold">{navigationOpen ? 'All In Rubik' : product}</span>
+          <span className="timer-product-brand text-sm font-semibold">{product}</span>
         </div>
         <aside ref={timerNavigation} id="timer-navigation" aria-label="AIR navigation" aria-hidden={!navigationOpen || navigationHidden} inert={!navigationOpen || navigationHidden} className="timer-navigation" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
           <SidebarBody onNavigate={() => { if (window.matchMedia?.('(max-width: 767px)').matches) closeNavigation() }} />

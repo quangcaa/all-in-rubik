@@ -52,6 +52,15 @@ afterEach(async () => {
 })
 
 describe('Trainer catalog and sessions', () => {
+  it('puts the dropdown filters and Train action in the Timer-style header', async () => {
+    await render('/trainer')
+    const header = container.querySelector('header.timer-page-header')!
+    expect(header.querySelector('h1')).toBeNull()
+    expect([...header.querySelectorAll('[role="combobox"]')].map((control) => control.getAttribute('aria-label')))
+      .toEqual(['Algorithm set', 'Case group', 'Learning status'])
+    expect(header.contains(button('Train'))).toBe(true)
+  })
+
   it('opens one case from its card and returns to the catalog', async () => {
     await render('/trainer')
     expect(container.querySelector('[aria-label="Timer"]')).toBeNull()

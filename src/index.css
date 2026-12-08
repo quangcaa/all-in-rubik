@@ -443,6 +443,7 @@ select option {
 .timer-shell-main { min-width: 0; min-height: 0; overflow: hidden; }
 .timer-shell-main-page { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding-top: var(--app-page-header); }
 .timer-shell-main-page > * { flex: 1 1 auto; min-height: 0; }
+.timer-shell-main-page:has(> .trainer-page) { padding-top: 0; }
 /* Learn pages: the sticky LearnNav toolbar stays in the frame while the page scrolls below it. */
 .timer-shell-main-page:has(> .learn-page) { display: block; overflow-y: auto; overscroll-behavior: contain; }
 .page-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
@@ -980,7 +981,21 @@ body:has(.timer-page-focus) { overflow: hidden; }
 .app-shell .card h2 { letter-spacing: -0.02em; }
 .timer-page-header { background: var(--app-surface); border-bottom: 1px solid var(--app-border); gap: 20px; padding: 10px 16px; }
 .cube-desk-panels { margin: 0 var(--app-panel-gap) var(--app-panel-gap); border-radius: var(--app-panel-radius); background: var(--app-surface); }
-.trainer-header { padding: 8px var(--app-page-gutter); background: var(--app-surface); border-bottom: 1px solid var(--app-border); }
+.timer-page-header.trainer-header { flex-wrap: nowrap; gap: 12px; padding-block: 7px; }
+.trainer-header .timer-brand-slot { width: 136px; }
+.trainer-header .trainer-header-filters { flex: 0 1 auto; }
+.trainer-header-actions { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .timer-page-header.trainer-header { gap: 4px 8px; padding-inline: 8px; }
+  .trainer-header > .trainer-header-set { grid-column: 2; grid-row: 1; width: auto; }
+  .trainer-session .trainer-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .trainer-session .trainer-header > .trainer-header-actions { grid-column: 3; }
+}
+@media (max-width: 360px) {
+  .trainer-session .trainer-header { grid-template-columns: auto minmax(0, 1fr); }
+  .trainer-session .trainer-header > .trainer-header-set { grid-column: 1 / -1; grid-row: 2; }
+  .trainer-session .trainer-header > .trainer-header-actions { grid-column: 2; }
+}
 .trainer-catalog-scroll { padding: var(--app-page-inset) var(--app-page-gutter) calc(var(--app-panel-gap) + env(safe-area-inset-bottom)); }
 .trainer-page {
   --timer-bg: var(--app-bg);
