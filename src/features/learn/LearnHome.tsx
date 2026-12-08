@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+
 import { ArrowUpRight, BookOpen, Route, Layers3 } from 'lucide-react'
 import { ALG_SETS, CASES } from '../../data/algs'
 import { Button } from '../../components/ui/button'
@@ -6,7 +7,7 @@ import { LearnNav } from './LearnNav'
 import { useAcademy } from './academyProgress'
 import { CFOP_STARTER, FOUNDATION, isPassed, lessonById, recommendLesson } from './curriculum'
 
-export default function LearnHome() {
+export default function LearnDashboard() {
   const academy = useAcademy()
   const completed = FOUNDATION.filter((l) => isPassed(l, academy.progress.find((p) => p.lessonId === l.id))).length
   const cfopCompleted = CFOP_STARTER.filter((l) => isPassed(l, academy.progress.find((p) => p.lessonId === l.id))).length

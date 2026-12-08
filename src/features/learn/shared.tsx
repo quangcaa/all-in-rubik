@@ -20,13 +20,15 @@ export function useAlgProgressMap(): Map<string, AlgProgress> {
 }
 
 export async function saveAlgProgress(caseId: string, patch: Partial<AlgProgress>): Promise<void> {
-  const existing = await db.algProgress.get(caseId)
-  await db.algProgress.put({
-    caseId,
-    status: existing?.status ?? 'unknown',
-    chosenAlg: existing?.chosenAlg ?? 0,
-    customAlg: existing?.customAlg,
-    ...patch,
+  await db.transaction('rw', db.algProgress, async () => {
+    const existing = await db.algProgress.get(caseId)
+    await db.algProgress.put({
+      caseId,
+      status: existing?.status ?? 'unknown',
+      chosenAlg: existing?.chosenAlg ?? 0,
+      customAlg: existing?.customAlg,
+      ...patch,
+    })
   })
 }
 

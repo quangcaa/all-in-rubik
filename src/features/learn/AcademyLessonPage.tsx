@@ -3,12 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
 import { LessonCubeExercise } from '../../components/cube/LessonCubeExercise'
 import type { AcademyAssessment } from '../../lib/types'
-import { ACADEMY_GROUPS, ACADEMY_LESSONS, CONTENT_SOURCES, isPassed, lessonById, lessonGroup } from './curriculum'
+import { ACADEMY_LESSONS, CONTENT_SOURCES, isPassed, lessonById, lessonGroup } from './curriculum'
 import { assessLesson, saveLessonDraft, useAcademy } from './academyProgress'
 import { LearnNav } from './LearnNav'
+import { VisualLessonPlayer } from './VisualLessonPlayer'
+import { LESSON_VISUALS } from './visualLessons'
 
-export default function AcademyLessonPage() {
-  const { lessonId = '' } = useParams()
+export default function AcademyLessonPage({ initialLessonId }: { initialLessonId?: string } = {}) {
+  const { lessonId = initialLessonId ?? '' } = useParams()
   return <LessonContent key={lessonId} lessonId={lessonId} />
 }
 
@@ -54,9 +56,10 @@ function LessonContent({ lessonId }: { lessonId: string }) {
     <LearnNav />
     <header className="learn-header"><div className="eyebrow">{group.label} · Bài {group.lessons.indexOf(lesson) + 1} / {group.lessons.length}</div><h1 className="learn-title mt-3">{lesson.title}</h1><p className="learn-description mt-3">{lesson.subtitle}</p></header>
     <div className="academy-lesson-layout">
-      <aside className="academy-lesson-sidebar">{ACADEMY_GROUPS.map((section) => <section key={section.id}><h2 className="eyebrow mt-4">Nội dung {section.label}</h2><ol className="mt-4 space-y-2">{section.lessons.map((l, i) => <li key={l.id}><Link aria-current={l.id === lesson.id ? 'page' : undefined} to={`/learn/lesson/${l.id}`} className="academy-lesson-link"><span className="metric">0{i + 1}</span>{l.title}</Link></li>)}</ol></section>)}<p className="academy-caption mt-5">Bạn được đọc mọi bài. Tiên quyết chỉ giúp chọn thứ tự học phù hợp.</p><Link className="academy-text-link" to="/learn/roadmap">Xem lộ trình →</Link></aside>
+      {lesson.id.startsWith('cfop-f2l') && <nav className="learn-view-nav" aria-label="Bài học F2L"><Link to="/learn/lesson/cfop-f2l-pairs">Nhận diện cặp và slot</Link><Link to="/learn/lesson/cfop-f2l-intuitive">F2L trực quan</Link></nav>}
       <article className="academy-prose">
         <section className="learn-surface p-6"><h2>Mục tiêu bài học</h2><ul>{lesson.objectives.map((s) => <li key={s}>{s}</li>)}</ul><p className="academy-caption">Tiên quyết khuyến nghị: {prerequisites.length ? prerequisites.map((l, i) => <span key={l.id}>{i > 0 && ' · '}<Link className="academy-text-link" to={`/learn/lesson/${l.id}`}>{l.title}</Link></span>) : 'Không có'}</p>{unmet.length > 0 && <p className="academy-caption">Bạn chưa đạt kiểm tra tiên quyết. Vẫn có thể đọc và làm bài này tự do.</p>}</section>
+        {LESSON_VISUALS[lesson.id] && <VisualLessonPlayer lesson={LESSON_VISUALS[lesson.id]} />}
         {lesson.sections.map((s) => <section key={s.title}><h2>{s.title}</h2><p>{s.text}</p></section>)}
         <section><h2>Thử từng bước</h2><ol>{lesson.steps.map((s) => <li key={s}>{s}</li>)}</ol><Link to="/learn/notation" className="academy-text-link">Mở minh họa ký hiệu 3D →</Link></section>
         {lesson.practice && <section className="learn-surface p-5"><h2>Thực hành cube ảo · tùy chọn</h2><p>Bài tập trạng thái nhỏ để thử thao tác. Kết quả ở đây độc lập với điểm kiểm tra lý thuyết bên dưới.</p><LessonCubeExercise /></section>}

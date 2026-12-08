@@ -1,31 +1,37 @@
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ALG_SETS } from '../../data/algs'
-import { cn } from '../../lib/utils'
+import { useLayoutEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { NavbarDropdown } from '../../components/NavbarDropdown'
+import { BEGINNER_STEPS } from '../../data/beginner'
+import { beginnerHref, CFOP_GROUPS, FORMULA_LANDING, resolveLearnLocation } from './learnNavigation'
 import './learn.css'
 
-const ITEMS = [
-  { to: '/learn', label: 'Tổng quan', end: true },
-  { to: '/learn/roadmap', label: 'Lộ trình', end: false },
-  { to: '/learn/methods', label: 'Phương pháp', end: false },
-  { to: '/learn/beginner', label: 'Beginner', end: false },
-  { to: '/learn/notation', label: 'Ký hiệu', end: false },
-  ...ALG_SETS.map((s) => ({ to: `/learn/${s.id}`, label: s.shortName, end: false })),
-  { to: '/trainer', label: 'Trainer', end: false },
-]
-
 export function LearnNav() {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const navigate = useNavigate()
+  const toolbar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const main = toolbar.current?.closest('main')
+    if (main) main.scrollTop = 0
+  }, [pathname, search, hash])
+  const { method, group } = resolveLearnLocation(pathname, search, hash)
+  const beginner = method === 'beginner'
   return (
-    <>
-    <nav className="learn-nav" aria-label="Academy navigation">
-      {ITEMS.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.end}
-          className={({ isActive }) => cn('learn-nav-link', isActive && 'learn-nav-link-active')}>
-          {item.label}
-        </NavLink>
-      ))}
-    </nav>
-    {pathname === '/learn/beginner' && <aside className="academy-notice" aria-label="Giới hạn hướng dẫn Beginner"><strong>Tài liệu Beginner hiện hữu · chưa xác minh toàn bộ</strong><p>Hướng dẫn còn điểm chưa nhất quán giữa các bước và chưa bao phủ mọi tình huống. Không coi đây là bộ giải toàn diện đã được kiểm chứng. Hãy đối chiếu hướng cầm, đầu vào và nguồn trước khi áp dụng.</p><p><Link className="academy-text-link" to="/learn/lesson/pieces">Học Foundation trước →</Link> · <a className="academy-text-link" href="https://jperm.net/3x3" target="_blank" rel="noreferrer">Tham khảo Beginner tại J Perm</a></p></aside>}
-    </>
+    <div ref={toolbar} className="formula-toolbar">
+      <nav className="formula-nav" aria-label="Method">
+        <Link className="learn-nav-link" aria-current={beginner ? undefined : 'page'} to={FORMULA_LANDING}>CFOP</Link>
+        <Link className="learn-nav-link" aria-current={beginner ? 'page' : undefined} to="/learn/beginner">Beginner</Link>
+      </nav>
+      {beginner ? (
+        <div className="min-w-0">
+          <NavbarDropdown label="Beginner step" value={group} maxWidth={270}
+            options={BEGINNER_STEPS.map(({ id, step, title }) => ({ value: id, label: `${step}. ${title}` }))}
+            onChange={(id) => navigate(beginnerHref(id))} />
+        </div>
+      ) : (
+        <nav className="formula-nav" aria-label="CFOP group">
+          {CFOP_GROUPS.map(({ id, label }) => <Link key={id} className="learn-nav-link" aria-current={group === id ? 'page' : undefined} to={`/learn/${id}`}>{label}</Link>)}
+        </nav>
+      )}
+    </div>
   )
 }

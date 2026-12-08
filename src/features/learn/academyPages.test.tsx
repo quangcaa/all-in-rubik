@@ -109,7 +109,7 @@ describe('Academy learning flow', () => {
     const lesson = CFOP_STARTER[1]!
     storage.progress.set(lesson.id, { lessonId: lesson.id, contentVersion: 1, status: 'learning', answers: {}, updatedAt: 10 })
     storage.assessments.set('recent', { id: 'recent', lessonId: lesson.id, contentVersion: 1, answers: {}, score: 0, total: 4, passed: false, createdAt: 10 })
-    await act(async () => root.render(<MemoryRouter><LearnHome /></MemoryRouter>))
+    await act(async () => root.render(<MemoryRouter initialEntries={['/learn?dashboard=1']}><LearnHome /></MemoryRouter>))
     expect([...container.querySelectorAll('a')].find((a) => a.textContent?.includes('Vào bài học'))?.getAttribute('href')).toBe(`/learn/lesson/${lesson.id}`)
     expect(container.querySelector('progress[aria-label="Bài Foundation đạt kiểm tra"]')?.getAttribute('max')).toBe('4')
     expect(container.querySelector('progress[aria-label="Bài Foundation đạt kiểm tra"]')?.getAttribute('value')).toBe('4')
@@ -133,7 +133,7 @@ describe('Academy learning flow', () => {
     ].map((record) => ({ ...record, answers: {}, score: record.passed ? 4 : 0, total: 4 }))
     for (const record of records) storage.assessments.set(record.id, record)
     const savedProgress = structuredClone([...storage.progress.values()])
-    await act(async () => root.render(<MemoryRouter><LearnHome /></MemoryRouter>))
+    await act(async () => root.render(<MemoryRouter initialEntries={['/learn?dashboard=1']}><LearnHome /></MemoryRouter>))
     const rows = [...container.querySelectorAll('.border-t li')]
     expect(rows).toHaveLength(3)
     expect(rows[0]!.textContent).toContain(`Phiên bản ${other.contentVersion} · ${other.label}`)
@@ -170,7 +170,7 @@ describe('Academy learning flow', () => {
   })
   it('dashboard continues the persisted unfinished lesson and methods state actual coverage', async () => {
     storage.progress.set('inverse', { lessonId: 'inverse', contentVersion: 1, status: 'learning', answers: {}, updatedAt: 10 })
-    await act(async () => root.render(<MemoryRouter><LearnHome /></MemoryRouter>))
+    await act(async () => root.render(<MemoryRouter initialEntries={['/learn?dashboard=1']}><LearnHome /></MemoryRouter>))
     expect(container.textContent).toContain('Tiếp tục học')
     const primary = [...container.querySelectorAll('a')].find((a) => a.textContent?.includes('Vào bài học'))
     expect(primary?.getAttribute('href')).toBe(`/learn/lesson/${FOUNDATION[2]!.id}`)

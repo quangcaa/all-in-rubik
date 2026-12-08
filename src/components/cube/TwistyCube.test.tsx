@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, StrictMode } from 'react'
+import { act, createRef, StrictMode } from 'react'
+import type { TwistyCubeHandle } from './TwistyCube'
 import { createRoot } from 'react-dom/client'
 import { afterAll, afterEach, expect, it, vi } from 'vitest'
 import { TwistyCube } from './TwistyCube'
@@ -55,6 +56,67 @@ async function expectColors(player: TwistyPlayer, puzzleID: PuzzleID, scramble: 
     }
   }, { timeout: 3000 })
 }
+
+it('publishes real timeline boundaries and removes the listener on teardown', async () => {
+  const ref = createRef<TwistyCubeHandle>()
+  const listener = vi.fn()
+  await act(async () => root.render(<StrictMode><TwistyCube ref={ref} alg="R U" visualization="2D" onTimelineChange={listener} /></StrictMode>))
+  const player = ref.current!.player!
+  await act(async () => { ref.current!.jumpToEnd() })
+  await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith({ playing: false, atStart: false, atEnd: true }))
+  const remove = vi.spyOn(player.experimentalModel.coarseTimelineInfo, 'removeFreshListener')
+  await act(async () => root.render(null))
+  expect(remove).toHaveBeenCalledOnce()
+})
+
+it.each(['R', 'R U'])('starts empty-setup %s lessons at the beginning on mount and reset', async (alg) => {
+  const ref = createRef<TwistyCubeHandle>()
+  const listener = vi.fn()
+  const render = async (key: number) => {
+    await act(async () => root.render(<StrictMode><TwistyCube key={key} ref={ref} alg={alg} setupAlg="" initialTimestamp="start" visualization="2D" onTimelineChange={listener} /></StrictMode>))
+    await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith({ playing: false, atStart: true, atEnd: false }))
+    expect(await ref.current!.player!.experimentalModel.coarseTimelineInfo.get()).toMatchObject({ atStart: true, atEnd: false })
+    await expectColors(ref.current!.player!, '3x3x3', '')
+  }
+  await render(0)
+  const previous = ref.current!.player!
+  await act(async () => ref.current!.jumpToEnd())
+  await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith({ playing: false, atStart: false, atEnd: true }))
+  await render(1)
+  expect(ref.current!.player).not.toBe(previous)
+  expect(previous.isConnected).toBe(false)
+})
+
+it('does not restart an opted-in timeline when colors or visualization change', async () => {
+  const ref = createRef<TwistyCubeHandle>()
+  await act(async () => root.render(<TwistyCube ref={ref} alg="R U" initialTimestamp="start" visualization="2D" stickering="OLL" />))
+  const player = ref.current!.player!
+  await act(async () => ref.current!.jumpToEnd())
+  expect(await player.experimentalModel.coarseTimelineInfo.get()).toMatchObject({ atStart: false, atEnd: true })
+  await act(async () => root.render(<TwistyCube ref={ref} alg="R U" initialTimestamp="start" visualization="experimental-2D-LL" stickeringMask={{ orbits: {} }} />))
+  expect(ref.current!.player).toBe(player)
+  expect(await player.experimentalModel.coarseTimelineInfo.get()).toMatchObject({ atStart: false, atEnd: true })
+  await act(async () => root.render(<TwistyCube ref={ref} alg="R U" initialTimestamp="start" visualization="2D" />))
+  expect(await player.experimentalModel.coarseTimelineInfo.get()).toMatchObject({ atStart: false, atEnd: true })
+})
+
+it.each(['pause', 'jumpToStart', 'unmount'] as const)('cancels pending playback on %s before timeline readiness', async (operation) => {
+  const ref = createRef<TwistyCubeHandle>()
+  await act(async () => root.render(<TwistyCube ref={ref} alg="R U" visualization="2D" />))
+  const player = ref.current!.player!
+  const timeline = await player.experimentalModel.coarseTimelineInfo.get()
+  let resolve!: (value: typeof timeline) => void
+  const pending = new Promise<typeof timeline>((done) => { resolve = done })
+  const get = vi.spyOn(player.experimentalModel.coarseTimelineInfo, 'get').mockReturnValue(pending)
+  const play = vi.spyOn(player, 'play')
+  try {
+    ref.current!.play()
+    if (operation === 'unmount') await act(async () => root.render(null))
+    else ref.current![operation]()
+    await act(async () => { resolve(timeline); await pending })
+    expect(play).not.toHaveBeenCalled()
+  } finally { resolve(timeline); get.mockRestore(); play.mockRestore() }
+})
 
 it('renders the latest saved scramble after the initial puzzle model loads late', async () => {
   const loader = puzzles['3x3x3']
