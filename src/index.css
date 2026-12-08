@@ -429,7 +429,11 @@ select option {
 .timer-navigation > div { width: 256px; min-height: 0; }
 .timer-shell[data-navigation-open=true] .timer-navigation { visibility: visible; border-right-width: 1px; }
 .timer-shell-main { min-width: 0; min-height: 0; overflow: hidden; }
-.timer-shell-main-page { overflow-y: auto; padding-top: 60px; }
+.timer-shell-main-page { --app-page-header: 60px; display: flex; flex-direction: column; height: 100%; overflow: hidden; padding-top: var(--app-page-header); }
+.timer-shell-main-page > * { flex: 1 1 auto; min-height: 0; }
+/* Learn pages: the sticky LearnNav toolbar stays in the frame while the page scrolls below it. */
+.timer-shell-main-page:has(> .learn-page) { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.page-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 767px) {
   .timer-shell, .timer-shell[data-navigation-open=true] { grid-template-columns: minmax(0, 1fr); }
   .timer-shell-brand { left: 8px; }

@@ -62,6 +62,7 @@ export default function StatsDashboard() {
     <div className="stats-filterbar"><div className="stats-scope" role="group" aria-label="Statistics scope">{SCOPES.map((item) => <button key={item.value} aria-pressed={scope === item.value} onClick={() => changeScope(item.value)}>{item.label}</button>)}</div><span className="stats-filter-note">One session · local dates · +2 included</span></div>
     <div className="stats-context"><span>{session ? `${session.name} / ${eventInfo(session.event).name}` : 'Your practice history'}</span><span>{rangeText}</span></div>
 
+    <div className="stats-scroll page-scroll">
     {loading ? <div className="stats-empty" role="status">Loading your practice history…</div> : !sessions?.length ? <div className="stats-empty"><Database size={28} aria-hidden="true" /><h2>A fresh start</h2><p>Create a session and record your first solve on the Timer page.</p><a href="/">Go to Timer <ArrowDownRight size={16} aria-hidden="true" /></a></div> : <>
       {!solves.length && <div className="stats-empty" role="status"><h2>{queriedSolves?.length ? 'No solves in this scope' : 'Your story starts with a solve'}</h2><p>{queriedSolves?.length ? 'Choose a wider range to explore this session.' : 'Record a few attempts on the Timer page. Your progress will appear here.'}</p></div>}
       {!!solves.length && !analytics.validCount && <p className="stats-notice" role="status">All attempts in this scope are DNF. Attempts and activity are shown; successful-time metrics are unavailable.</p>}
@@ -99,6 +100,7 @@ export default function StatsDashboard() {
     </>}
     <details className="stats-panel stats-backup"><summary><Database size={17} aria-hidden="true" /><span>Keep your data yours<small>Back up, export or import your practice history</small></span></summary><p className="stats-footnote">Exports below are not filtered: session CSV / csTimer includes the entire selected session; JSON backs up everything.</p><DataTools sessionId={session?.id ?? null} sessionName={session?.name ?? 'session'} /></details>
     <footer className="stats-footer">No targets. No estimates. Just your recorded practice.<span>Stored locally on this device</span></footer>
+    </div>
     {detail && detail.solves === solves && !loading && <AverageDetailModal key={`${session?.id}-${scope}-${detail.n}-${detail.index}`} title={`${detail.n === 3 ? 'mo3' : `ao${detail.n}`} · ${windowLabel(detail.index, detail.n)}`} solves={solves.slice(detail.index - detail.n + 1, detail.index + 1)} value={detail.value} precision={precision} onClose={() => setDetail(null)} />}
   </main>
 }

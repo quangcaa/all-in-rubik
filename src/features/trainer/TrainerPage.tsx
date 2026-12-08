@@ -295,8 +295,8 @@ export default function TrainerPage() {
   }, [stats, setCases])
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
-      <header className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-4 p-4 pb-0">
+      <header className="flex shrink-0 flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Algorithm trainer</h1>
         {focusCase && (
           <span className="chip flex items-center gap-2 bg-indigo-600 text-white">
@@ -308,7 +308,7 @@ export default function TrainerPage() {
         )}
       </header>
 
-      <section className="card flex flex-wrap items-center gap-2">
+      <section className="card flex shrink-0 flex-wrap items-center gap-2">
         <span className="text-sm text-slate-500">Set:</span>
         {SET_IDS.map((id) => (
           <button
@@ -341,8 +341,8 @@ export default function TrainerPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-start">
-        <section className="card space-y-3">
+      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain pb-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+        <section className="card space-y-3 lg:overflow-y-auto">
           {saving && <p role="status">Saving attempt…</p>}
           {saveError && <div role="alert"><p>{saveError}</p>{pendingResult.current && <button disabled={saving} onClick={() => void saveResult()}>Retry save</button>}</div>}
           {!current ? (
@@ -360,7 +360,7 @@ export default function TrainerPage() {
             </div>
           ) : (
             <>
-              <div className="mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
+              <div className="mx-auto aspect-square w-full max-w-[min(24rem,40dvh)] overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
                 <TwistyCube
                   key={`${current.id}/${promptVersion}/${mode}`}
                   ref={cubeRef}
@@ -493,7 +493,7 @@ export default function TrainerPage() {
           )}
         </section>
 
-        <aside className="space-y-3">
+        <aside className="space-y-3 lg:min-h-0 lg:overflow-y-auto">
           <section className="card space-y-2 text-sm">
             <h2 className="font-semibold">Training progress</h2>
             <div className="flex flex-wrap gap-2">

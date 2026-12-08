@@ -1,5 +1,9 @@
-.settings-page { max-width: 1080px; margin: 0 auto; padding: 32px 24px; color: var(--app-ink); font-size: 14px; line-height: 1.6; }
-.settings-header { margin-bottom: 32px; }
+.settings-page { display: flex; flex-direction: column; width: 100%; max-width: 1080px; height: 100%; min-height: 0; margin: 0 auto; padding: 16px 24px 0; color: var(--app-ink); font-size: 14px; line-height: 1.6; }
+.settings-page > * { flex-shrink: 0; }
+.settings-page > .settings-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.settings-layout > .settings-nav { overflow-y: auto; }
+.settings-layout > .settings-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.settings-header { margin-bottom: 16px; }
 .settings-header h1 { font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
 .settings-header p { margin-top: 8px; font-size: 14px; color: var(--app-muted); }
 .settings-layout { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -8,7 +12,7 @@
 .settings-page .settings-nav button:hover { background: var(--item-hover-bg); color: var(--action-hover-fg); }
 .settings-page .settings-nav button[aria-current=page] { color: var(--app-ink); background: var(--app-surface); font-weight: 600; }
 .settings-content { min-width: 0; }
-.settings-page > input[type=search] { margin-bottom: 24px; }
+.settings-page > input[type=search] { margin-bottom: 16px; }
 .settings-search-results .settings-section:not(:has(.settings-row)) { display: none; }
 .settings-search-results :is(.settings-subheading, .settings-note, .settings-timer-preview, .settings-scramble-preview) { display: none; }
 .settings-search-empty { color: var(--app-muted); }
@@ -51,10 +55,13 @@
 .cube-desk-clock .font-mono.leading-none.timer-digits { font-size: min(var(--timer-fit, 100cqw), clamp(calc(4.25rem * var(--timer-scale, 1)), min(calc(15vw * var(--timer-scale, 1)), calc(25dvh * var(--timer-scale, 1))), calc(12rem * var(--timer-scale, 1)))) !important; }
 .cube-desk-clock .smart-timer-digits { font-size: min(var(--timer-fit), clamp(1rem, calc(10cqw * var(--timer-scale, 1)), calc(8rem * var(--timer-scale, 1)))); white-space: nowrap; }
 @media (max-width: 767px) {
-  .settings-page { padding: 24px 16px; }
-  .settings-header { margin-bottom: 24px; }
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .settings-nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .settings-page { padding: 8px 16px 0; }
+  .settings-header { margin-bottom: 8px; }
+  .settings-header p { display: none; }
+  .settings-page > input[type=search] { margin-bottom: 8px; }
+  .settings-page > .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .settings-nav { flex-direction: row; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .settings-layout > .settings-content { padding-right: 0; }
   .settings-page .settings-nav button { justify-content: center; flex: 1 0 auto; min-height: 44px; }
 }
 @media (max-width: 600px) {
