@@ -18,7 +18,7 @@
 @media (max-width: 760px) { .visual-stage { grid-template-columns: minmax(0, 1fr); } .visual-cube { height: 320px; } }
 @media (prefers-reduced-motion: reduce) { .visual-lesson * { scroll-behavior: auto; transition: none; } }
 
-.learn-page { --learn-gutter: clamp(16px, 4vw, 32px); width: 100%; max-width: 1280px; margin-inline: auto; min-width: 0; position: relative; padding: 8px var(--learn-gutter) 48px calc(224px + var(--learn-gutter)); }
+.learn-page { --learn-gutter: var(--app-page-gutter); width: 100%; max-width: 1280px; margin-inline: auto; min-width: 0; position: relative; padding: 8px var(--learn-gutter) 48px calc(224px + var(--learn-gutter)); }
 .learn-navigation { margin-left: -224px; }
 .learn-secondary { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-block: 8px; color: var(--app-muted); font-size: .75rem; }
 .learn-secondary a, .learn-view-nav a { display: inline-flex; align-items: center; min-height: 44px; }

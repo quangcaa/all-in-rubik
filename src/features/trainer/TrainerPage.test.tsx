@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useImperativeHandle } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,41 +10,35 @@ const mocks = vi.hoisted(() => ({
   add: vi.fn(async (_result: unknown) => 'saved'),
   phase: 'idle',
   finish: (_time: number) => {},
-  ready: () => Promise.resolve(),
-  cancel: vi.fn(),
+  enabled: false,
 }))
 vi.mock('../../db/db', () => ({ db: { trainerResults: { add: mocks.add } }, uid: () => 'attempt-id' }))
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
-vi.mock('../learn/shared', () => ({ useAlgProgressMap: () => new Map(), AlgText: () => null }))
+vi.mock('../learn/shared', () => ({ useAlgProgressMap: () => new Map(), AlgText: ({ alg }: { alg: string }) => <code>{alg}</code> }))
+vi.mock('../learn/FormulaDiagram', () => ({ FormulaDiagram: () => null }))
 vi.mock('../../store/settings', () => ({ useSettings: () => ({ holdTime: 300, precision: 2 }) }))
 vi.mock('../../components/Modal', () => ({ useModalCount: () => false }))
 vi.mock('../timer/TimerDisplay', () => ({ TimerDisplay: () => null }))
-vi.mock('../timer/useTimer', () => ({ useTimer: (opts: { onFinish: (time: number) => void }) => {
+vi.mock('../timer/useTimer', () => ({ useTimer: (opts: { enabled: boolean; onFinish: (time: number) => void }) => {
   mocks.finish = opts.onFinish
-  return { phase: mocks.phase, elapsed: 0, cancel: mocks.cancel, press: vi.fn(), release: vi.fn() }
+  mocks.enabled = opts.enabled
+  return { phase: mocks.phase, elapsed: 0, cancel: vi.fn(), press: vi.fn(), release: vi.fn() }
 } }))
-vi.mock('../../components/cube/TwistyCube', () => ({ TwistyCube: ({ ref }: { ref: React.Ref<unknown> }) => {
-  useImperativeHandle(ref, () => {
-    const player = document.createElement('div')
-    player.innerHTML = '<svg></svg>'
-    return { player: Object.assign(player, { experimentalModel: { legacyPosition: { get: () => mocks.ready() } } }) }
-  }, [])
-  return <div>Cube prompt</div>
-} }))
+
 let root: Root
 let container: HTMLDivElement
 const focus = casesOfSet('oll')[0]!
 const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === label)!
-async function render() {
-  await act(async () => root.render(<MemoryRouter initialEntries={[`/trainer?case=${focus.id}`]}><TrainerPage /></MemoryRouter>))
+const click = async (target: HTMLElement) => { await act(async () => target.click()) }
+async function render(path = `/trainer?case=${focus.id}`) {
+  await act(async () => root.render(<MemoryRouter initialEntries={[path]}><TrainerPage /></MemoryRouter>))
 }
-async function tick(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers()
   vi.clearAllMocks()
   mocks.phase = 'idle'
-  mocks.ready = () => Promise.resolve()
+  mocks.enabled = false
   mocks.add.mockResolvedValue('saved')
   container = document.createElement('div')
   document.body.append(container)
@@ -57,66 +51,75 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-describe('Trainer attempt integrity', () => {
-  it.each(['holding', 'ready', 'running'])('locks case and mode changes during %s', async (phase) => {
-    await render()
-    mocks.phase = phase
-    await render()
+describe('Trainer catalog and sessions', () => {
+  it('opens one case from its card and returns to the catalog', async () => {
+    await render('/trainer')
+    expect(container.querySelector('[aria-label="Timer"]')).toBeNull()
+    expect(mocks.enabled).toBe(false)
+    await click(container.querySelector<HTMLButtonElement>(`[aria-label="Train ${focus.name}"]`)!)
+    expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
     expect(button('Next case').disabled).toBe(true)
-    expect(button('Recognition').disabled).toBe(true)
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Clear case filter"]')!.disabled).toBe(true)
-    expect(container.textContent).toContain('Moves and solve correctness are not verified')
+    expect(mocks.enabled).toBe(true)
+    await click(button('Close'))
+    expect(container.querySelector('[aria-label="Training cases"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Timer"]')).toBeNull()
   })
-  it('keeps a failed attempt, blocks duplicates and retries the same record before advancing', async () => {
+
+  it('advances to a different case after a successful attempt in a set', async () => {
+    await render('/trainer')
+    await click(button('Train'))
+    const currentName = () => container.querySelector('[aria-label="Current case"] h2')?.textContent
+    const first = currentName()
+    await act(async () => mocks.finish(1250))
+    expect(mocks.enabled).toBe(false)
+    expect(container.querySelector('[aria-label="History"]')?.textContent).toContain('1.25')
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    expect(currentName()).not.toBe(first)
+    expect(mocks.enabled).toBe(true)
+  })
+})
+
+describe('Trainer attempt integrity', () => {
+  it.each(['holding', 'ready', 'running'])('locks Next case and Close during %s', async (phase) => {
+    await render('/trainer')
+    await click(button('Train'))
+    expect(button('Next case').disabled).toBe(false)
+    mocks.phase = phase
+    await render('/trainer')
+    expect(button('Next case').disabled).toBe(true)
+    expect(button('Close').disabled).toBe(true)
+  })
+
+  it('opens a deep-linked case and retries the same failed write without duplicating it', async () => {
     await render()
-    mocks.phase = 'running'
-    await render()
+    expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
+    expect(container.textContent).toContain('Moves and solve correctness are not verified')
     mocks.add.mockRejectedValueOnce(new Error('quota'))
     await act(async () => mocks.finish(1250))
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not save')
-    expect(button('Next case').disabled).toBe(true)
+    expect(button('Close').disabled).toBe(true)
+    expect(mocks.enabled).toBe(false)
     await act(async () => mocks.finish(1250))
     expect(mocks.add).toHaveBeenCalledTimes(1)
-    await act(async () => button('Retry save').click())
+    await click(button('Retry save'))
     expect(mocks.add).toHaveBeenCalledTimes(2)
     expect(mocks.add.mock.calls[1]![0]).toEqual(mocks.add.mock.calls[0]![0])
     expect(mocks.add.mock.calls[0]![0]).toMatchObject({ caseId: focus.id, time: 1250, mode: 'timed' })
     expect(container.querySelector('[role="alert"]')).toBeNull()
+    await click(button('Close'))
+    expect(container.querySelector('[aria-label="Training cases"]')).not.toBeNull()
   })
+
   it('locks controls and rejects duplicate finishes while a write is pending', async () => {
     let resolve!: (value: string) => void
     mocks.add.mockImplementationOnce(() => new Promise<string>((done) => { resolve = done }))
     await render()
     await act(async () => mocks.finish(900))
     expect(container.querySelector('[role="status"]')?.textContent).toContain('Saving')
-    expect(button('Next case').disabled).toBe(true)
-    expect(button('Recognition').disabled).toBe(true)
+    expect(button('Close').disabled).toBe(true)
     await act(async () => mocks.finish(900))
     expect(mocks.add).toHaveBeenCalledTimes(1)
     await act(async () => resolve('saved'))
     expect(container.querySelector('[role="status"]')).toBeNull()
-  })
-  it('starts recognition latency only after the prompt resolves and saves actual response time once', async () => {
-    let ready!: () => void
-    mocks.ready = () => new Promise<void>((resolve) => { ready = resolve })
-    await render()
-    await act(async () => button('Recognition').click())
-    const choice = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(focus.name))!
-    expect(choice.disabled).toBe(true)
-    await tick(5000)
-    await act(async () => ready())
-    await tick(100)
-    const now = vi.spyOn(performance, 'now')
-    const started = performance.now()
-    now.mockReturnValue(started + 275)
-    await act(async () => choice.click())
-    expect(mocks.add).toHaveBeenCalledTimes(1)
-    expect(mocks.add.mock.calls[0]![0]).toMatchObject({ mode: 'recognition', correct: true })
-    const result = mocks.add.mock.calls[0]![0] as { time: number }
-    expect(result.time).toBeGreaterThanOrEqual(275)
-    expect(result.time).toBeLessThan(500)
-    await act(async () => choice.click())
-    expect(mocks.add).toHaveBeenCalledTimes(1)
-    now.mockRestore()
   })
 })

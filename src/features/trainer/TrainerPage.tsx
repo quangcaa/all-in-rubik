@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
-import { TwistyCube, type TwistyCubeHandle } from '../../components/cube/TwistyCube'
+import { useShallow } from 'zustand/react/shallow'
 import { confirmDialog } from '../../components/dialogs'
 import { useModalCount } from '../../components/Modal'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
@@ -9,554 +9,242 @@ import { Switch } from '../../components/ui/switch'
 import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
 import { db, uid } from '../../db/db'
 import { formatTime } from '../../lib/format'
-import type { AlgSetId } from '../../lib/types'
-import { useShallow } from 'zustand/react/shallow'
+import type { AlgProgress, AlgSetId } from '../../lib/types'
 import { useSettings } from '../../store/settings'
+import { FormulaDiagram } from '../learn/FormulaDiagram'
+import { AlgText, useAlgProgressMap } from '../learn/shared'
 import { TimerDisplay } from '../timer/TimerDisplay'
 import { useTimer } from '../timer/useTimer'
-import { AlgText, useAlgProgressMap } from '../learn/shared'
-import { buildChoices, pickWeighted, statsByCase, type CaseStat } from './trainerLogic'
+import { pickWeighted, statsByCase, type CaseStat } from './trainerLogic'
 
 const SET_IDS: AlgSetId[] = ['f2l', 'oll', 'pll']
-const MODE_LABEL = { timed: 'Timed', recognition: 'Recognition' } as const
-const CHIP_ACTIVE = 'bg-[var(--app-accent)] text-white'
-const CHIP_IDLE = 'bg-[var(--app-surface-raised)] text-[var(--app-muted)]'
-type TrainerMode = keyof typeof MODE_LABEL
+type Attempt = Parameters<typeof db.trainerResults.add>[0]
+
+function chosenAlg(entry: AlgCase, progress: Map<string, AlgProgress>) {
+  const saved = progress.get(entry.id)
+  return saved?.customAlg || entry.algs[Math.min(saved?.chosenAlg ?? 0, entry.algs.length - 1)]
+}
+
+function CaseDiagram({ entry }: { entry: AlgCase }) {
+  return <FormulaDiagram label={`${entry.name} case diagram`} setup={entry.setup} alg={entry.setup ? undefined : entry.algs[0]}
+    stickering={entry.stickering ?? (entry.set === 'f2l' ? 'LS' : stickeringOfSet(entry.set))} lastLayer={entry.set !== 'f2l'} />
+}
 
 export default function TrainerPage() {
-  const settings = useSettings(useShallow((s) => ({ holdTime: s.holdTime, precision: s.precision, runningDisplay: s.runningDisplay })))
-  const modalOpen = useModalCount((s) => s.count > 0)
-  const progressMap = useAlgProgressMap()
   const [params, setParams] = useSearchParams()
-  const focusId = params.get('case')
-  const focusCase = focusId ? getCase(focusId) : undefined
-
-  const [setId, setSetId] = useState<AlgSetId>(() => (focusId ? (getCase(focusId)?.set ?? 'oll') : 'oll'))
+  const focusCase = getCase(params.get('case') ?? '')
+  const [setId, setSetId] = useState<AlgSetId>(focusCase?.set ?? 'oll')
   const [group, setGroup] = useState('all')
   const [onlyUnlearned, setOnlyUnlearned] = useState(false)
-  const [mode, setMode] = useState<TrainerMode>('timed')
+  const [session, setSession] = useState<AlgCase[] | null>(null)
+  const progress = useAlgProgressMap()
+  const results = useLiveQuery(() => db.trainerResults.orderBy('createdAt').reverse().limit(5000).toArray(), [])
+  const stats = useMemo(() => statsByCase((results ?? []).filter((result) => result.mode === 'timed')), [results])
+  const setCases = casesOfSet(setId)
+  const pool = setCases.filter((entry) => (group === 'all' || entry.group === group) && (!onlyUnlearned || progress.get(entry.id)?.status !== 'learned'))
+  const learned = setCases.filter((entry) => progress.get(entry.id)?.status === 'learned').length
 
-  const [current, setCurrent] = useState<AlgCase | null>(null)
-  const [choices, setChoices] = useState<AlgCase[]>([])
-  const [answer, setAnswer] = useState<string | null>(null)
-  const [lastResult, setLastResult] = useState<number | null>(null)
-  const [sessionTimes, setSessionTimes] = useState<number[]>([])
+  if (focusCase || session) {
+    return <TrainingSession key={focusCase?.id ?? 'filtered'} cases={focusCase ? [focusCase] : session!} progress={progress} stats={stats}
+      onClose={() => {
+        setSession(null)
+        if (focusCase) {
+          setSetId(focusCase.set)
+          setGroup('all')
+          setParams((previous) => {
+            const next = new URLSearchParams(previous)
+            next.delete('case')
+            return next
+          }, { replace: true })
+        }
+      }} />
+  }
+
+  return (
+    <div className="trainer-page flex h-full min-h-0 flex-col">
+      <header className="trainer-header flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="mr-auto text-lg font-semibold">Trainer</h1>
+        <span className="text-xs text-[var(--timer-muted)]">{learned}/{setCases.length} learned</span>
+        <button type="button" className="btn-primary disabled:opacity-50" disabled={!pool.length} onClick={() => setSession(pool)}>Train</button>
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <NavbarDropdown label="Algorithm set" value={setId} onChange={(id) => { setSetId(id as AlgSetId); setGroup('all') }}
+            options={SET_IDS.map((id) => ({ value: id, label: id.toUpperCase() }))} />
+          <NavbarDropdown label="Case group" value={group} onChange={setGroup}
+            options={[{ value: 'all', label: 'All groups' }, ...groupsOfSet(setId).map((option) => ({ value: option.id, label: option.name }))]} />
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--timer-muted)]">
+            <Switch checked={onlyUnlearned} onCheckedChange={setOnlyUnlearned} /> Only unlearned
+          </label>
+        </div>
+      </header>
+      <div className="page-scroll trainer-catalog-scroll flex-1">
+        {pool.length ? (
+          <ul className="trainer-cases m-0 grid list-none gap-2 p-0" aria-label="Training cases">
+            {pool.map((entry) => (
+              <li key={entry.id}>
+                <button type="button" aria-label={`Train ${entry.name}`} onClick={() => setSession([entry])}
+                  className="trainer-case flex h-full w-full items-center gap-3 rounded-lg border border-[var(--timer-border)] bg-[var(--timer-surface)] p-3 text-left transition-colors hover:border-[var(--timer-muted)] focus-visible:border-[var(--timer-accent)]">
+                  <div className="trainer-diagram w-16 shrink-0 sm:w-[84px]" aria-hidden="true"><CaseDiagram entry={entry} /></div>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{entry.name}</span>
+                    <AlgText className="mt-1 block text-xs leading-relaxed wrap-break-word text-[var(--timer-muted)]" alg={chosenAlg(entry, progress)} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="py-12 text-center text-sm text-[var(--timer-muted)]">
+            <p>No cases match the current filters.</p>
+            <button type="button" className="btn-ghost mt-2" onClick={() => { setGroup('all'); setOnlyUnlearned(false) }}>Clear filters</button>
+          </div>
+        )}
+        {!!results?.length && (
+          <button type="button" className="btn-danger mt-3" onClick={async () => {
+            if (await confirmDialog('Delete all trainer history? This cannot be undone.', 'Clear trainer history')) await db.trainerResults.clear()
+          }}>Clear trainer history</button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TrainingSession({ cases, stats, progress, onClose }: {
+  cases: AlgCase[]; stats: Map<string, CaseStat>; progress: Map<string, AlgProgress>; onClose: () => void
+}) {
+  const settings = useSettings(useShallow((s) => ({ holdTime: s.holdTime, precision: s.precision, runningDisplay: s.runningDisplay,
+    timerSize: s.timerSize, stopKey: s.stopKey, escapeAction: s.escapeAction, zeroOutAfterSolve: s.zeroOutAfterSolve })))
+  const modalOpen = useModalCount((s) => s.count > 0)
+  const [current, setCurrent] = useState(() => pickWeighted(cases, stats) ?? cases[0])
+  const [attempts, setAttempts] = useState<Attempt[]>([])
   const [showAlg, setShowAlg] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState(false)
+  const [betweenCases, setBetweenCases] = useState(false)
+  const [panel, setPanel] = useState('History')
+  const pending = useRef<Attempt | null>(null)
   const savingRef = useRef(false)
-  const pendingResult = useRef<Parameters<typeof db.trainerResults.add>[0] | null>(null)
-  const timedCaseRef = useRef<AlgCase | null>(null)
-  const cubeRef = useRef<TwistyCubeHandle>(null)
-  const recognitionStarted = useRef<number | null>(null)
-  const [promptReady, setPromptReady] = useState(false)
-  const [promptVersion, setPromptVersion] = useState(0)
+  const nextTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(nextTimer.current), [])
 
-  const results = useLiveQuery(() => db.trainerResults.orderBy('createdAt').reverse().limit(5000).toArray(), [])
-  const stats = useMemo(() => statsByCase(results ?? []), [results])
-  const setCases = casesOfSet(setId)
-
-  // Lọc danh sách case theo bộ / nhóm / trạng thái học
-  const pool = useMemo(() => {
-    if (focusCase) return [focusCase]
-    let list = setCases
-    if (group !== 'all') list = list.filter((c) => c.group === group)
-    if (onlyUnlearned) list = list.filter((c) => (progressMap.get(c.id)?.status ?? 'unknown') !== 'learned')
-    return list
-  }, [focusCase, setCases, group, onlyUnlearned, progressMap])
-
-  // Đồng bộ bộ đang chọn khi mở từ trang chi tiết case
-  useEffect(() => {
-    const c = focusId ? getCase(focusId) : undefined
-    if (c) setSetId(c.set)
-  }, [focusId])
-
-  useEffect(() => {
-    setGroup('all')
-  }, [setId])
-
-  const poolRef = useRef(pool)
-  poolRef.current = pool
-  const statsRef = useRef(stats)
-  statsRef.current = stats
-  const currentRef = useRef(current)
-  currentRef.current = current
-  const answerRef = useRef(answer)
-  answerRef.current = answer
-
-  // Hẹn giờ chuyển case, huỷ khi đổi bộ lọc
-  const scheduled = useRef<number[]>([])
-  const clearScheduled = () => {
-    for (const id of scheduled.current) window.clearTimeout(id)
-    scheduled.current = []
+  function advance() {
+    window.clearTimeout(nextTimer.current)
+    setBetweenCases(false)
+    setShowAlg(false)
+    setCurrent(pickWeighted(cases, stats, current.id) ?? current)
   }
-  const schedule = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(() => {
-      scheduled.current = scheduled.current.filter((x) => x !== id)
-      fn()
-    }, ms)
-    scheduled.current.push(id)
-  }
-  useEffect(() => clearScheduled, [])
 
-  const advance = useCallback(() => {
-    if (savingRef.current || pendingResult.current) return
-    recognitionStarted.current = null
-    setSaveError(null)
-    setPromptReady(false)
-    setPromptVersion((v) => v + 1)
-    const p = poolRef.current
-    if (p.length === 0) {
-      setCurrent(null)
-      setChoices([])
-      return
-    }
-    const next = pickWeighted(p, statsRef.current, currentRef.current?.id) ?? p[0]
-    setCurrent(next)
-    setChoices(buildChoices(next, p, casesOfSet(next.set)))
-    answerRef.current = null
-    setAnswer(null)
-  }, [])
-
-  useEffect(() => {
-    recognitionStarted.current = null
-    setPromptReady(false)
-    if (mode !== 'recognition' || !current) return
-    let cancelled = false
-    let frame = 0
-    const hasSvg = (root: Element | ShadowRoot): boolean => {
-      if (root instanceof Element && root.shadowRoot && hasSvg(root.shadowRoot)) return true
-      if (root.querySelector('svg')) return true
-      return Array.from(root.querySelectorAll('*')).some((el) => el.shadowRoot && hasSvg(el.shadowRoot))
-    }
-    const waitForPrompt = async () => {
-      const player = cubeRef.current?.player
-      if (!player) return
-      try {
-        await player.experimentalModel.legacyPosition.get()
-        if (cancelled) return
-        const check = () => {
-          if (cancelled) return
-          if (!hasSvg(player)) {
-            frame = requestAnimationFrame(check)
-            return
-          }
-          frame = requestAnimationFrame(() => {
-            if (cancelled) return
-            recognitionStarted.current = performance.now()
-            setPromptReady(true)
-          })
-        }
-        frame = requestAnimationFrame(check)
-      } catch {
-        if (!cancelled) setSaveError('Could not load the case prompt. Choose Next case to retry.')
-      }
-    }
-    void waitForPrompt()
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(frame)
-    }
-  }, [current, mode, promptVersion])
-
-  // Danh sách case thay đổi: giữ case hiện tại nếu vẫn còn trong phạm vi
-  useEffect(() => {
-    if (timedCaseRef.current || savingRef.current || pendingResult.current) return
-    if (pool.length === 0) {
-      setCurrent(null)
-      setChoices([])
-      return
-    }
-    const cur = currentRef.current
-    if (cur && pool.some((c) => c.id === cur.id)) return
-    clearScheduled()
-    advance()
-  }, [pool, advance])
-
-  const finishTimedRef = useRef<(time: number) => void>(() => {})
-  const timer = useTimer({
-    inspection: false,
-    holdTime: settings.holdTime,
-    enabled: mode === 'timed' && !!current && !modalOpen && !saving && !saveError,
-    onFinish: (time) => finishTimedRef.current(time),
-  })
-
-  const timerActive = timer.phase !== 'idle' && timer.phase !== 'stopped'
-  const controlsLocked = timerActive || saving || !!pendingResult.current
-  useEffect(() => {
-    if (timerActive) {
-      timedCaseRef.current ??= currentRef.current
-      clearScheduled()
-    } else if (!savingRef.current && !pendingResult.current) {
-      timedCaseRef.current = null
-    }
-  }, [timerActive])
-
-  // Reset khi đổi bộ / chế độ / case luyện riêng
-  useEffect(() => {
-    clearScheduled()
-    timer.cancel()
-    setLastResult(null)
-    setSessionTimes([])
-    setAnswer(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setId, mode, focusId])
-
-  const saveResult = async () => {
-    const result = pendingResult.current
+  async function saveResult() {
+    const result = pending.current
     if (!result || savingRef.current) return
     savingRef.current = true
     setSaving(true)
-    setSaveError(null)
+    setSaveError(false)
     try {
       await db.trainerResults.add(result)
-      pendingResult.current = null
-      timedCaseRef.current = null
-      if (result.mode === 'timed') {
-        setLastResult(result.time)
-        setSessionTimes((prev) => [...prev, result.time].slice(-200))
+      pending.current = null
+      setAttempts((previous) => [...previous, result])
+      if (cases.length > 1) {
+        setBetweenCases(true)
+        nextTimer.current = window.setTimeout(advance, 250)
       }
-      schedule(() => advance(), result.mode === 'timed' ? 250 : result.correct ? 550 : 1500)
     } catch {
-      setSaveError('Could not save this attempt. Retry before continuing.')
+      setSaveError(true)
     } finally {
       savingRef.current = false
       setSaving(false)
     }
   }
 
-  finishTimedRef.current = (time: number) => {
-    const c = timedCaseRef.current ?? currentRef.current
-    if (!c || savingRef.current || pendingResult.current || time <= 0) return
-    pendingResult.current = { id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'timed' }
-    timer.cancel()
-    void saveResult()
-  }
-
-  const answerRecognition = (choice: AlgCase) => {
-    const c = currentRef.current
-    const started = recognitionStarted.current
-    if (!c || started === null || answerRef.current || savingRef.current || pendingResult.current) return
-    const correct = choice.id === c.id
-    const time = performance.now() - started
-    answerRef.current = choice.id
-    setAnswer(choice.id)
-    pendingResult.current = { id: uid(), caseId: c.id, time, createdAt: Date.now(), mode: 'recognition', correct }
-    void saveResult()
-  }
-
-  const answerFromKeyboard = useEffectEvent((choice: AlgCase) => answerRecognition(choice))
-
-  // Phím 1–4 chọn đáp án khi luyện nhận diện
-  useEffect(() => {
-    if (mode !== 'recognition' || !current || modalOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
-      const n = Number(e.key)
-      if (n >= 1 && n <= choices.length) {
-        e.preventDefault()
-        answerFromKeyboard(choices[n - 1])
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [mode, current, choices, modalOpen])
-
-  const chosenAlg = (c: AlgCase) => {
-    const p = progressMap.get(c.id)
-    if (p?.customAlg) return p.customAlg
-    return c.algs[Math.min(p?.chosenAlg ?? 0, c.algs.length - 1)]
-  }
-
-  const sessionMean = sessionTimes.length ? sessionTimes.reduce((a, b) => a + b, 0) / sessionTimes.length : 0
-  const sessionBest = sessionTimes.length ? sessionTimes.reduce((a, b) => (b < a ? b : a)) : 0
-
-  // Thống kê theo case trong bộ đang chọn
-  const rows = useMemo(() => {
-    const ids = new Set(setCases.map((c) => c.id))
-    const out: { c: AlgCase; s: CaseStat }[] = []
-    for (const [id, s] of stats) {
-      if (!ids.has(id)) continue
-      const c = getCase(id)
-      if (c) out.push({ c, s })
-    }
-    return out.sort((a, b) => b.s.attempts - a.s.attempts)
-  }, [stats, setCases])
-
-  const recognitionRow = useMemo(() => {
-    const ids = new Set(setCases.map((c) => c.id))
-    let attempts = 0
-    let correct = 0
-    for (const [id, s] of stats) {
-      if (!ids.has(id)) continue
-      attempts += s.recognition
-      correct += s.correct
-    }
-    return { attempts, correct, rate: attempts ? Math.round((correct / attempts) * 100) : 0 }
-  }, [stats, setCases])
+  const timer = useTimer({
+    inspection: false, holdTime: settings.holdTime, stopKey: settings.stopKey, escapeAction: settings.escapeAction,
+    enabled: !modalOpen && !saving && !saveError && !betweenCases,
+    onFinish: (time) => {
+      if (pending.current || savingRef.current || betweenCases || time <= 0) return
+      pending.current = { id: uid(), caseId: current.id, time, createdAt: Date.now(), mode: 'timed' }
+      void saveResult()
+    },
+  })
+  const active = timer.phase !== 'idle' && timer.phase !== 'stopped'
+  const locked = active || saving || saveError
+  const last = attempts.at(-1)
+  const [total, best] = attempts.reduce(([sum, min], attempt) => [sum + attempt.time, Math.min(min, attempt.time)], [0, Infinity])
+  const timeText = (time: number) => formatTime(time, settings.precision)
+  const panels = ['History', 'Stats', 'Algorithm']
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-4 p-4 pb-0">
-      <header className="flex shrink-0 flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-lg font-semibold">Algorithm trainer</h1>
-        {focusCase && (
-          <span className="chip flex items-center gap-2 bg-[var(--app-accent)] text-white">
-            Training: {focusCase.name}
-            <button disabled={controlsLocked} onClick={() => setParams({})} aria-label="Clear case filter" className="icon-action font-bold [--action-fg:white] [--action-hover-fg:white]">
-              ✕
-            </button>
-          </span>
-        )}
+    <div className="trainer-page trainer-session flex h-full min-h-0 flex-col">
+      <header className="trainer-header flex shrink-0 flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-lg font-semibold">Trainer <span className="text-sm font-normal text-[var(--timer-muted)]">/ {current.set.toUpperCase()}</span></h1>
+        <button type="button" className="btn-ghost" disabled={locked || cases.length < 2} onClick={advance}>Next case</button>
+        <button type="button" className="btn-subtle" disabled={locked} onClick={onClose}>Close</button>
       </header>
-
-      <section className="card flex shrink-0 flex-wrap items-center gap-2">
-        <span className="text-sm text-[var(--app-muted)]">Set:</span>
-        {SET_IDS.map((id) => (
-          <button
-            key={id}
-            disabled={!!focusCase || controlsLocked}
-            onClick={() => setSetId(id)}
-            className={`chip ${setId === id ? CHIP_ACTIVE : CHIP_IDLE} disabled:opacity-50`}
-          >
-            {id.toUpperCase()}
-          </button>
-        ))}
-        <NavbarDropdown label="Case group" value={group} disabled={!!focusCase || controlsLocked} onChange={setGroup}
-          options={[{ value: 'all', label: `All groups (${setCases.length})` }, ...groupsOfSet(setId).map((g) => ({ value: g.id, label: g.name }))]} />
-        <label className={`flex items-center gap-1 text-sm ${focusCase ? 'opacity-50' : ''}`}>
-          <Switch checked={onlyUnlearned} disabled={!!focusCase || controlsLocked} onCheckedChange={setOnlyUnlearned} />
-          Only unlearned cases
-        </label>
-        <div className="ml-auto flex items-center gap-1">
-          <span className="text-sm text-[var(--app-muted)]">Mode:</span>
-          {(Object.keys(MODE_LABEL) as TrainerMode[]).map((m) => (
-            <button
-              key={m}
-              disabled={controlsLocked}
-              onClick={() => setMode(m)}
-              className={`chip ${mode === m ? CHIP_ACTIVE : CHIP_IDLE}`}
-            >
-              {MODE_LABEL[m]}
-            </button>
-          ))}
+      {saving && <p className="px-4 py-1 text-sm" role="status">Saving attempt…</p>}
+      {saveError && <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-sm" role="alert"><p>Could not save this attempt. Retry before continuing.</p><button type="button" className="btn-subtle" onClick={() => void saveResult()}>Retry save</button></div>}
+      <div className={`cube-desk${active ? ' cube-desk-active' : ''}`}>
+        <div className="cube-desk-stage">
+          <section className="cube-desk-scramble" aria-label="Current case" inert={active}>
+            <div className="flex items-center justify-center gap-3">
+              <div className="trainer-diagram trainer-prompt shrink-0"><CaseDiagram entry={current} /></div>
+              <div className="min-w-0">
+                <h2 className="font-semibold">{current.name}</h2>
+                <p className="text-xs">{getGroupName(current.set, current.group)}</p>
+                {current.setup && <AlgText className="mt-1 block text-xs leading-relaxed wrap-break-word" alg={current.setup} />}
+              </div>
+            </div>
+          </section>
+          <section className="cube-desk-clock" aria-label="Timer">
+            <div className="flex min-h-0 flex-1 flex-col [container-type:inline-size]">
+              <div className="no-select flex flex-1 touch-none cursor-pointer flex-col items-center justify-center"
+                onTouchStart={() => { if (!modalOpen) timer.press() }}
+                onTouchEnd={() => { if (!modalOpen) timer.release() }}
+                onTouchCancel={timer.cancel}>
+                <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} clock={timer.clock}
+                  inspectionLeft={0} inspectionState="none" inInspection={false} precision={settings.precision} runningDisplay={settings.runningDisplay}
+                  timerSize={settings.timerSize} zeroOutAfterSolve={settings.zeroOutAfterSolve} lastResult={last ? { time: last.time, penalty: 'none' } : null} />
+              </div>
+            </div>
+            {!active && <p className="shrink-0 text-center text-[11px] text-[var(--timer-muted)]">Self-reported physical cube time. Moves and solve correctness are not verified.</p>}
+          </section>
         </div>
-      </section>
-
-      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain pb-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
-        <section className="card space-y-3 lg:overflow-y-auto">
-          {saving && <p role="status">Saving attempt…</p>}
-          {saveError && <div role="alert"><p>{saveError}</p>{pendingResult.current && <button disabled={saving} onClick={() => void saveResult()}>Retry save</button>}</div>}
-          {!current ? (
-            <div className="py-16 text-center text-[var(--app-muted)]">
-              <p>No cases match the current filters.</p>
-              <button
-                className="mt-2 text-[var(--app-accent)] underline"
-                onClick={() => {
-                  setOnlyUnlearned(false)
-                  setGroup('all')
-                }}
-              >
-                Clear filters
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="mx-auto aspect-square w-full max-w-[min(24rem,40dvh)] overflow-hidden rounded-lg bg-[var(--app-surface-raised)]">
-                <TwistyCube
-                  key={`${current.id}/${promptVersion}/${mode}`}
-                  ref={cubeRef}
-                  alg=""
-                  setupAlg={current.setup ?? ''}
-                  setupAnchor="end"
-                  stickering={current.stickering ?? stickeringOfSet(current.set)}
-                  visualization={current.set === 'f2l' ? '2D' : 'experimental-2D-LL'}
-                />
-              </div>
-
-              {mode === 'timed' ? (
-                <div className="text-center">
-                  <h2 className="text-lg font-semibold">{current.name}</h2>
-                  <p className="text-xs text-[var(--app-muted)]">{getGroupName(current.set, current.group)}</p>
-                </div>
-              ) : (
-                <p className="text-center text-sm text-[var(--app-muted)]">
-                  {answer
-                    ? answer === current.id
-                      ? 'Correct!'
-                      : `Wrong — answer: ${current.name}`
-                    : promptReady ? 'Which case is this?' : 'Loading case…'}
-                </p>
-              )}
-
-              {mode === 'timed' ? (
-                <>
-                  <p className="text-center text-xs text-[var(--app-muted)]">Self-reported physical cube time. Moves and solve correctness are not verified.</p>
-                  <div
-                    className="no-select flex cursor-pointer flex-col items-center gap-2 py-2"
-                    onTouchStart={(e) => {
-                      e.preventDefault()
-                      timer.press()
-                    }}
-                    onTouchEnd={(e) => {
-                      e.preventDefault()
-                      timer.release()
-                    }}
-                  >
-                    <TimerDisplay
-                      phase={timer.phase}
-                      elapsed={timer.elapsed}
-                      clock={timer.clock}
-                      inspectionLeft={0}
-                      inspectionState="none"
-                      precision={settings.precision}
-                      runningDisplay={settings.runningDisplay}
-                      lastResult={lastResult != null ? { time: lastResult, penalty: 'none' } : null}
-                      inInspection={false}
-                    />
-                  </div>
-                  {sessionTimes.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2 text-sm">
-                      <span className={`chip ${CHIP_IDLE}`}>{sessionTimes.length} self-reported attempts</span>
-                      <span className={`chip ${CHIP_IDLE}`}>Avg {formatTime(sessionMean, settings.precision)}</span>
-                      <span className="chip bg-[var(--app-success-soft)] text-[var(--app-success)]">
-                        Best {formatTime(sessionBest, settings.precision)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      className="btn-ghost"
-                      disabled={controlsLocked}
-                      onClick={() => {
-                        clearScheduled()
-                        advance()
-                      }}
-                    >
-                      Next case
-                    </button>
-                    <button className="btn-ghost" onClick={() => setShowAlg((v) => !v)}>
-                      {showAlg ? 'Hide algorithm' : 'Show algorithm'}
-                    </button>
-                    <Link className="btn-ghost" to={`/learn/${current.set}/${current.id}`}>
-                      Details
-                    </Link>
-                  </div>
-                  {showAlg && (
-                    <p className="text-center">
-                      <AlgText alg={chosenAlg(current)} />
-                    </p>
-                  )}
-                </>
-              ) : (
-                <div className="space-y-2">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {choices.map((c, i) => {
-                      const picked = answer === c.id
-                      const isCorrect = c.id === current.id
-                      const cls = !answer
-                        ? 'border-[var(--app-border)] hover:border-[var(--app-accent)]'
-                        : isCorrect
-                          ? 'border-[var(--app-success)] bg-[var(--app-success-soft)]'
-                          : picked
-                            ? 'border-[var(--app-danger)] bg-[var(--app-danger-soft)]'
-                            : 'border-[var(--app-border)] opacity-60'
-                      return (
-                        <button
-                          key={c.id}
-                          disabled={!!answer || !promptReady || saving}
-                          onClick={() => answerRecognition(c)}
-                          className={`rounded-lg border p-2 text-left transition-colors ${cls}`}
-                        >
-                          <span className="mr-1 text-xs text-[var(--app-muted)]">{i + 1}.</span>
-                          {c.name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <div className="flex justify-center gap-2">
-                    <button
-                      className="btn-ghost"
-                      disabled={controlsLocked}
-                      onClick={() => {
-                        clearScheduled()
-                        advance()
-                      }}
-                    >
-                      Next case
-                    </button>
-                    <Link className="btn-ghost" to={`/learn/${current.set}/${current.id}`}>
-                      Details
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-
-        <aside className="space-y-3 lg:min-h-0 lg:overflow-y-auto">
-          <section className="card space-y-2 text-sm">
-            <h2 className="font-semibold">Training progress</h2>
-            <div className="flex flex-wrap gap-2">
-              <span className={`chip ${CHIP_IDLE}`}>{rows.length} cases with data</span>
-              <span className={`chip ${CHIP_IDLE}`}>
-                Recognition accuracy {recognitionRow.rate}% ({recognitionRow.correct}/{recognitionRow.attempts})
-              </span>
-            </div>
-            <p className="text-xs text-[var(--app-muted)]">
-              Unlearned cases, frequently misrecognized cases, and cases slower than average are picked more often.
-            </p>
-            {results && results.length > 0 && (
-              <button
-                className="btn-ghost text-[var(--app-danger)]"
-                onClick={async () => {
-                  if (await confirmDialog('Delete all trainer history? This cannot be undone.', 'Clear trainer history')) await db.trainerResults.clear()
-                }}
-              >
-                Clear trainer history
-              </button>
-            )}
+        <div className="cube-desk-panels trainer-panels" inert={active}>
+          <div className="trainer-panel-switch" role="group" aria-label="Training panels">
+            {panels.map((name) => <button type="button" key={name} aria-pressed={panel === name} onClick={() => setPanel(name)}>{name}</button>)}
+          </div>
+          <section aria-label="History" data-selected={panel === 'History'}>
+            <h2 className="eyebrow mb-2">History</h2>
+            {attempts.length ? <ol className="m-0 list-none p-0">{attempts.slice(-200).reverse().map((attempt, index) => (
+              <li key={attempt.id} className="flex items-center gap-2 border-b border-[var(--timer-border)] py-1.5">
+                <span className="text-[var(--timer-muted)]">{attempts.length - index}</span><span>{getCase(attempt.caseId)?.name}</span><span className="ml-auto font-mono">{timeText(attempt.time)}</span>
+              </li>
+            ))}</ol> : <p className="text-[var(--timer-muted)]">No attempts this session.</p>}
           </section>
-
-          <section className="card">
-            <h2 className="mb-2 font-semibold">By case — {setId.toUpperCase()}</h2>
-            {rows.length === 0 ? (
-              <p className="py-4 text-center text-sm text-[var(--app-muted)]">No trainer data for this set yet.</p>
-            ) : (
-              <div className="max-h-96 overflow-y-auto">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-[var(--app-surface)] text-left text-[var(--app-muted)]">
-                    <tr>
-                      <th className="py-1">Case</th>
-                      <th className="text-right">Attempts</th>
-                      <th className="text-right">Correct</th>
-                      <th className="text-right">Best</th>
-                      <th className="text-right">Avg</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ c, s }) => (
-                      <tr key={c.id} className="border-t border-[var(--app-border)]">
-                        <td className="py-1">
-                          <Link to={`/learn/${c.set}/${c.id}`} className="hover:text-[var(--app-accent)] hover:underline">
-                            {c.name}
-                          </Link>
-                        </td>
-                        <td className="text-right font-mono">{s.attempts}</td>
-                        <td className="text-right font-mono">{s.recognition > 0 ? `${s.correct}/${s.recognition}` : '-'}</td>
-                        <td className="text-right font-mono text-[var(--app-success)]">
-                          {Number.isFinite(s.best) ? formatTime(s.best, settings.precision) : '-'}
-                        </td>
-                        <td className="text-right font-mono">{s.timed > 0 ? formatTime(s.mean, settings.precision) : '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <section aria-label="Stats" data-selected={panel === 'Stats'}>
+            <h2 className="eyebrow mb-2">Stats</h2>
+            <dl className="grid grid-cols-3 gap-px overflow-hidden rounded border border-[var(--timer-border)] bg-[var(--timer-border)]">
+              {Object.entries({ Attempts: attempts.length, Best: last ? timeText(best) : '—', Avg: last ? timeText(total / attempts.length) : '—' }).map(([label, value]) => (
+                <div className="cube-stat-cell" key={label}><dt className="cube-stat-label">{label}</dt><dd className="cube-stat-value">{value}</dd></div>
+              ))}
+            </dl>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-[var(--timer-muted)]">All-time by case</summary>
+              <table className="mt-1 w-full tabular-nums">
+                <thead><tr className="text-left text-[var(--timer-muted)]"><th scope="col">Case</th><th scope="col">Attempts</th><th scope="col">Best</th><th scope="col">Avg</th></tr></thead>
+                <tbody>{casesOfSet(current.set).map((entry) => {
+                  const stat = stats.get(entry.id)
+                  return stat?.timed ? <tr key={entry.id}><td>{entry.name}</td><td>{stat.timed}</td><td>{timeText(stat.best)}</td><td>{timeText(stat.mean)}</td></tr> : null
+                })}</tbody>
+              </table>
+            </details>
           </section>
-        </aside>
+          <section aria-label="Algorithm" data-selected={panel === 'Algorithm'}>
+            <h2 className="eyebrow mb-2">Algorithm</h2>
+            <div className="flex flex-wrap gap-1">
+              <button type="button" className="btn-ghost" aria-expanded={showAlg} onClick={() => setShowAlg(!showAlg)}>{showAlg ? 'Hide algorithm' : 'Show algorithm'}</button>
+              {!locked && <Link className="btn-ghost" to={`/learn/${current.set}/${current.id}`}>Details</Link>}
+            </div>
+            {showAlg && <AlgText className="mt-2 block leading-relaxed wrap-break-word" alg={chosenAlg(current, progress)} />}
+          </section>
+        </div>
       </div>
     </div>
   )

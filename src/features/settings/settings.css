@@ -1,4 +1,4 @@
-.settings-page { display: flex; flex-direction: column; width: 100%; max-width: 1080px; height: 100%; min-height: 0; margin: 0 auto; padding: 16px 24px 0; color: var(--app-ink); font-size: 14px; line-height: 1.6; }
+.settings-page { display: flex; flex-direction: column; width: 100%; max-width: 1080px; height: 100%; min-height: 0; margin: 0 auto; padding: var(--app-page-inset) var(--app-page-gutter) 0; color: var(--app-ink); font-size: 14px; line-height: 1.6; }
 .settings-page > * { flex-shrink: 0; }
 .settings-page > .settings-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 .settings-layout > .settings-nav { overflow-y: auto; }
@@ -55,7 +55,6 @@
 .cube-desk-clock .font-mono.leading-none.timer-digits { font-size: min(var(--timer-fit, 100cqw), clamp(calc(4.25rem * var(--timer-scale, 1)), min(calc(15vw * var(--timer-scale, 1)), calc(25dvh * var(--timer-scale, 1))), calc(12rem * var(--timer-scale, 1)))) !important; }
 .cube-desk-clock .smart-timer-digits { font-size: min(var(--timer-fit), clamp(1rem, calc(10cqw * var(--timer-scale, 1)), calc(8rem * var(--timer-scale, 1)))); white-space: nowrap; }
 @media (max-width: 767px) {
-  .settings-page { padding: 8px 16px 0; }
   .settings-header { margin-bottom: 8px; }
   .settings-header p { display: none; }
   .settings-page > input[type=search] { margin-bottom: 8px; }

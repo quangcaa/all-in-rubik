@@ -67,7 +67,7 @@ describe('Unified docked navigation', () => {
     expect(navigation().hasAttribute('inert')).toBe(true)
     expect(shell().dataset.navigationOpen).toBe('false')
     expect(host.querySelectorAll('aside')).toHaveLength(1)
-    expect(host.querySelector('.timer-product-brand')?.textContent).toBe('All In Rubik')
+    expect(host.querySelector('.timer-product-brand')?.textContent).toBe(path === '/trainer' ? 'AIRTrainer' : 'All In Rubik')
     expect(host.querySelector('main')?.classList.contains('timer-shell-main-page')).toBe(true)
     expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(path)
     expect(localStorage.getItem('air-rail-collapsed')).toBe('0')
@@ -98,13 +98,27 @@ describe('Unified docked navigation', () => {
     expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/learn')
   })
 
+  it('lists AIRTrainer immediately after AIRTimer, including when opening a case directly', async () => {
+    await renderRoute('/trainer?case=pll-aa')
+    expect(host.querySelector('.timer-product-brand')?.textContent).toBe('AIRTrainer')
+    await clickToggle()
+    const timer = navigation().querySelector('a[href="/"]')!
+    const trainer = navigation().querySelector('a[href="/trainer"]')!
+    expect(timer.textContent).toBe('AIRTimer')
+    expect(timer.nextElementSibling).toBe(trainer)
+    expect(trainer.textContent).toBe('AIRTrainer')
+    expect(trainer.getAttribute('aria-current')).toBe('page')
+  })
+
   it('closes the mobile overlay when choosing a page without replacing the toggle', async () => {
     vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), { matches: query === '(max-width: 767px)', media: query }))
     await renderRoute('/settings')
     const brand = toggle()
     await clickToggle()
-    await navigateTo('/stats')
-    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/stats')
+    navigation().querySelector<HTMLAnchorElement>('a[href="/trainer"]')!.focus()
+    await navigateTo('/trainer')
+    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/trainer')
+    expect(document.activeElement).toBe(brand)
     expect(shell().dataset.navigationOpen).toBe('false')
     expect(navigation().hasAttribute('inert')).toBe(true)
     expect(toggle()).toBe(brand)

@@ -150,7 +150,8 @@ describe('selectable timer modules', () => {
     expect(panels).toMatch(/overflow:\s*visible/)
     expect(slot).toMatch(/overflow:\s*visible/)
     const globalStyles = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
-    expect(globalStyles).toMatch(/\.cube-desk-panels \{[^}]*border-radius:\s*8px/)
+    expect(globalStyles).toMatch(/--app-panel-radius:\s*8px/)
+    expect(globalStyles).toMatch(/\.cube-desk-panels \{[^}]*border-radius:\s*var\(--app-panel-radius\)/)
   })
   it('rounds every mobile slot and the switcher without retaining desktop divider borders', () => {
     const mobileStyles = moduleStyles.slice(moduleStyles.indexOf('@media (max-width: 1023px) {'), moduleStyles.indexOf('@media (max-width: 767px) {'))

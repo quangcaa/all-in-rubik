@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { NavigationDrawerContext } from './navigationDrawer'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
@@ -24,7 +24,8 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Practice',
     items: [
-      { to: '/', label: 'Timer', icon: TimerIcon, end: true },
+      { to: '/', label: 'AIRTimer', icon: TimerIcon, end: true },
+      { to: '/trainer', label: 'AIRTrainer', icon: TargetIcon },
       { to: '/stats', label: 'Statistics', icon: ChartIcon },
     ],
   },
@@ -32,7 +33,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'Academy',
     items: [
       { to: '/learn', label: 'Learn', icon: BookIcon },
-      { to: '/trainer', label: 'Trainer', icon: TargetIcon },
     ],
   },
 ]
@@ -53,7 +53,7 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-2">
+      <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-[var(--app-panel-gap)] py-2">
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="space-y-0.5">
             <div className="eyebrow px-2 pb-1">{group.title}</div>
@@ -65,7 +65,7 @@ function SidebarBody({ onNavigate }: { onNavigate: () => void }) {
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
-                  className="app-nav-item group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors"
+                  className="app-nav-item relative flex min-h-11 items-center gap-3 rounded-[var(--app-panel-radius)] px-3 text-sm font-medium transition-colors"
                 >
                   {({ isActive }) => (
                     <>
@@ -110,39 +110,53 @@ export function Layout({ children }: { children: ReactNode }) {
   const focus = useFocusMode((s) => s.focus)
   const manualFocus = useFocusMode((s) => s.manualFocus)
   const timerNavigation = useRef<HTMLElement>(null)
+  const navigationToggle = useRef<HTMLButtonElement>(null)
   const location = useLocation()
   const [navigationOpen, setNavigationOpen] = useState(false)
   const isTimer = location.pathname === '/'
+  const product = isTimer ? 'AIRTimer' : /^\/trainer\/?$/i.test(location.pathname) ? 'AIRTrainer' : 'All In Rubik'
   const navigationHidden = isTimer && (focus || manualFocus)
 
   if (navigationHidden && navigationOpen) setNavigationOpen(false)
 
+  const closeNavigation = useCallback(() => {
+    if (timerNavigation.current?.contains(document.activeElement)) {
+      navigationToggle.current?.focus({ preventScroll: true })
+    }
+    setNavigationOpen(false)
+  }, [])
+
+  function onNavigationKeyDown(event: KeyboardEvent) {
+    event.stopPropagation()
+    if (navigationOpen && event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault()
+      closeNavigation()
+    }
+  }
+
   useEffect(() => {
     if (!navigationOpen) return
-    const onEscape = (event: KeyboardEvent) => {
+    const onEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       event.preventDefault()
-      if (timerNavigation.current?.contains(document.activeElement)) {
-        document.getElementById('timer-navigation-toggle')?.focus({ preventScroll: true })
-      }
-      setNavigationOpen(false)
+      closeNavigation()
     }
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
-  }, [navigationOpen])
+  }, [navigationOpen, closeNavigation])
 
   return (
     <NavigationDrawerContext.Provider value={{ open: navigationOpen && !navigationHidden, openDrawer: () => setNavigationOpen(true) }}>
       <div className="timer-shell" data-navigation-open={navigationOpen && !navigationHidden}>
-        <div hidden={navigationHidden} className="timer-shell-brand timer-brand-group" onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation() }} onKeyUp={(event) => event.stopPropagation()}>
-          <button id="timer-navigation-toggle" type="button" className="timer-platform-brand" onClick={() => setNavigationOpen((open) => !open)} aria-label={navigationOpen ? 'AIR — Close navigation' : 'AIR — Open navigation'} aria-expanded={navigationOpen && !navigationHidden} aria-controls="timer-navigation">
+        <div hidden={navigationHidden} className="timer-shell-brand timer-brand-group" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
+          <button ref={navigationToggle} id="timer-navigation-toggle" type="button" className="timer-platform-brand" onClick={() => setNavigationOpen((open) => !open)} aria-label={navigationOpen ? 'AIR — Close navigation' : 'AIR — Open navigation'} aria-expanded={navigationOpen && !navigationHidden} aria-controls="timer-navigation">
             <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
             <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
           </button>
-          <span className="timer-product-brand text-sm font-semibold">{navigationOpen || !isTimer ? 'All In Rubik' : 'AIRTimer'}</span>
+          <span className="timer-product-brand text-sm font-semibold">{navigationOpen ? 'All In Rubik' : product}</span>
         </div>
-        <aside ref={timerNavigation} id="timer-navigation" aria-label="AIR navigation" aria-hidden={!navigationOpen || navigationHidden} inert={!navigationOpen || navigationHidden} className="timer-navigation" onKeyDown={(event) => { if (event.key !== 'Escape') event.stopPropagation() }} onKeyUp={(event) => event.stopPropagation()}>
-          <SidebarBody onNavigate={() => { if (window.matchMedia?.('(max-width: 767px)').matches) setNavigationOpen(false) }} />
+        <aside ref={timerNavigation} id="timer-navigation" aria-label="AIR navigation" aria-hidden={!navigationOpen || navigationHidden} inert={!navigationOpen || navigationHidden} className="timer-navigation" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
+          <SidebarBody onNavigate={() => { if (window.matchMedia?.('(max-width: 767px)').matches) closeNavigation() }} />
         </aside>
         <main className={`timer-shell-main${isTimer ? '' : ' timer-shell-main-page'}`}>{children}</main>
       </div>

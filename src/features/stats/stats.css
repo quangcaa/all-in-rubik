@@ -6,9 +6,9 @@
   height: 100%;
   min-height: 0;
   margin: 0 auto;
-  padding: 16px clamp(16px, 3vw, 48px) 0;
+  padding: var(--app-page-inset) var(--app-page-gutter) 0;
   color: var(--app-ink);
-  font-family: 'Be Vietnam Pro', sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.6;
   --stats-soft-accent: color-mix(in srgb, var(--app-accent) 7%, var(--app-surface));
@@ -118,7 +118,6 @@
   .stats-page .stats-filter-note { display: none; }
 }
 @media (max-width: 760px) {
-  .stats-page { padding-top: 8px; }
   .stats-page .stats-header { align-items: stretch; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .stats-page .stats-header > div > p, .stats-page .stats-header .stats-eyebrow { display: none; }
   .stats-page .stats-session { max-width: none; min-width: 0; }
