@@ -204,7 +204,8 @@ describe('algorithm case integrity', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ getExtension: () => ({ loseContext }) } as unknown as RenderingContext)
     await render()
     const stage = container.querySelector('.formula-stage')!
-    expect([...stage.children].map((child) => child.className)).toEqual(['formula-preview-cube', 'formula-diagram', 'formula-player'])
+    expect([...stage.children].map((child) => child.className)).toEqual(['formula-views', 'formula-player'])
+    expect([...stage.querySelector('.formula-views')!.children].map((child) => child.className)).toEqual(['formula-preview-cube', 'formula-diagram'])
     expect(stage.querySelector('.formula-preview-cube')?.getAttribute('aria-label')).toContain('khối 3D')
   })
 

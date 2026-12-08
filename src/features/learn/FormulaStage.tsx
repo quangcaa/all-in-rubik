@@ -67,8 +67,10 @@ export function FormulaStage({ label, lastLayer, run, ...state }: StageProps) {
 
   return (
     <div className="formula-stage" data-running={running || undefined}>
-      <FormulaPreview {...view} label={`${label}, khối 3D. Phím mũi tên để xoay, Home để về góc ban đầu`} />
-      <FormulaDiagram {...view} lastLayer={lastLayer} label={`${label}, hình 2D`} onError={fail} />
+      <div className="formula-views">
+        <FormulaPreview {...view} label={`${label}, khối 3D. Phím mũi tên để xoay, Home để về góc ban đầu`} />
+        <FormulaDiagram {...view} lastLayer={lastLayer} label={`${label}, hình 2D`} onError={fail} />
+      </div>
       {(total > 0 || invalid) && (
         <div className="formula-player" role="group" aria-label={`Chạy ${label}`}>
           <ol className="formula-track" aria-label="Các nước">
