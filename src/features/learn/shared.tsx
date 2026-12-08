@@ -8,6 +8,12 @@ export const STATUS_LABEL: Record<LearnStatus, string> = {
   learned: 'Learned',
 }
 
+export const FORMULA_STATUS_LABEL: Record<LearnStatus, string> = {
+  unknown: 'Chưa học',
+  learning: 'Đang học',
+  learned: 'Đã thuộc',
+}
+
 export const STATUS_DOT: Record<LearnStatus, string> = {
   unknown: 'bg-slate-400 dark:bg-slate-600',
   learning: 'bg-amber-500',

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../../components/layout/icons'
 import { NavbarDropdown } from '../../../components/NavbarDropdown'
@@ -10,9 +10,9 @@ import type { LearnStatus } from '../../../lib/types'
 import { FormulaDiagram } from '../FormulaDiagram'
 import { LearnNav } from '../LearnNav'
 import { FORMULA_LANDING } from '../learnNavigation'
-import { AlgText, STATUS_DOT, STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
+import { AlgText, FORMULA_STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
 
-const STATUSES: LearnStatus[] = ['unknown', 'learning', 'learned']
+const STATUSES = Object.entries(FORMULA_STATUS_LABEL).map(([value, label]) => ({ value, label }))
 
 export default function AlgCasePage() {
   const { set, caseId } = useParams()
@@ -28,84 +28,108 @@ function AlgCaseContent({ algCase }: { algCase: AlgCase }) {
   const [selected, setSelected] = useState<number | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [savedCustom, setSavedCustom] = useState<string | null>(null)
-  const { set } = algCase
-  const chosenIndex = Math.max(0, Math.min(selected ?? progress?.chosenAlg ?? 0, algCase.algs.length - 1))
+  const [copied, setCopied] = useState<{ id: number | 'custom'; ok: boolean } | null>(null)
+  const copyRequest = useRef(0)
+  const customField = useRef<HTMLInputElement>(null)
+  const { set, algs } = algCase
+  const chosenIndex = selected ?? (algs[progress?.chosenAlg ?? 0] ? progress?.chosenAlg ?? 0 : 0)
   const customAlg = savedCustom ?? progress?.customAlg?.trim() ?? ''
   const customInput = draft ?? customAlg
-  const activeAlg = customAlg || algCase.algs[chosenIndex]
   const status = progress?.status ?? 'unknown'
   const { prev, next } = neighbourCases(algCase.id)
   const groupName = getGroupName(set, algCase.group)
   const groupCases = casesOfSet(set).filter((c) => c.group === algCase.group)
   const chooseAlg = (index: number) => {
+    if (index === chosenIndex) return
     setSelected(index)
-    setDraft(null)
-    setSavedCustom('')
-    void saveAlgProgress(algCase.id, { chosenAlg: index, customAlg: undefined })
+    void saveAlgProgress(algCase.id, { chosenAlg: index })
   }
-  const applyCustom = () => {
-    if (draft === null) return
-    const custom = draft.trim()
+  const saveCustom = (custom: string, trigger: HTMLElement | null) => {
+    if (trigger === document.activeElement) customField.current?.focus()
     setDraft(null)
     setSavedCustom(custom)
     void saveAlgProgress(algCase.id, { customAlg: custom || undefined })
   }
+  const copy = async (id: number | 'custom', alg: string) => {
+    const request = ++copyRequest.current
+    setCopied(null)
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(alg)
+      ok = true
+    } catch {
+      // The formula text stays selectable when clipboard access is unavailable.
+    }
+    if (request === copyRequest.current) setCopied({ id, ok })
+  }
+  const copyButton = (id: number | 'custom', alg: string, label: string) => (
+    <Button variant="ghost" className="min-h-11" aria-label={`Sao chép ${label}`} onClick={() => void copy(id, alg)}>
+      {copied?.id === id && copied.ok ? 'Đã chép' : 'Sao chép'}
+    </Button>
+  )
 
   return (
-    <div className="learn-page formula-page">
+    <div className="learn-page formula-page" lang="vi">
       <LearnNav />
       <header className="formula-heading">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1>{algCase.name}</h1>
-          <span className="text-sm text-muted-foreground">{groupName}</span>
-        </div>
-        <nav className="flex flex-wrap gap-2" aria-label="Case navigation">
-          <Button asChild variant="ghost" className="min-h-11"><Link to={`/learn/${set}`}>All {set.toUpperCase()} cases</Link></Button>
-          {prev && <Button asChild variant="outline" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${prev.id}`} aria-label={`Previous case: ${prev.name}`} title={prev.name}><ChevronLeftIcon /></Link></Button>}
-          {next && <Button asChild variant="outline" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${next.id}`} aria-label={`Next case: ${next.name}`} title={next.name}><ChevronRightIcon /></Link></Button>}
+        <div className="formula-title"><h1>{algCase.name}</h1><p lang="en">{groupName}</p></div>
+        <nav className="flex flex-wrap gap-1" aria-label="Điều hướng trường hợp">
+          <Button asChild variant="ghost" className="min-h-11"><Link to={`/learn/${set}`}>Về {set.toUpperCase()}</Link></Button>
+          {prev && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${prev.id}`} aria-label={`Trường hợp trước: ${prev.name}`} title={prev.name}><ChevronLeftIcon /></Link></Button>}
+          {next && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${next.id}`} aria-label={`Trường hợp sau: ${next.name}`} title={next.name}><ChevronRightIcon /></Link></Button>}
         </nav>
       </header>
-      <section className="learn-surface formula-recognition p-3 sm:p-4" aria-label="Selected formula">
-        {algCase.setup && <FormulaDiagram setup={algCase.setup} stickering={algCase.stickering ?? stickeringOfSet(set)} lastLayer={set !== 'f2l'} label={`Recognition: ${algCase.name}`} />}
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{customAlg ? 'Custom algorithm' : `Selected · #${chosenIndex + 1}`}</h2>
-          <AlgText alg={activeAlg} className="formula-sequence mt-1 block font-semibold" />
-        </div>
-      </section>
-      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="learn-surface flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-          <h2 className="text-sm font-semibold">Algorithm variants <span className="font-normal text-muted-foreground">· {algCase.algs.length}</span></h2>
-          <div className="grid gap-2">
-            {algCase.algs.map((alg, i) => (
-              <button key={i} type="button" onClick={() => chooseAlg(i)} className="learn-alg-choice" data-active={!customAlg && i === chosenIndex} aria-pressed={!customAlg && i === chosenIndex}>
-                <span className="shrink-0 text-xs text-muted-foreground">#{i + 1}</span>
-                <AlgText alg={alg} className="formula-sequence min-w-0 text-sm" />
-              </button>
+      <div className="formula-detail-grid">
+        <section aria-labelledby="formula-variants-title" className="min-w-0">
+          <header className="formula-group-heading">
+            <h2 id="formula-variants-title">Công thức</h2>
+            <p className="formula-meta">{set === 'f2l' ? 'Khe trước phải (FR)' : 'Nhìn từ U, mặt F ở dưới hình'}</p>
+          </header>
+          <div className="formula-variants">
+            {algs.map((alg, i) => (
+              <article key={i} className="formula-variant" data-selected={i === chosenIndex}>
+                <FormulaDiagram alg={alg} stickering={algCase.stickering ?? (set === 'f2l' ? 'LS' : stickeringOfSet(set))} lastLayer={set !== 'f2l'} label={`${algCase.name}, cách cầm cho công thức ${i + 1}`} />
+                <div className="formula-variant-body">
+                  <h3 className="formula-meta">Công thức {i + 1}{i === chosenIndex && algs.length > 1 && ' · Ưu tiên'}</h3>
+                  <AlgText alg={alg} className="formula-sequence" />
+                  <div className="formula-actions">
+                    {algs.length > 1 && <Button variant="outline" className="min-h-11 aria-disabled:opacity-50" aria-disabled={i === chosenIndex} tabIndex={i === chosenIndex ? -1 : undefined} aria-label={`Ưu tiên công thức ${i + 1}`} onClick={() => chooseAlg(i)}>Ưu tiên</Button>}
+                    {copyButton(i, alg, `công thức ${i + 1}`)}
+                  </div>
+                </div>
+              </article>
             ))}
           </div>
         </section>
-        <div className="grid min-w-0 gap-3">
-          <form className="learn-surface grid min-w-0 gap-3 p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); applyCustom() }}>
-            <Field><FieldLabel htmlFor="custom-algorithm">Your algorithm</FieldLabel>
-              <Input id="custom-algorithm" className="min-h-11 font-mono" placeholder="e.g. R U R' U'" value={customInput} onChange={(event) => setDraft(event.target.value)} onBlur={applyCustom} />
-            </Field>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="outline" className="min-h-11">Save</Button>
-              <Button type="button" variant="ghost" className="min-h-11" onClick={() => chooseAlg(chosenIndex)}>Reset to default</Button>
-            </div>
-          </form>
-          <div className="learn-surface flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
-            <span className="text-sm font-medium" aria-hidden="true">Status</span>
-            <NavbarDropdown label="Learning progress" value={status} options={STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} onChange={(value) => void saveAlgProgress(algCase.id, { status: value as LearnStatus })} />
-          </div>
+        <div className="formula-settings">
+          <section aria-labelledby="formula-custom-title">
+            <header className="formula-group-heading"><h2 id="formula-custom-title">Công thức riêng</h2></header>
+            {customAlg && <div className="formula-custom-preview">
+              <p className="formula-meta">Được dùng khi luyện tập · Không có hình đối chiếu</p>
+              <AlgText alg={customAlg} className="formula-sequence" />
+              <div className="formula-actions">{copyButton('custom', customAlg, 'công thức riêng')}</div>
+            </div>}
+            <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (draft !== null) saveCustom(draft.trim(), (event.nativeEvent as SubmitEvent).submitter) }}>
+              <Field><FieldLabel htmlFor="custom-algorithm" className="sr-only">Công thức riêng</FieldLabel>
+                <Input ref={customField} id="custom-algorithm" autoCapitalize="off" spellCheck={false} className="min-h-11 font-mono text-base" placeholder="VD: R U R' U'" value={customInput} onChange={(event) => setDraft(event.target.value)} />
+              </Field>
+              <div className="flex flex-wrap gap-1">
+                <Button type="submit" variant="outline" className="min-h-11" disabled={draft === null}>Lưu</Button>
+                {customAlg && <Button type="button" variant="ghost" className="min-h-11" onClick={(event) => saveCustom('', event.currentTarget)}>Bỏ công thức riêng</Button>}
+              </div>
+            </form>
+          </section>
+          <section>
+            <header className="formula-group-heading"><h2>Tiến độ</h2></header>
+            <NavbarDropdown label="Tiến độ học" value={status} options={STATUSES} onChange={(value) => void saveAlgProgress(algCase.id, { status: value as LearnStatus })} />
+          </section>
         </div>
       </div>
-      {groupCases.length > 1 && <nav className="learn-surface p-3 sm:p-4" aria-label="Cases in this group">
-        <h2 className="mb-2 text-sm font-semibold">{groupName}</h2>
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
-          {groupCases.map((c) => <Link key={c.id} to={`/learn/${set}/${c.id}`} className="learn-group flex min-h-11 min-w-0 items-center gap-2 break-words" data-active={c.id === algCase.id} aria-current={c.id === algCase.id ? 'page' : undefined}>
-            <span className={`size-1.5 shrink-0 rounded-full ${STATUS_DOT[progressMap.get(c.id)?.status ?? 'unknown']}`} aria-hidden="true" /><span className="min-w-0">{c.name}</span>
-          </Link>)}
+      <p role="status" className={copied && !copied.ok ? 'formula-meta' : 'sr-only'}>{copied ? (copied.ok ? 'Đã sao chép công thức.' : 'Không thể sao chép tự động. Bạn có thể bôi đen công thức và sao chép thủ công.') : ''}</p>
+      {groupCases.length > 1 && <nav aria-labelledby="formula-related-title">
+        <header className="formula-group-heading"><h2 id="formula-related-title">Cùng nhóm</h2></header>
+        <div className="formula-related">
+          {groupCases.map((c) => <Link key={c.id} to={`/learn/${set}/${c.id}`} className="learn-group flex min-h-11 min-w-0 items-center" data-active={c.id === algCase.id} aria-current={c.id === algCase.id ? 'page' : undefined}>{c.name}</Link>)}
         </div>
       </nav>}
     </div>

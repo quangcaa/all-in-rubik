@@ -21,24 +21,24 @@ export default function BeginnerPage() {
   const id = beginnerStepId(search, hash)
   const step = BEGINNER_STEPS.find((entry) => entry.id === id) ?? BEGINNER_STEPS[0]
   return (
-    <div className="learn-page formula-page">
+    <div className="learn-page formula-page" lang="vi">
       <LearnNav />
-      <section id={step.id} className="flex scroll-mt-4 flex-col gap-3" aria-labelledby="beginner-step-title">
+      <section id={step.id} className="grid min-w-0 scroll-mt-4 gap-4" aria-labelledby="beginner-step-title">
         <header className="formula-heading">
-          <h1 id="beginner-step-title">{step.step}. {step.title}</h1>
-          <p className="text-sm text-muted-foreground">Trắng ở D · Vàng ở U</p>
+          <div className="formula-title"><h1 id="beginner-step-title">{step.step}. {step.title}</h1></div>
+          <p className="formula-meta">Trắng ở D · Vàng ở U</p>
         </header>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="formula-beginner">
           {step.algs.map((entry) => (
-            <article key={entry.id} className="learn-surface flex min-w-0 flex-col gap-3 p-3 sm:p-4">
+            <article key={entry.id} className="learn-surface min-w-0">
               <div className="formula-recognition">
                 <FormulaDiagram setup={`${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`} label={`Trạng thái mẫu: ${entry.name}`} />
-                <div className="min-w-0">
+                <div className="formula-variant-body">
                   <h2 className="text-sm font-semibold">{entry.name}</h2>
-                  <AlgText alg={entry.alg} className="formula-sequence mt-1 block font-semibold" />
+                  <AlgText alg={entry.alg} className="formula-sequence" />
                 </div>
               </div>
-              <ul className="grid gap-1.5 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">
+              <ul className="formula-conditions">
                 {CONDITIONS[entry.id].map((text) => <li key={text}>{text}</li>)}
               </ul>
             </article>

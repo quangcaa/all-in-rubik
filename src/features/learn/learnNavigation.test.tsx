@@ -86,7 +86,7 @@ it.each(['f2l', 'oll', 'pll'] as const)('preserves %s deep links with old query 
   const nextSet = set === 'oll' ? 'pll' : 'oll'
   await click(host.querySelector<HTMLAnchorElement>(`[aria-label="CFOP group"] a[href="/learn/${nextSet}"]`)!)
   expect(url()).toBe(`/learn/${nextSet}`)
-  expect(host.querySelector('[aria-label="Search cases"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="Tìm trường hợp"]')).not.toBeNull()
 })
 
 it('preserves Beginner query URLs and gives a valid legacy hash precedence', async () => {
