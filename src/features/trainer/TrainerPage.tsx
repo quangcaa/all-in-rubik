@@ -19,6 +19,8 @@ import { buildChoices, pickWeighted, statsByCase, type CaseStat } from './traine
 
 const SET_IDS: AlgSetId[] = ['f2l', 'oll', 'pll']
 const MODE_LABEL = { timed: 'Timed', recognition: 'Recognition' } as const
+const CHIP_ACTIVE = 'bg-[var(--app-accent)] text-white'
+const CHIP_IDLE = 'bg-[var(--app-surface-raised)] text-[var(--app-muted)]'
 type TrainerMode = keyof typeof MODE_LABEL
 
 export default function TrainerPage() {
@@ -297,9 +299,9 @@ export default function TrainerPage() {
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-4 p-4 pb-0">
       <header className="flex shrink-0 flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold">Algorithm trainer</h1>
+        <h1 className="mr-auto text-lg font-semibold">Algorithm trainer</h1>
         {focusCase && (
-          <span className="chip flex items-center gap-2 bg-indigo-600 text-white">
+          <span className="chip flex items-center gap-2 bg-[var(--app-accent)] text-white">
             Training: {focusCase.name}
             <button disabled={controlsLocked} onClick={() => setParams({})} aria-label="Clear case filter" className="icon-action font-bold [--action-fg:white] [--action-hover-fg:white]">
               ✕
@@ -309,13 +311,13 @@ export default function TrainerPage() {
       </header>
 
       <section className="card flex shrink-0 flex-wrap items-center gap-2">
-        <span className="text-sm text-slate-500">Set:</span>
+        <span className="text-sm text-[var(--app-muted)]">Set:</span>
         {SET_IDS.map((id) => (
           <button
             key={id}
             disabled={!!focusCase || controlsLocked}
             onClick={() => setSetId(id)}
-            className={`chip ${setId === id ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'} disabled:opacity-50`}
+            className={`chip ${setId === id ? CHIP_ACTIVE : CHIP_IDLE} disabled:opacity-50`}
           >
             {id.toUpperCase()}
           </button>
@@ -327,13 +329,13 @@ export default function TrainerPage() {
           Only unlearned cases
         </label>
         <div className="ml-auto flex items-center gap-1">
-          <span className="text-sm text-slate-500">Mode:</span>
+          <span className="text-sm text-[var(--app-muted)]">Mode:</span>
           {(Object.keys(MODE_LABEL) as TrainerMode[]).map((m) => (
             <button
               key={m}
               disabled={controlsLocked}
               onClick={() => setMode(m)}
-              className={`chip ${mode === m ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
+              className={`chip ${mode === m ? CHIP_ACTIVE : CHIP_IDLE}`}
             >
               {MODE_LABEL[m]}
             </button>
@@ -346,10 +348,10 @@ export default function TrainerPage() {
           {saving && <p role="status">Saving attempt…</p>}
           {saveError && <div role="alert"><p>{saveError}</p>{pendingResult.current && <button disabled={saving} onClick={() => void saveResult()}>Retry save</button>}</div>}
           {!current ? (
-            <div className="py-16 text-center text-slate-500">
+            <div className="py-16 text-center text-[var(--app-muted)]">
               <p>No cases match the current filters.</p>
               <button
-                className="mt-2 text-indigo-500 underline"
+                className="mt-2 text-[var(--app-accent)] underline"
                 onClick={() => {
                   setOnlyUnlearned(false)
                   setGroup('all')
@@ -360,7 +362,7 @@ export default function TrainerPage() {
             </div>
           ) : (
             <>
-              <div className="mx-auto aspect-square w-full max-w-[min(24rem,40dvh)] overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-950">
+              <div className="mx-auto aspect-square w-full max-w-[min(24rem,40dvh)] overflow-hidden rounded-lg bg-[var(--app-surface-raised)]">
                 <TwistyCube
                   key={`${current.id}/${promptVersion}/${mode}`}
                   ref={cubeRef}
@@ -375,10 +377,10 @@ export default function TrainerPage() {
               {mode === 'timed' ? (
                 <div className="text-center">
                   <h2 className="text-lg font-semibold">{current.name}</h2>
-                  <p className="text-xs text-slate-500">{getGroupName(current.set, current.group)}</p>
+                  <p className="text-xs text-[var(--app-muted)]">{getGroupName(current.set, current.group)}</p>
                 </div>
               ) : (
-                <p className="text-center text-sm text-slate-500">
+                <p className="text-center text-sm text-[var(--app-muted)]">
                   {answer
                     ? answer === current.id
                       ? 'Correct!'
@@ -389,7 +391,7 @@ export default function TrainerPage() {
 
               {mode === 'timed' ? (
                 <>
-                  <p className="text-center text-xs text-slate-500">Self-reported physical cube time. Moves and solve correctness are not verified.</p>
+                  <p className="text-center text-xs text-[var(--app-muted)]">Self-reported physical cube time. Moves and solve correctness are not verified.</p>
                   <div
                     className="no-select flex cursor-pointer flex-col items-center gap-2 py-2"
                     onTouchStart={(e) => {
@@ -415,9 +417,9 @@ export default function TrainerPage() {
                   </div>
                   {sessionTimes.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-2 text-sm">
-                      <span className="chip bg-slate-100 dark:bg-slate-800">{sessionTimes.length} self-reported attempts</span>
-                      <span className="chip bg-slate-100 dark:bg-slate-800">Avg {formatTime(sessionMean, settings.precision)}</span>
-                      <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className={`chip ${CHIP_IDLE}`}>{sessionTimes.length} self-reported attempts</span>
+                      <span className={`chip ${CHIP_IDLE}`}>Avg {formatTime(sessionMean, settings.precision)}</span>
+                      <span className="chip bg-[var(--app-success-soft)] text-[var(--app-success)]">
                         Best {formatTime(sessionBest, settings.precision)}
                       </span>
                     </div>
@@ -453,12 +455,12 @@ export default function TrainerPage() {
                       const picked = answer === c.id
                       const isCorrect = c.id === current.id
                       const cls = !answer
-                        ? 'border-slate-200 hover:border-indigo-400 dark:border-slate-700'
+                        ? 'border-[var(--app-border)] hover:border-[var(--app-accent)]'
                         : isCorrect
-                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40'
+                          ? 'border-[var(--app-success)] bg-[var(--app-success-soft)]'
                           : picked
-                            ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40'
-                            : 'border-slate-200 opacity-60 dark:border-slate-700'
+                            ? 'border-[var(--app-danger)] bg-[var(--app-danger-soft)]'
+                            : 'border-[var(--app-border)] opacity-60'
                       return (
                         <button
                           key={c.id}
@@ -466,7 +468,7 @@ export default function TrainerPage() {
                           onClick={() => answerRecognition(c)}
                           className={`rounded-lg border p-2 text-left transition-colors ${cls}`}
                         >
-                          <span className="mr-1 text-xs text-slate-400">{i + 1}.</span>
+                          <span className="mr-1 text-xs text-[var(--app-muted)]">{i + 1}.</span>
                           {c.name}
                         </button>
                       )
@@ -497,17 +499,17 @@ export default function TrainerPage() {
           <section className="card space-y-2 text-sm">
             <h2 className="font-semibold">Training progress</h2>
             <div className="flex flex-wrap gap-2">
-              <span className="chip bg-slate-100 dark:bg-slate-800">{rows.length} cases with data</span>
-              <span className="chip bg-slate-100 dark:bg-slate-800">
+              <span className={`chip ${CHIP_IDLE}`}>{rows.length} cases with data</span>
+              <span className={`chip ${CHIP_IDLE}`}>
                 Recognition accuracy {recognitionRow.rate}% ({recognitionRow.correct}/{recognitionRow.attempts})
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--app-muted)]">
               Unlearned cases, frequently misrecognized cases, and cases slower than average are picked more often.
             </p>
             {results && results.length > 0 && (
               <button
-                className="btn-ghost text-rose-500"
+                className="btn-ghost text-[var(--app-danger)]"
                 onClick={async () => {
                   if (await confirmDialog('Delete all trainer history? This cannot be undone.', 'Clear trainer history')) await db.trainerResults.clear()
                 }}
@@ -520,11 +522,11 @@ export default function TrainerPage() {
           <section className="card">
             <h2 className="mb-2 font-semibold">By case — {setId.toUpperCase()}</h2>
             {rows.length === 0 ? (
-              <p className="py-4 text-center text-sm text-slate-500">No trainer data for this set yet.</p>
+              <p className="py-4 text-center text-sm text-[var(--app-muted)]">No trainer data for this set yet.</p>
             ) : (
               <div className="max-h-96 overflow-y-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-white text-left text-slate-500 dark:bg-slate-900">
+                  <thead className="sticky top-0 bg-[var(--app-surface)] text-left text-[var(--app-muted)]">
                     <tr>
                       <th className="py-1">Case</th>
                       <th className="text-right">Attempts</th>
@@ -535,15 +537,15 @@ export default function TrainerPage() {
                   </thead>
                   <tbody>
                     {rows.map(({ c, s }) => (
-                      <tr key={c.id} className="border-t border-slate-100 dark:border-slate-800">
+                      <tr key={c.id} className="border-t border-[var(--app-border)]">
                         <td className="py-1">
-                          <Link to={`/learn/${c.set}/${c.id}`} className="hover:text-indigo-500 hover:underline">
+                          <Link to={`/learn/${c.set}/${c.id}`} className="hover:text-[var(--app-accent)] hover:underline">
                             {c.name}
                           </Link>
                         </td>
                         <td className="text-right font-mono">{s.attempts}</td>
                         <td className="text-right font-mono">{s.recognition > 0 ? `${s.correct}/${s.recognition}` : '-'}</td>
-                        <td className="text-right font-mono text-emerald-500">
+                        <td className="text-right font-mono text-[var(--app-success)]">
                           {Number.isFinite(s.best) ? formatTime(s.best, settings.precision) : '-'}
                         </td>
                         <td className="text-right font-mono">{s.timed > 0 ? formatTime(s.mean, settings.precision) : '-'}</td>

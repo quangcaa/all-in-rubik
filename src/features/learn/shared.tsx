@@ -16,9 +16,9 @@ export const FORMULA_STATUS_LABEL: Record<LearnStatus, string> = {
 }
 
 export const STATUS_DOT: Record<LearnStatus, string> = {
-  unknown: 'bg-slate-400 dark:bg-slate-600',
-  learning: 'bg-amber-500',
-  learned: 'bg-emerald-500',
+  unknown: 'bg-[var(--app-muted)]',
+  learning: 'bg-[var(--app-warning)]',
+  learned: 'bg-[var(--app-success)]',
 }
 
 export function useAlgProgressMap(): Map<string, AlgProgress> {
@@ -45,7 +45,7 @@ export function AlgText({ alg, className = '' }: { alg: string; className?: stri
   return (
     <code className={`font-mono ${className}`}>
       {tokens.map((t, i) => (
-        <span key={i} className={t.includes("'") ? 'text-rose-500 dark:text-rose-400' : ''}>
+        <span key={i} className={t.includes("'") ? 'text-[var(--app-danger)]' : ''}>
           {t}
           {i < tokens.length - 1 ? ' ' : ''}
         </span>

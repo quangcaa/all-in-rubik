@@ -79,7 +79,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
           Export session (CSV)
         </button>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--app-border)] pt-3">
         <span className="text-sm">Import file (All in Rubik or csTimer):</span>
         <select className="input" value={mode} onChange={(e) => setMode(e.target.value as 'merge' | 'replace')} aria-label="Import mode">
           <option value="merge">Merge with existing data</option>
@@ -100,7 +100,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
           }}
         />
       </div>
-      {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-emerald-500' : 'text-rose-500'}`}>{msg.text}</p>}
+      {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-[var(--app-success)]' : 'text-[var(--app-danger)]'}`}>{msg.text}</p>}
     </section>
   )
 }

@@ -42,7 +42,9 @@
 .learn-nav-link { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; padding: 9px 13px; border-radius: 6px; color: var(--app-muted); font-size: .8125rem; font-weight: 500; white-space: nowrap; transition: background-color 150ms, color 150ms; }
 .learn-nav-link:hover, .learn-group:hover { background: var(--app-surface-raised); color: var(--app-ink); }
 .learn-nav-link-active { background: var(--app-surface-raised); color: var(--app-accent); }
-.learn-header { padding-block: clamp(24px, 4vw, 40px); }
+.learn-header { padding-block: 12px; }
+.learn-header > .eyebrow, .learn-header > .learn-description { display: none; }
+.learn-header > .learn-title { margin-top: 0; font-size: 1.125rem; letter-spacing: -.02em; }
 .learn-title { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 600; line-height: 1.25; letter-spacing: -.04em; }
 .learn-description { max-width: 65ch; font-size: .875rem; line-height: 1.8; color: var(--app-muted); }
 .learn-surface, .learn-case-card { border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface); color: var(--app-ink); }
@@ -220,7 +222,7 @@
 .formula-track li { min-inline-size: 3ch; padding: 3px 5px; border-radius: 5px; background: var(--sheet-panel); text-align: center; color: var(--sheet-muted); white-space: nowrap; transition: background-color .15s, color .15s; }
 .formula-track li[data-state='done'] { color: var(--app-ink); }
 .formula-track li[data-state='current'] { background: var(--app-accent); color: var(--app-surface); font-weight: 700; }
-.formula-track li[data-state='failed'] { background: #b42318; color: #fff; font-weight: 700; }
+.formula-track li[data-state='failed'] { background: var(--app-danger); color: #fff; font-weight: 700; }
 .formula-player-bar { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 6px 8px; }
 .formula-player-buttons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 44px) minmax(0, 1fr); gap: 4px; min-width: 0; }
 .formula-player-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--sheet-rule); border-radius: 10px; background: var(--sheet-panel); color: var(--app-ink); font-size: .875rem; touch-action: manipulation; transition: border-color 150ms; }
@@ -232,7 +234,7 @@
 .formula-player-buttons .formula-player-run[aria-pressed='true'] { background: var(--sheet-panel); color: var(--app-accent); }
 .formula-player-bar progress { width: 100%; height: 6px; accent-color: var(--app-accent); }
 .formula-player-status { min-width: 0; margin: 0; text-align: end; font-size: .8125rem; line-height: 1.3; color: var(--sheet-muted); font-variant-numeric: tabular-nums; }
-.formula-player-status[data-error] { grid-column: 1 / -1; text-align: start; color: #b42318; }
+.formula-player-status[data-error] { grid-column: 1 / -1; text-align: start; color: var(--app-danger); }
 .formula-player-bar:has([data-error]) progress { grid-column: 1 / -1; }
 
 @container formula-frame (min-width: 460px) {

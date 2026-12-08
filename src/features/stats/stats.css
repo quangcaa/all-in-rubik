@@ -17,7 +17,8 @@
 .stats-page .stats-scroll { flex: 1 1 auto; margin-inline: calc(-1 * clamp(16px, 3vw, 48px)); padding-inline: clamp(16px, 3vw, 48px); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .stats-page .stats-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
 .stats-page .stats-eyebrow { display: flex; align-items: center; gap: 7px; color: var(--app-muted); font-size: 10px; font-weight: 600; letter-spacing: .12em; }
-.stats-page h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 600; line-height: 1.2; letter-spacing: -.045em; margin: 4px 0; }
+.stats-page h1 { font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; margin: 0; }
+.stats-page .stats-header .stats-eyebrow, .stats-page .stats-header p { display: none; }
 .stats-page .stats-title-dot { color: var(--app-accent); }
 .stats-page p { color: var(--app-muted); margin: 0; }
 .stats-page .stats-session { display: grid; gap: 6px; font-size: 12px; color: var(--app-muted); min-width: 230px; max-width: 380px; }

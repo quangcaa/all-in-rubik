@@ -3,9 +3,9 @@
 .settings-page > .settings-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 .settings-layout > .settings-nav { overflow-y: auto; }
 .settings-layout > .settings-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
-.settings-header { margin-bottom: 16px; }
-.settings-header h1 { font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
-.settings-header p { margin-top: 8px; font-size: 14px; color: var(--app-muted); }
+.settings-header { margin-bottom: 12px; }
+.settings-header h1 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.settings-header p { display: none; }
 .settings-layout { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 40px; align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: 4px; }
 .settings-page .settings-nav button { justify-content: flex-start; min-height: 40px; padding: 8px 12px; border-radius: 6px; color: var(--app-muted); font-weight: 400; }

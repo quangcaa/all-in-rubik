@@ -105,6 +105,11 @@ html { font-size: 100%; }
   --app-muted: #626d67;
   --app-ink: #202823;
   --app-accent: var(--color-brand);
+  --app-success: var(--color-brand);
+  --app-warning: #b7791f;
+  --app-danger: #b42318;
+  --app-success-soft: color-mix(in srgb, var(--app-success) 12%, var(--app-surface));
+  --app-danger-soft: color-mix(in srgb, var(--app-danger) 10%, var(--app-surface));
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -148,6 +153,8 @@ html { font-size: 100%; }
   --app-muted: #a2ada6;
   --app-ink: #e5ebe7;
   --app-accent: var(--color-brand);
+  --app-warning: #e0a43a;
+  --app-danger: #f87171;
 }
 
 html,
@@ -240,7 +247,8 @@ twisty-player {
 }
 
 .eyebrow {
-  @apply text-2xs font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500;
+  @apply text-2xs font-semibold uppercase tracking-[0.12em];
+  color: var(--app-muted);
 }
 
 .metric {
@@ -260,17 +268,14 @@ twisty-player {
   @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-500 active:bg-emerald-700;
 }
 
-.btn-ghost {
-  @apply text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white;
-}
+.btn-ghost { color: var(--app-muted); }
+.btn-ghost:hover { background: var(--item-hover-bg); color: var(--app-ink); }
 
-.btn-subtle {
-  @apply bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700;
-}
+.btn-subtle { background: var(--app-surface-raised); color: var(--app-ink); }
+.btn-subtle:hover { background: color-mix(in srgb, var(--app-ink) 8%, var(--app-surface-raised)); }
 
-.btn-danger {
-  @apply bg-rose-600 text-white hover:bg-rose-500;
-}
+.btn-danger { background: var(--app-danger); color: white; }
+.btn-danger:hover { background: color-mix(in srgb, var(--app-danger) 88%, black); }
 
 /* ---------- Form ---------- */
 .input {
@@ -286,7 +291,9 @@ twisty-player {
 }
 
 .chip-muted {
-  @apply inline-flex items-center gap-1 rounded-none bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300;
+  @apply inline-flex items-center gap-1 rounded-none px-2.5 py-0.5 text-xs font-medium;
+  background: var(--app-surface-raised);
+  color: var(--app-muted);
 }
 
 .input,
