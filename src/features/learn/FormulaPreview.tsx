@@ -4,8 +4,9 @@ import { getFormulaPreview, type FormulaState } from './formulaPattern'
 
 const CAMERA = { latitude: 35, longitude: 30 }
 
-export function FormulaPreview({ setup, alg, stickering, label }: FormulaState & { label: string }) {
+export function FormulaPreview({ setup, alg, stickering, played = '', label }: FormulaState & { label: string }) {
   const host = useRef<HTMLDivElement>(null)
+  const shown = useRef(played)
   const [player, setPlayer] = useState<TwistyPlayer | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
@@ -30,6 +31,7 @@ export function FormulaPreview({ setup, alg, stickering, label }: FormulaState &
         puzzle: '3x3x3', visualization: '3D', background: 'none', controlPanel: 'none',
         hintFacelets: 'none', experimentalInitialHintFaceletsAnimation: 'none',
         experimentalMovePressInput: 'none', viewerLink: 'none', cameraLatitude: CAMERA.latitude, cameraLongitude: CAMERA.longitude,
+        tempoScale: 1.6,
       })
       cube.timestamp = 'start'
       cube.experimentalSetFlashLevel('none')
@@ -56,10 +58,25 @@ export function FormulaPreview({ setup, alg, stickering, label }: FormulaState &
       if (!active) return
       player.experimentalSetupAlg = state.setup
       player.experimentalStickeringMaskOrbits = state.mask
-      player.timestamp = 'start'
+      player.alg = shown.current
+      player.timestamp = 'end'
     }).catch(() => { if (active) setUnavailable(true) })
     return () => { active = false }
   }, [player, setup, alg, stickering])
+
+  // A single forward step animates the new turn; any other jump is applied instantly.
+  useEffect(() => {
+    if (!player || shown.current === played) return
+    const previous = shown.current
+    shown.current = played
+    const added = previous ? played.startsWith(`${previous} `) && played.slice(previous.length + 1) : played
+    if (added && !added.includes(' ') && !matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      player.experimentalAddMove(added)
+    } else {
+      player.alg = played
+      player.timestamp = 'end'
+    }
+  }, [player, played])
 
   const turnView = (event: KeyboardEvent<HTMLDivElement>) => {
     const scene = player?.experimentalModel.twistySceneModel

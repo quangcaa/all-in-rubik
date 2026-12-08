@@ -121,10 +121,10 @@ describe('algorithm case integrity', () => {
   it.each(['f2l', 'oll', 'pll'] as const)('renders every %s variant and its static recognition diagram in source order', async (set) => {
     for (const entry of casesOfSet(set)) {
       await render(entry.id, `/learn/${set}/${entry.id}`)
-      await vi.waitFor(() => expect(container.querySelectorAll('.formula-stage svg[aria-hidden="true"]'), entry.id).toHaveLength(1))
+      await vi.waitFor(() => expect(container.querySelectorAll('.formula-diagram svg[aria-hidden="true"]'), entry.id).toHaveLength(1))
       expect(variants().map((variant) => variant.querySelector('code')?.textContent), entry.id).toEqual(entry.algs.map((alg) => alg.trim().replace(/\s+/g, ' ')))
       expect(container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label'), entry.id).toBe(`${entry.name}, công thức 1, hình 2D`)
-      expect(container.querySelector('.formula-variant svg, .formula-stage svg [id]')).toBeNull()
+      expect(container.querySelector('.formula-variant svg, .formula-diagram svg [id]')).toBeNull()
     }
   })
 
@@ -140,9 +140,9 @@ describe('algorithm case integrity', () => {
       await click(container.querySelector<HTMLButtonElement>(`[aria-label="Xem công thức ${i + 1}"]`)!)
       await vi.waitFor(() => expect(container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label')).toContain(`công thức ${i + 1},`))
       await vi.waitFor(() => {
-        const sides = sideColors(container.querySelector<SVGSVGElement>('.formula-stage svg')!)
+        const sides = sideColors(container.querySelector<SVGSVGElement>('.formula-diagram svg')!)
         if (i) expect(sides).not.toEqual(shown[i - 1].sides)
-        shown[i] = { top: topFace(container.querySelector<SVGSVGElement>('.formula-stage svg')!), sides }
+        shown[i] = { top: topFace(container.querySelector<SVGSVGElement>('.formula-diagram svg')!), sides }
       })
     }
     expect(shown.map((entry) => entry.top)).toEqual([9, 9, 9])
@@ -180,7 +180,7 @@ describe('algorithm case integrity', () => {
     await render()
     const view = (index: number) => container.querySelector<HTMLButtonElement>(`[aria-label="Xem công thức ${index + 1}"]`)!
     const label = () => container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label')
-    await vi.waitFor(() => expect(container.querySelectorAll('.formula-stage svg')).toHaveLength(1))
+    await vi.waitFor(() => expect(container.querySelectorAll('.formula-diagram svg')).toHaveLength(1))
     expect(container.querySelectorAll('.formula-stage')).toHaveLength(1)
     expect(container.querySelector('.formula-preview-cube, twisty-player')).toBeNull()
     expect(container.textContent).not.toMatch(/kéo|xoay khối|Bạn vẫn có thể/i)
@@ -204,7 +204,7 @@ describe('algorithm case integrity', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ getExtension: () => ({ loseContext }) } as unknown as RenderingContext)
     await render()
     const stage = container.querySelector('.formula-stage')!
-    expect([...stage.children].map((child) => child.className)).toEqual(['formula-preview-cube', 'formula-diagram'])
+    expect([...stage.children].map((child) => child.className)).toEqual(['formula-preview-cube', 'formula-diagram', 'formula-player'])
     expect(stage.querySelector('.formula-preview-cube')?.getAttribute('aria-label')).toContain('khối 3D')
   })
 

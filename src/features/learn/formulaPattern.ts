@@ -3,7 +3,8 @@ import { cube3x3x3 } from 'cubing/puzzles'
 import type { KPattern } from 'cubing/kpuzzle'
 import type { ExperimentalStickering } from 'cubing/twisty'
 
-export type FormulaState = { setup?: string; alg?: string; stickering?: string }
+/** `played` holds the formula moves already executed on top of the starting state. */
+export type FormulaState = { setup?: string; alg?: string; stickering?: string; played?: string }
 
 const masks = new Map<string, ReturnType<typeof cube3x3x3.stickeringMask>>()
 const solvedGrips = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((tilt) =>
@@ -27,14 +28,20 @@ export function stickerAt(pattern: KPattern, orbit: string, piece: number, face:
   return [pieces[piece], (count - orientation[piece] + face) % count] as const
 }
 
-export function normalizeFormula(solved: KPattern, { setup, alg }: FormulaState) {
-  if (!alg) return { recognition: new Alg(setup ?? ''), colorGrip: new Alg() }
+/** Split a formula into single turns, expanding repeated groups such as `(R' D' R D)4`. */
+export function formulaMoves(alg: string) {
+  return [...new Alg(alg).expand().experimentalLeafMoves()].map(String)
+}
+
+export function normalizeFormula(solved: KPattern, { setup, alg, played }: FormulaState) {
+  const progress = new Alg(played ?? '')
+  if (!alg) return { recognition: new Alg(setup ?? '').concat(progress), colorGrip: new Alg() }
   const moves = new Alg(alg)
   // Keep the starting centers fixed even if the formula ends in a different grip.
   const endCenters = centerKey(solved.applyAlg(moves))
   const endGrip = solvedGrips.find((rotation) => centerKey(solved.applyAlg(rotation)) === endCenters)
   if (endGrip === undefined) throw new Error('Unrecognized formula grip')
-  return { recognition: new Alg(endGrip).concat(moves.invert()), colorGrip: yellowUp }
+  return { recognition: new Alg(endGrip).concat(moves.invert()).concat(progress), colorGrip: yellowUp }
 }
 
 export async function getFormulaPreview(state: FormulaState) {

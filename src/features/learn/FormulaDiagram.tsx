@@ -42,12 +42,25 @@ function getDrawing(lastLayer: boolean) {
   return drawing
 }
 
-export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, stickering, lastLayer = false, label }: FormulaState & {
+export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, stickering, played, lastLayer = false, label, onError }: FormulaState & {
   lastLayer?: boolean
   label: string
+  onError?: () => void
 }) {
   const host = useRef<HTMLDivElement>(null)
+  const reportError = useRef(onError)
+  reportError.current = onError
 
+  useEffect(() => {
+    const element = host.current!
+    return () => {
+      element.replaceChildren()
+      element.removeAttribute('role')
+      element.removeAttribute('aria-label')
+    }
+  }, [])
+
+  // The previous drawing stays visible until the next step is ready, so stepping never flashes empty.
   useEffect(() => {
     const element = host.current
     if (!element) return
@@ -55,7 +68,7 @@ export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, sticker
     void Promise.all([cube3x3x3.kpuzzle(), getDrawing(lastLayer), getFormulaMask(stickering)]).then(([puzzle, drawing, mask]) => {
       if (!active) return
       const solved = puzzle.defaultPattern()
-      const { recognition, colorGrip } = normalizeFormula(solved, { setup, alg })
+      const { recognition, colorGrip } = normalizeFormula(solved, { setup, alg, played })
       const pattern = solved.applyAlg(recognition)
       const grip = solved.applyAlg(colorGrip)
       const svg = document.importNode(drawing.svg, true)
@@ -74,15 +87,11 @@ export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, sticker
       element.setAttribute('role', 'img')
       element.setAttribute('aria-label', label)
     }).catch(() => {
-      // The formula remains available if its stored setup cannot be drawn.
+      // The formula text remains available; the stage decides how to surface the failure.
+      if (active) reportError.current?.()
     })
-    return () => {
-      active = false
-      element.replaceChildren()
-      element.removeAttribute('role')
-      element.removeAttribute('aria-label')
-    }
-  }, [setup, alg, stickering, lastLayer, label])
+    return () => { active = false }
+  }, [setup, alg, stickering, played, lastLayer, label])
 
   return <div ref={host} className="formula-diagram" />
 })
