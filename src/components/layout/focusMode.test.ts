@@ -49,7 +49,7 @@ describe('manual timer focus', () => {
   it('groups scramble and timer without removing hardware or mounted docks', () => {
     const markup = renderToStaticMarkup(createElement(TimerWorkspace, {
       active: false, focused: true,
-      widgets: { timer: 'Connected smart timer', scramble: 'R U', history: 'Solves', stats: 'Statistics', preview: 'Preview' },
+      widgets: { timer: 'Connected smart timer', scramble: 'R U', history: 'Solves', preview: 'Preview' },
     }))
     expect(markup).toContain('cube-desk-focused')
     expect(markup).toContain('<div class="cube-desk-main"><section class="cube-desk-scramble"')

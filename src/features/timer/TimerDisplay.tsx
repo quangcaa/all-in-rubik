@@ -1,12 +1,17 @@
-import type { CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties } from 'react'
 import { formatTime } from '../../lib/format'
 import type { Penalty } from '../../lib/types'
 import type { TimerPhase } from './useTimer'
+import type { Clock } from './clock'
 import '../settings/settings.css'
+
+const noSubscribe = () => () => {}
 
 interface Props {
   phase: TimerPhase
   elapsed: number
+  /** Nguồn thời gian trực tiếp khi đang chạy; nếu có thì dùng thay cho elapsed */
+  clock?: Clock
   inspectionLeft: number
   inspectionState: Penalty
   precision: 2 | 3
@@ -20,7 +25,8 @@ interface Props {
 
 export function TimerDisplay({
   phase,
-  elapsed,
+  elapsed: elapsedProp,
+  clock,
   inspectionLeft,
   inspectionState,
   precision,
@@ -31,6 +37,9 @@ export function TimerDisplay({
   zeroOutAfterSolve = false,
   timerSize = 100,
 }: Props) {
+  const getLive = clock ? clock.get : () => elapsedProp
+  const live = useSyncExternalStore(clock ? clock.subscribe : noSubscribe, getLive, getLive)
+  const elapsed = clock && phase === 'running' ? live : elapsedProp
   let text: string
   let color = 'text-slate-900 dark:text-slate-100'
 

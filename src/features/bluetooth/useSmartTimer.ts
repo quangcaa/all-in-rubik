@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alg, Move } from 'cubing/alg'
 import { isPatternSolved, onSmartMove, scrambledPattern, currentPattern, useSmartCube } from './smartCube'
 import { SmartTimerState } from './smart-timer-state'
+import { ClockSource } from '../timer/clock'
 import type { SmartPhase, SmartResult } from './smart-timer-state'
 export type { SmartPhase, SmartResult } from './smart-timer-state'
 
@@ -13,6 +14,10 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
   const [targetError, setTargetError] = useState('')
   const [notice, setNotice] = useState('')
   const [targetReady, setTargetReady] = useState(false)
+  // Thời gian đang chạy đi qua clock để trang không render lại mỗi frame
+  const clockRef = useRef<ClockSource>(null)
+  clockRef.current ??= new ClockSource()
+  const clock = clockRef.current
   const finishRef = useRef(opts.onFinish)
   finishRef.current = opts.onFinish
   const publish = useCallback(() => {
@@ -67,7 +72,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
     let frame: number | null = null
     const tick = () => {
       if (engine.current.phase !== 'running') return
-      setSnapshot((s) => ({ ...s, elapsed: Math.max(engine.current.elapsed, performance.now() - engine.current.startedAt, 0) }))
+      clock.set(Math.max(engine.current.elapsed, performance.now() - engine.current.startedAt, 0))
       frame = requestAnimationFrame(tick)
     }
     const off = onSmartMove((move, pattern) => {
@@ -80,6 +85,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
         if (frame !== null) cancelAnimationFrame(frame)
         finishRef.current(result)
       } else if (!wasRunning && engine.current.phase === 'running') {
+        clock.set(0)
         frame = requestAnimationFrame(tick)
       }
     })
@@ -93,7 +99,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
       if (frame !== null) cancelAnimationFrame(frame)
       if (state.phase === 'running' || state.phase === 'ready') cancel()
     }
-  }, [opts.enabled, status, targetReady, cancel, publish])
+  }, [opts.enabled, status, targetReady, cancel, publish, clock])
 
   useEffect(() => {
     if (opts.enabled && status === 'connected' && targetReady) {
@@ -108,5 +114,5 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
     setNotice('')
     publish()
   }
-  return { ...snapshot, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
+  return { ...snapshot, clock, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
 }

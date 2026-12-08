@@ -110,7 +110,8 @@ export function StatsPanel({ solves, precision, event = '333', customize = false
     if (!needsEvent) return []
     const sessions = await db.sessions.toArray()
     const ids = sessions.filter((session) => session.event === event).map((session) => session.id)
-    return db.solves.where('sessionId').anyOf(ids).toArray()
+    // Sắp xếp một lần ở đây để blockResult không phải sort lại cho từng block
+    return db.solves.where('sessionId').anyOf(ids).sortBy('createdAt')
   }, [event, needsEvent])
   const loadingEvent = needsEvent && eventSolves === undefined
   const results = useMemo(() => blocks.map((block) => blockResult(block.session ? solves : eventSolves ?? EMPTY_SOLVES, block)), [blocks, solves, eventSolves])

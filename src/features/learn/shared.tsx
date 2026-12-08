@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import type { AlgProgress, LearnStatus } from '../../lib/types'
@@ -22,7 +23,7 @@ export const STATUS_DOT: Record<LearnStatus, string> = {
 
 export function useAlgProgressMap(): Map<string, AlgProgress> {
   const list = useLiveQuery(() => db.algProgress.toArray(), [])
-  return new Map((list ?? []).map((p) => [p.caseId, p]))
+  return useMemo(() => new Map((list ?? []).map((p) => [p.caseId, p])), [list])
 }
 
 export async function saveAlgProgress(caseId: string, patch: Partial<AlgProgress>): Promise<void> {

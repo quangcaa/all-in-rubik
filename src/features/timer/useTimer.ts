@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Penalty } from '../../lib/types'
+import { ClockSource } from './clock'
 
 /**
  * State machine của timer, giống csTimer:
@@ -51,14 +52,26 @@ export function useTimer(opts: TimerOptions) {
     rafRef.current = null
   }
 
+  // Chỉ TimerDisplay subscribe clock, nên trang chứa timer không render lại mỗi frame
+  const clockRef = useRef<ClockSource>(null)
+  clockRef.current ??= new ClockSource()
+  const clock = clockRef.current
+  const inspectionSecondRef = useRef<string | null>(null)
+
   const tickRunning = useCallback(() => {
-    setElapsed(performance.now() - startRef.current)
+    clock.set(performance.now() - startRef.current)
     rafRef.current = requestAnimationFrame(tickRunning)
-  }, [])
+  }, [clock])
 
   const tickInspection = useCallback(() => {
     const used = performance.now() - inspectStartRef.current
-    setInspectionLeft((optsRef.current.inspectionDuration ?? 15) * 1000 - used)
+    const left = (optsRef.current.inspectionDuration ?? 15) * 1000 - used
+    // Hiển thị và penalty chỉ đổi khi qua mốc giây, nên chỉ set state lúc đó
+    const second = `${Math.ceil(left / 1000)}${left < -GRACE_MS ? 'D' : left < 0 ? 'P' : ''}`
+    if (second !== inspectionSecondRef.current) {
+      inspectionSecondRef.current = second
+      setInspectionLeft(left)
+    }
     for (const s of [8, 12] as const) {
       if (used >= s * 1000 && !alertsRef.current.has(s)) {
         alertsRef.current.add(s)
@@ -90,24 +103,27 @@ export function useTimer(opts: TimerOptions) {
     }
     pendingPenaltyRef.current = penalty
     startRef.current = performance.now()
+    clock.set(0)
     setElapsed(0)
     go('running')
     rafRef.current = requestAnimationFrame(tickRunning)
-  }, [go, tickRunning])
+  }, [go, tickRunning, clock])
 
   const stopRunning = useCallback(() => {
     stopRaf()
     const time = Math.round(performance.now() - startRef.current)
+    clock.set(time)
     setElapsed(time)
     inspectStartRef.current = 0
     go('stopped')
     optsRef.current.onFinish(time, pendingPenaltyRef.current)
-  }, [go])
+  }, [go, clock])
 
   const startInspection = useCallback(() => {
     stopRaf()
     alertsRef.current = new Set()
     inspectStartRef.current = performance.now()
+    inspectionSecondRef.current = null
     setInspectionLeft((optsRef.current.inspectionDuration ?? 15) * 1000)
     go('inspecting')
     rafRef.current = requestAnimationFrame(tickInspection)
@@ -170,9 +186,10 @@ export function useTimer(opts: TimerOptions) {
     stopRaf()
     clearHold()
     inspectStartRef.current = 0
+    clock.set(0)
     setElapsed(0)
     go('idle')
-  }, [go])
+  }, [go, clock])
 
   useEffect(() => {
     if (opts.enabled) return cancel
@@ -242,5 +259,5 @@ export function useTimer(opts: TimerOptions) {
   // Đọc ref lúc render là an toàn ở đây: mọi thay đổi inspectStartRef đều đi kèm đổi phase
   const inInspection = phase === 'inspecting' || ((phase === 'holding' || phase === 'ready') && inspectStartRef.current !== 0)
 
-  return { phase, elapsed, inspectionLeft, inspectionState, inInspection, press, release, cancel }
+  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel }
 }

@@ -7,6 +7,7 @@ import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'
 import { readFileSync } from 'node:fs'
 const moduleStyles = readFileSync(new URL('./timerModules.css', import.meta.url), 'utf8')
 const moduleSource = readFileSync(new URL('./TimerModules.tsx', import.meta.url), 'utf8')
+const chartSource = readFileSync(new URL('./ChartModule.tsx', import.meta.url), 'utf8')
 vi.mock('../../components/cube/TwistyCube', () => ({
   TwistyCube: ({ puzzle, setupAlg, visualization }: { puzzle: string; setupAlg: string; visualization: string }) =>
     <div data-preview-puzzle={puzzle} data-preview-scramble={setupAlg} data-preview-mode={visualization} />,
@@ -17,12 +18,13 @@ vi.mock('../../store/settings', async (importOriginal) => {
 })
 vi.mock('./useCurrentSession', () => ({ useCurrentSession: () => ({ solves: [], times: [], session: { event: '333' } }) }))
 vi.mock('../../components/Modal', () => ({ Modal: ({ open, children }: { open: boolean; children: ReactNode }) => open ? children : null }))
-import { ChartModule, LastSolveModule, TimerModules } from './TimerModules'
+import { LastSolveModule, TimerModules } from './TimerModules'
+import { ChartModule } from './ChartModule'
 import { distributionRangeLabel } from './moduleStats'
 import { StatsPanel } from './StatsPanel'
 import type { Solve } from '../../lib/types'
 import { TimerWorkspace } from './TimerWorkspace'
-const widgets = { history: <div>History content</div>, preview: <div>Preview content</div>, stats: <div>Stats content</div> }
+const widgets = { history: <div>History content</div>, preview: <div>Preview content</div> }
 const render = (types: TimerModule[], disabled = false) => {
   useSettings.setState({ timerModules: types })
   return renderToStaticMarkup(<TimerModules disabled={disabled} widgets={widgets} />)
@@ -184,10 +186,10 @@ describe('selectable timer modules', () => {
     expect(markup).not.toContain('Solves / time range')
     expect(markup).not.toContain('completed ·')
     expect(markup).not.toContain('DNF excluded')
-    expect(moduleSource).toContain('`Time range: ${label}`')
-    expect(moduleSource).not.toContain("label.split('–')[0]")
-    expect(moduleSource).toContain('day: distributionRangeLabel(bin.from, bin.to)')
-    expect(moduleSource).toContain('<YAxis allowDecimals={false}')
+    expect(chartSource).toContain('`Time range: ${label}`')
+    expect(chartSource).not.toContain("label.split('–')[0]")
+    expect(chartSource).toContain('day: distributionRangeLabel(bin.from, bin.to)')
+    expect(chartSource).toContain('<YAxis allowDecimals={false}')
   })
   it.each([
     [12000, 12600, '12–12.6'],
@@ -204,9 +206,9 @@ describe('selectable timer modules', () => {
     expect(markup).toContain('aria-label="Time Graph"')
     expect(markup).not.toContain('module-chart-axis')
     expect(markup).not.toContain('<figcaption')
-    expect(moduleSource).toContain('name="Time"')
-    expect(moduleSource).toContain('name="ao5"')
-    expect(moduleSource).toContain('name="ao12"')
+    expect(chartSource).toContain('name="Time"')
+    expect(chartSource).toContain('name="ao5"')
+    expect(chartSource).toContain('name="ao12"')
   })
   it('contains both bar chart overflows at the canvas without hiding scrollable panel content', () => {
     const canvas = moduleStyles.match(/:is\(\.module-type-consistency, \.module-type-time-distribution\) \.module-chart-canvas \{([^}]+)\}/)?.[1]
@@ -220,13 +222,13 @@ describe('selectable timer modules', () => {
     expect(distributionBody).not.toMatch(/overflow/)
     const sharedCanvas = moduleStyles.match(/\.module-chart-canvas \{([^}]+)\}/)?.[1]
     expect(sharedCanvas).not.toMatch(/overflow/)
-    expect(moduleSource).toContain('margin={{ left: 0, right: 16, top: 8, bottom: 0 }}')
-    expect(moduleSource).toContain('margin={{ left: 0, right: 0, top: 2, bottom: 0 }}')
-    expect(moduleSource).toContain('<YAxis allowDecimals={false} width="auto" tickMargin={4}')
-    expect(moduleSource).toContain('height={24}')
+    expect(chartSource).toContain('margin={{ left: 0, right: 16, top: 8, bottom: 0 }}')
+    expect(chartSource).toContain('margin={{ left: 0, right: 0, top: 2, bottom: 0 }}')
+    expect(chartSource).toContain('<YAxis allowDecimals={false} width="auto" tickMargin={4}')
+    expect(chartSource).toContain('height={24}')
   })
   it('disables tooltip travel for both bar charts while retaining default in-chart positioning (source inspection)', () => {
-    const tooltips = moduleSource.match(/<Tooltip\b[^\n]+/g) ?? []
+    const tooltips = chartSource.match(/<Tooltip\b[^\n]+/g) ?? []
     expect(tooltips).toHaveLength(2)
     expect(tooltips[0]).not.toContain('isAnimationActive')
     expect(tooltips[1]).toContain('isAnimationActive={false}')
@@ -282,7 +284,7 @@ describe('selectable timer modules', () => {
     expect(markup).not.toContain('module-last-scramble')
   })
   it('wires Info alone to details and keeps guarded toggle/delete contracts (source inspection, not clicks)', () => {
-    const source = moduleSource.slice(moduleSource.indexOf('function LastSolveContent'), moduleSource.indexOf('export function ChartModule'))
+    const source = moduleSource.slice(moduleSource.indexOf('function LastSolveContent'))
     expect(source.match(/setDetail\(true\)/g)).toHaveLength(1)
     expect(source).toMatch(/className="module-last-info icon-action"[^\n]*onClick=\{\(\) => setDetail\(true\)\}/)
     expect(source).toContain("latest.penalty === penalty ? 'none' : penalty")

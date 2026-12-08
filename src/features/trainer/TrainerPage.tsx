@@ -10,6 +10,7 @@ import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type A
 import { db, uid } from '../../db/db'
 import { formatTime } from '../../lib/format'
 import type { AlgSetId } from '../../lib/types'
+import { useShallow } from 'zustand/react/shallow'
 import { useSettings } from '../../store/settings'
 import { TimerDisplay } from '../timer/TimerDisplay'
 import { useTimer } from '../timer/useTimer'
@@ -21,7 +22,7 @@ const MODE_LABEL = { timed: 'Timed', recognition: 'Recognition' } as const
 type TrainerMode = keyof typeof MODE_LABEL
 
 export default function TrainerPage() {
-  const settings = useSettings()
+  const settings = useSettings(useShallow((s) => ({ holdTime: s.holdTime, precision: s.precision, runningDisplay: s.runningDisplay })))
   const modalOpen = useModalCount((s) => s.count > 0)
   const progressMap = useAlgProgressMap()
   const [params, setParams] = useSearchParams()
@@ -267,7 +268,7 @@ export default function TrainerPage() {
   }
 
   const sessionMean = sessionTimes.length ? sessionTimes.reduce((a, b) => a + b, 0) / sessionTimes.length : 0
-  const sessionBest = sessionTimes.length ? Math.min(...sessionTimes) : 0
+  const sessionBest = sessionTimes.length ? sessionTimes.reduce((a, b) => (b < a ? b : a)) : 0
 
   // Thống kê theo case trong bộ đang chọn
   const rows = useMemo(() => {
@@ -403,6 +404,7 @@ export default function TrainerPage() {
                     <TimerDisplay
                       phase={timer.phase}
                       elapsed={timer.elapsed}
+                      clock={timer.clock}
                       inspectionLeft={0}
                       inspectionState="none"
                       precision={settings.precision}

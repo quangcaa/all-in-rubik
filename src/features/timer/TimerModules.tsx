@@ -1,25 +1,23 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useId, useRef, useState, type ReactNode } from 'react'
 import { InfoIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { confirmDialog } from '../../components/dialogs'
 import { db } from '../../db/db'
 import { ScramblePreview } from './ScramblePreview'
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { useSettings } from '../../store/settings'
 import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'
-import { formatSolve, formatTime } from '../../lib/format'
+import { formatSolve } from '../../lib/format'
 import type { Penalty, Solve } from '../../lib/types'
 import { eventInfo, type EventId } from '../../lib/events'
-import { useCurrentSession } from './useCurrentSession'
 import { StatsPanel } from './StatsPanel'
 import { SolveDetailModal } from './solve-detail-modal'
 import { setPenalty } from './SolveList'
-import { consistencyData, distributionData, distributionRangeLabel, graphData } from './moduleStats'
+import { ModuleEmpty } from './ModuleEmpty'
 import './timerModules.css'
 
-function ModuleEmpty({ title = 'No solves yet', children }: { title?: string; children: ReactNode }) {
-  return <div className="module-empty"><strong>{title}</strong><p>{children}</p></div>
-}
+// recharts nặng (~110 KB gzip): chỉ tải khi người dùng chọn module biểu đồ
+const ChartModule = lazy(() => import('./ChartModule').then((m) => ({ default: m.ChartModule })))
 
 const lastSolveDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -67,37 +65,22 @@ function LastSolveContent({ latest, count, precision, event }: { latest: Solve; 
     {detail && <SolveDetailModal solve={latest} index={count - 1} event={event} precision={precision} onClose={() => setDetail(false)} />}
   </div>
 }
-export function ChartModule({ type, solves, precision }: { type: TimerModule; solves: Solve[]; precision: 2 | 3 }) {
-  const graph = useMemo(() => graphData(solves), [solves])
-  const distribution = useMemo(() => distributionData(solves), [solves])
-  const consistency = consistencyData(solves)
-  if (!solves.length || (type !== 'consistency' && !distribution.length)) return <ModuleEmpty title={solves.length ? 'No completed times to chart (all DNF)' : 'No solves yet'}>{type === 'consistency' ? 'Your last 14 days of practice.' : 'Complete a solve to start exploring your times.'}</ModuleEmpty>
-  const ticks = (value: number) => formatTime(value * 1000, precision)
-  return <figure className="module-chart module-chart-modern" aria-label={MODULE_OPTIONS.find((option) => option.value === type)?.label}>
-    <div className="module-chart-canvas"><ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-      {type === 'time-graph' ? <LineChart data={graph} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
-        <XAxis dataKey="solve" minTickGap={32} tickLine={false} axisLine={false} tickMargin={10} />
-        <YAxis width={82} tickFormatter={ticks} domain={['auto', 'auto']} tickLine={false} axisLine={false} tickMargin={8} tickCount={4} />
-        <Tooltip labelFormatter={(label) => `Solve #${label}`} formatter={(value) => typeof value === 'number' ? ticks(value) : '—'} cursor={{ stroke: 'var(--timer-muted)', strokeDasharray: '3 5' }} />
-        <Legend iconType="plainline" iconSize={18} wrapperStyle={{ paddingTop: 12, fontSize: 14 }} />
-        <Line type="linear" name="Time" dataKey="time" stroke="var(--timer-accent, var(--app-accent))" strokeWidth={2} dot={graph.length < 40 ? { r: 2, strokeWidth: 0 } : false} activeDot={{ r: 5 }} isAnimationActive={false} connectNulls={false} />
-        <Line name="ao5" dataKey="ao5" stroke="#2563eb" strokeWidth={2} strokeDasharray="6 3" dot={false} isAnimationActive={false} connectNulls={false} /><Line name="ao12" dataKey="ao12" stroke="#d97706" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} connectNulls={false} />
-      </LineChart> : <BarChart barCategoryGap={type === 'time-distribution' ? '8%' : undefined} data={type === 'consistency' ? consistency : distribution.map((bin) => ({ day: distributionRangeLabel(bin.from, bin.to), count: bin.count }))} margin={{ left: 0, right: 0, top: 2, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--timer-border)" strokeDasharray="3 5" />
-        <XAxis dataKey="day" minTickGap={8} tickLine={false} axisLine={false} tickMargin={6} interval={type === 'time-distribution' ? 0 : undefined} height={24} tick={type === 'time-distribution' ? ({ x, y, payload }) => (
-          <text x={x} y={y} dy="0.71em" textAnchor="middle" fill="var(--timer-muted)" style={{ fontSize: 11 }}>{payload.value}</text>
-        ) : undefined} />
-        <YAxis allowDecimals={false} width="auto" tickMargin={4} tickLine={false} axisLine={false} />
-        <Tooltip isAnimationActive={false} cursor={{ fill: 'var(--timer-border)', opacity: 0.3 }} labelFormatter={type === 'time-distribution' ? (label) => `Time range: ${label}` : undefined} formatter={(value) => [value, 'Solves']} />
-        <Bar name="Solves" dataKey="count" fill="var(--timer-accent, var(--app-accent))" radius={[3, 3, 0, 0]} maxBarSize={type === 'consistency' ? 28 : undefined} isAnimationActive={false} />
-      </BarChart>}
-    </ResponsiveContainer></div>
-  </figure>
+
+const CHART_TYPES: readonly TimerModule[] = ['consistency', 'time-graph', 'time-distribution']
+
+interface ModulesProps {
+  disabled: boolean
+  widgets: Record<'history' | 'preview', ReactNode>
+  solves?: Solve[]
+  times?: number[]
+  event?: EventId
 }
-export function TimerModules({ disabled, widgets }: { disabled: boolean; widgets: Record<'history' | 'stats' | 'preview', ReactNode> }) {
-  const settings = useSettings()
-  const { solves, times, session } = useCurrentSession()
+
+const NO_SOLVES: Solve[] = []
+const NO_TIMES: number[] = []
+
+export const TimerModules = memo(function TimerModules({ disabled, widgets, solves = NO_SOLVES, times = NO_TIMES, event = '333' }: ModulesProps) {
+  const settings = useSettings(useShallow((s) => ({ timerModules: s.timerModules, averages: s.averages, precision: s.precision, set: s.set })))
   const [customizeSlot, setCustomizeSlot] = useState<number | null>(null)
   const [selectedSlot, setSelectedSlot] = useState(0)
   const id = useId()
@@ -124,9 +107,11 @@ export function TimerModules({ disabled, widgets }: { disabled: boolean; widgets
     <div className={`timer-module-body module-type-${type}${type === 'solves' ? ' cube-desk-solves' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
       {type === 'solves' && widgets.history}
       {type === 'scramble' && <div className="module-scramble-preview">{widgets.preview}</div>}
-      {type === 'stats' && <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} event={session?.event} customize={customizeSlot === slot && !disabled} onCustomizeClose={() => setCustomizeSlot(null)} />}
-      {type === 'last-solve' && <LastSolveModule solves={solves} precision={settings.precision} event={session?.event ?? '333'} />}
-      {['consistency', 'time-graph', 'time-distribution'].includes(type) && <ChartModule type={type} solves={solves} precision={settings.precision} />}
+      {type === 'stats' && <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} event={event} customize={customizeSlot === slot && !disabled} onCustomizeClose={() => setCustomizeSlot(null)} />}
+      {type === 'last-solve' && <LastSolveModule solves={solves} precision={settings.precision} event={event} />}
+      {CHART_TYPES.includes(type) && (solves.length
+        ? <Suspense fallback={<div className="module-chart module-chart-modern" aria-busy="true" />}><ChartModule type={type} solves={solves} precision={settings.precision} /></Suspense>
+        : <ModuleEmpty>{type === 'consistency' ? 'Your last 14 days of practice.' : 'Complete a solve to start exploring your times.'}</ModuleEmpty>)}
     </div>
   </section>)}</>
-}
+})

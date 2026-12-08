@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
@@ -13,7 +14,6 @@ import { nextScramble } from './scramble'
 import { ScrambleBar } from './ScrambleBar'
 import { ScramblePreview } from './ScramblePreview'
 import { TimerDisplay } from './TimerDisplay'
-import { StatsPanel } from './StatsPanel'
 import { SolveList, setPenalty } from './SolveList'
 import { SessionSelector } from './SessionSelector'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
@@ -29,7 +29,13 @@ import { FullscreenIcon, TimerIcon } from '../../components/layout/icons'
 import { inspectionAlert } from './inspection-audio'
 
 export default function TimerPage() {
-  const settings = useSettings()
+  // Chỉ subscribe các field trang dùng, tránh render lại khi field khác đổi
+  const settings = useSettings(useShallow((s) => ({
+    timerInput: s.timerInput, inspection: s.inspection, inspectionDuration: s.inspectionDuration, stopKey: s.stopKey,
+    escapeAction: s.escapeAction, holdTime: s.holdTime, inspectionAlerts: s.inspectionAlerts, confirmBeforeDelete: s.confirmBeforeDelete,
+    scrambleFontSize: s.scrambleFontSize, precision: s.precision, runningDisplay: s.runningDisplay, zeroOutAfterSolve: s.zeroOutAfterSolve,
+    timerSize: s.timerSize, scramblePreview: s.scramblePreview, manualEntryRequireDecimal: s.manualEntryRequireDecimal, set: s.set,
+  })))
   const { sessions, session, solves, times, setCurrent } = useCurrentSession()
   const event = session?.event ?? '333'
   const modalOpen = useModalCount((s) => s.count > 0)
@@ -228,6 +234,16 @@ export default function TimerPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [lastSolve, modalOpen, active, saving, unsaved, settings.confirmBeforeDelete])
 
+  // Timer render lại mỗi frame khi đang chạy; giữ nguyên element của các widget nặng để React bỏ qua chúng
+  const { scrambleFontSize, precision, scramblePreview } = settings
+  const scrambleWidget = useMemo(() => <div className="p-4"><ScrambleBar focused={manualFocus} scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
+    [manualFocus, scramble, loading, scrambleError, event, scrambleFontSize, index, loadNext])
+  const previewWidget = useMemo(() => <div className="module-preview-widget flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">{scramblePreview === 'off' ? <p className="text-center text-sm text-slate-500">Scramble preview is off. Enable 2D or 3D preview in Settings.</p> : scramble ? <ScramblePreview event={event} scramble={scramble} mode={scramblePreview} /> : <p className="text-sm text-slate-500">Waiting for a scramble…</p>}</div>,
+    [scramblePreview, scramble, event])
+  const historyWidget = useMemo(() => <div className="flex min-h-0 flex-1 flex-col p-2"><SolveList solves={solves} times={times} precision={precision} event={event} /></div>, [solves, times, precision, event])
+  const panelsLocked = active || modalOpen || saving || !!unsaved
+  const smartConnect = useMemo(() => <SmartCubeConnect compact confirmSolved locked={panelsLocked} />, [panelsLocked])
+
   return (
     <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
       {manualFocus && <button type="button" className="timer-focus-exit icon-action" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
@@ -245,18 +261,18 @@ export default function TimerPage() {
           {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
         </div>
       </header>
-      <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} widgets={{
-        scramble: <div className="p-4"><ScrambleBar focused={manualFocus} scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={settings.scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
+      <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
+        scramble: scrambleWidget,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
           {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
-            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
+            <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} clock={timer.clock} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
             {lastSolve && !active && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as const).map((penalty) => <button key={penalty} type="button" className={penalty === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} aria-pressed={lastSolve.penalty === penalty} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === penalty ? 'none' : penalty)}>{penalty}</button>)}
             </div>}
           </div>}
           {mode === 'typing' && <TypingInput disabled={!session || modalOpen || !scrambleReady || saving || !!unsaved} precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
           {hardwareMode && <div className={`hardware-timer timer-mode-content${mode === 'smarttimer' ? ' smart-timer' : ''}`}>
-            <div className={mode === 'smarttimer' ? 'smart-time-panel' : 'w-full'}><TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed}
+            <div className={mode === 'smarttimer' ? 'smart-time-panel' : 'w-full'}><TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed} clock={hardware.clock}
               inspectionLeft={hardware.inspectionLeft} inspectionState={hardware.inspectionState}
               inInspection={hardware.inInspection} precision={settings.precision} runningDisplay={settings.runningDisplay}
               lastResult={displaySolve ?? null} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} /></div>
@@ -269,7 +285,7 @@ export default function TimerPage() {
           </div>}
           {mode === 'smartcube' && <div className="smart-timer timer-mode-content">
             <div className="smart-time-panel">
-              <TimerDisplay containerSized phase={smart.phase === 'running' ? 'running' : smart.phase === 'ready' ? 'ready' : 'idle'} elapsed={smart.elapsed} inspectionLeft={0} inspectionState="none" precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ?? null} inInspection={false} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
+              <TimerDisplay containerSized phase={smart.phase === 'running' ? 'running' : smart.phase === 'ready' ? 'ready' : 'idle'} elapsed={smart.elapsed} clock={smart.clock} inspectionLeft={0} inspectionState="none" precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ?? null} inInspection={false} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
               {(!smartCompatible || smart.notice) && <p className="timer-mode-hint" role="status">
                 {!smartCompatible ? 'Select a 3x3 session to use your smart cube.'
                   : smart.notice}
@@ -285,7 +301,7 @@ export default function TimerPage() {
               {smart.targetError && smartCompatible && <p className="timer-mode-error" role="alert">{smart.targetError}</p>}
             </div>
             <div className="smart-device-slot" inert={active}>
-              <SmartCubeConnect compact confirmSolved locked={active || modalOpen || saving || !!unsaved} />
+              {smartConnect}
             </div>
           </div>}
           {saving && <p className="timer-mode-hint" role="status">Saving solve...</p>}
@@ -295,9 +311,8 @@ export default function TimerPage() {
           </div>}
 
         </div>,
-        preview: <div className="module-preview-widget flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">{settings.scramblePreview === 'off' ? <p className="text-center text-sm text-slate-500">Scramble preview is off. Enable 2D or 3D preview in Settings.</p> : scramble ? <ScramblePreview event={event} scramble={scramble} mode={settings.scramblePreview} /> : <p className="text-sm text-slate-500">Waiting for a scramble…</p>}</div>,
-        history: <div className="flex min-h-0 flex-1 flex-col p-2"><SolveList solves={solves} times={times} precision={settings.precision} event={event} /></div>,
-        stats: <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} />,
+        preview: previewWidget,
+        history: historyWidget,
       }} />
     </div>
   )

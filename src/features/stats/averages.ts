@@ -42,10 +42,11 @@ export function rollingAverages(times: number[], n: number): number[] {
   const out = new Array<number>(times.length).fill(NaN)
   if (n <= 0 || times.length < n) return out
   const k = n === 3 ? 0 : trimCount(n)
-  const window: number[] = []
+  const window = new Float64Array(n + 1)
+  let size = 0
   for (let i = 0; i < times.length; i++) {
-    insertSorted(window, times[i])
-    if (i >= n) removeSorted(window, times[i - n])
+    if (i >= n) size = removeSorted(window, size, times[i - n])
+    size = insertSorted(window, size, times[i])
     if (i >= n - 1) {
       let sum = 0
       let dnf = false
@@ -63,9 +64,9 @@ export function rollingAverages(times: number[], n: number): number[] {
   return out
 }
 
-function lowerBound(arr: number[], v: number): number {
+function lowerBound(arr: Float64Array, size: number, v: number): number {
   let lo = 0
-  let hi = arr.length
+  let hi = size
   while (lo < hi) {
     const mid = (lo + hi) >> 1
     if (arr[mid] < v) lo = mid + 1
@@ -74,13 +75,20 @@ function lowerBound(arr: number[], v: number): number {
   return lo
 }
 
-function insertSorted(arr: number[], v: number) {
-  arr.splice(lowerBound(arr, v), 0, v)
+/** Chèn v vào arr[0..size) đã sắp xếp; trả về size mới. */
+function insertSorted(arr: Float64Array, size: number, v: number): number {
+  const i = lowerBound(arr, size, v)
+  arr.copyWithin(i + 1, i, size)
+  arr[i] = v
+  return size + 1
 }
 
-function removeSorted(arr: number[], v: number) {
-  const i = lowerBound(arr, v)
-  if (i < arr.length && arr[i] === v) arr.splice(i, 1)
+/** Xoá một phần tử bằng v khỏi arr[0..size) nếu có; trả về size mới. */
+function removeSorted(arr: Float64Array, size: number, v: number): number {
+  const i = lowerBound(arr, size, v)
+  if (i >= size || arr[i] !== v) return size
+  arr.copyWithin(i, i + 1, size)
+  return size - 1
 }
 
 export interface AverageStat {
@@ -120,12 +128,18 @@ export interface SessionSummary {
 export function sessionSummary(times: number[]): SessionSummary {
   const ok = times.filter((t) => t !== Infinity)
   const m = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : NaN
+  let best = Infinity
+  let worst = -Infinity
+  for (const t of ok) {
+    if (t < best) best = t
+    if (t > worst) worst = t
+  }
   const variance = ok.length > 1 ? ok.reduce((a, b) => a + (b - m) ** 2, 0) / (ok.length - 1) : NaN
   return {
     count: times.length,
     solved: ok.length,
-    best: ok.length ? Math.min(...ok) : NaN,
-    worst: ok.length ? Math.max(...ok) : NaN,
+    best: ok.length ? best : NaN,
+    worst: ok.length ? worst : NaN,
     mean: m,
     stdDev: Math.sqrt(variance),
   }

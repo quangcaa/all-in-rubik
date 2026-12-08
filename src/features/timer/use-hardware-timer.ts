@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { Penalty } from '../../lib/types'
 import type { TimerInput } from '../../store/settings'
 import { connectBluetoothTimer, connectStackmat, type HardwareConnection } from './hardware-timer-connection'
+import { ClockSource } from './clock'
 import { initialHardwareState, transitionHardware, type HardwareTimerEvent } from './hardware-timer-state'
 
 export function useHardwareTimer(options: {
@@ -28,6 +29,9 @@ export function useHardwareTimer(options: {
   const [error, setError] = useState('')
   const [now, setNow] = useState(0)
   const alerts = useRef(new Set<number>())
+  const clockRef = useRef<ClockSource>(null)
+  clockRef.current ??= new ClockSource()
+  const clock = clockRef.current
 
   const receive = useCallback((event: HardwareTimerEvent) => {
     const opts = optionsRef.current
@@ -143,9 +147,18 @@ export function useHardwareTimer(options: {
   useEffect(() => {
     if (state.startedAt == null && state.inspectionAt == null) return
     let frame = 0
+    let bucket = ''
+    // Tránh frame đầu hiển thị thời gian của lần solve trước
+    if (state.startedAt != null) clock.set(Math.max(0, performance.now() - state.startedAt))
     const tick = () => {
       const time = performance.now()
-      setNow(time)
+      if (state.startedAt != null) clock.set(Math.max(0, time - state.startedAt))
+      else if (state.inspectionAt != null) {
+        // Inspection chỉ hiển thị theo giây, nên chỉ set state khi qua mốc
+        const left = (optionsRef.current.inspectionDuration ?? 15) * 1000 - (time - state.inspectionAt)
+        const next = `${Math.ceil(left / 1000)}${left < -2000 ? 'D' : left < 0 ? 'P' : ''}`
+        if (next !== bucket) { bucket = next; setNow(time) }
+      }
       if (state.inspectionAt != null) {
         for (const second of [8, 12] as const) {
           if (time - state.inspectionAt >= second * 1000 && !alerts.current.has(second)) {
@@ -158,11 +171,11 @@ export function useHardwareTimer(options: {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [state.startedAt, state.inspectionAt])
+  }, [state.startedAt, state.inspectionAt, clock])
 
   const left = (options.inspectionDuration ?? 15) * 1000 - (state.inspectionAt == null ? 0 : now - state.inspectionAt)
   return {
-    phase: state.phase, status, notice, error, connect, disconnect,
+    phase: state.phase, status, notice, error, connect, disconnect, clock,
     elapsed: state.startedAt == null ? state.elapsed : Math.max(0, now - state.startedAt),
     inspectionLeft: left,
     inspectionState: (left < -2000 ? 'DNF' : left < 0 ? '+2' : 'none') as Penalty,

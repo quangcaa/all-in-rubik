@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, ensureDefaultSession, solvesOfSession } from '../../db/db'
 import { useSettings } from '../../store/settings'
@@ -6,6 +6,9 @@ import { effectiveTime } from '../../lib/format'
 import type { Session, Solve } from '../../lib/types'
 
 let ensuring: Promise<Session[]> | null = null
+// Mảng rỗng dùng chung để memo phía dưới không bị phá khi query đang tải
+const NO_SESSIONS: Session[] = []
+const NO_SOLVES: Solve[] = []
 
 /** Session đang chọn + toàn bộ lần giải của nó (tự cập nhật khi DB thay đổi) */
 export function useCurrentSession() {
@@ -22,14 +25,9 @@ export function useCurrentSession() {
   }, [sessions, currentId, setSetting])
 
   const session = sessions?.find((s) => s.id === currentId) ?? null
-  const solves: Solve[] = useLiveQuery(() => (session ? solvesOfSession(session.id) : []), [session?.id]) ?? []
+  const solves: Solve[] = useLiveQuery(() => (session ? solvesOfSession(session.id) : NO_SOLVES), [session?.id]) ?? NO_SOLVES
   const times = useMemo(() => solves.map(effectiveTime), [solves])
+  const setCurrent = useCallback((id: string) => setSetting('currentSessionId', id), [setSetting])
 
-  return {
-    sessions: sessions ?? [],
-    session,
-    solves,
-    times,
-    setCurrent: (id: string) => setSetting('currentSessionId', id),
-  }
+  return { sessions: sessions ?? NO_SESSIONS, session, solves, times, setCurrent }
 }

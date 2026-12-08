@@ -3,8 +3,12 @@ import { effectiveTime, formatTime } from '../../lib/format'
 import type { StatsBlock } from '../../store/timerModules'
 import { rollingAverages, sessionSummary, trimmedAverage, mean } from '../stats/averages'
 
+const byCreated = (a: Solve, b: Solve) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
 export function chronological(solves: Solve[]) {
-  return [...solves].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+  for (let i = 1; i < solves.length; i++) {
+    if (byCreated(solves[i - 1], solves[i]) > 0) return [...solves].sort(byCreated)
+  }
+  return solves
 }
 export function blockLabel(block: StatsBlock) {
   const metric = block.statType === 'single' ? 'single' : block.statType === 'mean' ? 'Mean' : block.averageCount === 0 ? 'Overall average' : block.averageCount === 3 ? 'mo3' : `ao${block.averageCount}`
@@ -61,9 +65,10 @@ export function consistencyData(solves: Solve[], now = new Date()) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + i)
     return { date, key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`, count: 0 }
   })
+  const byKey = new Map(days.map((day) => [day.key, day]))
   solves.forEach((solve) => {
     const date = new Date(solve.createdAt)
-    const day = days.find((day) => day.key === `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`)
+    const day = byKey.get(`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`)
     if (day) day.count++
   })
   return days.map(({ date, count }) => ({ day: `${date.getMonth() + 1}/${date.getDate()}`, count }))
