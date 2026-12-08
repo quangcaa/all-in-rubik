@@ -162,23 +162,29 @@
 .formula-sequence { display: block; font-size: .875rem; font-weight: 500; white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
 .formula-sequence span { color: inherit; }
 .formula-detail-grid { display: grid; gap: 24px; }
+.formula-stage { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 12px; padding: 12px; margin-bottom: 8px; border-radius: var(--sheet-radius); background: var(--sheet-plate); }
+.formula-stage .formula-diagram { padding: 8px; background: var(--sheet-panel); }
+.formula-preview-cube { aspect-ratio: 1; width: 100%; max-width: 320px; justify-self: center; border-radius: var(--sheet-radius); cursor: grab; touch-action: none; }
+.formula-preview-cube:active { cursor: grabbing; }
+.formula-preview-cube[aria-busy='true'] { background: var(--sheet-panel); }
+.formula-preview-cube:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+.formula-preview-cube twisty-player { display: grid; width: 100%; height: 100%; }
+.formula-stage:not(:has(.formula-preview-cube)) { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.formula-stage:not(:has(.formula-preview-cube)) .formula-diagram { max-width: 240px; }
 .formula-variants { display: grid; }
-.formula-variant { display: grid; grid-template-columns: var(--sheet-detail-diagram) minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid var(--sheet-rule); }
-.formula-variant[data-selected='true'] { background: var(--sheet-panel); }
+.formula-variant { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px; border-bottom: 1px solid var(--sheet-rule); border-left: 2px solid transparent; }
+.formula-variant[data-viewing='true'] { background: var(--sheet-panel); border-left-color: var(--app-accent); }
+.formula-variant .formula-variant-body { flex: 1 1 240px; }
+.formula-variant-view { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; text-align: left; font-size: .75rem; color: var(--sheet-muted); }
+.formula-variant-view:hover, .formula-variant[data-viewing='true'] .formula-variant-view { color: var(--app-ink); }
 .formula-variant .formula-sequence, .formula-beginner .formula-sequence { font-size: 1rem; }
 .formula-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.formula-preview { grid-column: 1 / -1; min-width: 0; margin-top: 4px; padding: 8px; border: 1px solid var(--sheet-rule); border-radius: var(--sheet-radius); background: var(--sheet-plate); }
-.formula-preview-cube { height: clamp(184px, 30cqw, 256px); border-radius: var(--sheet-radius); }
-.formula-preview-cube:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
-.formula-preview-cube + .formula-meta { padding: 4px; }
-.formula-preview-cube twisty-player { display: grid; width: 100%; height: 100%; }
 .formula-custom-preview { margin-block: 8px; overflow-wrap: anywhere; }
 .formula-related { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 4px; }
 .formula-related a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .formula-empty { padding-block: 16px; color: var(--sheet-muted); }
 .formula-beginner { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-.formula-beginner article { padding: 12px; }
-.formula-beginner .formula-recognition { display: grid; grid-template-columns: var(--sheet-detail-diagram) minmax(0, 1fr); align-items: center; gap: 12px; }
+.formula-beginner article { display: grid; align-content: start; gap: 4px; padding: 12px; }
 .formula-conditions { display: grid; gap: 8px; border-top: 1px solid var(--sheet-rule); margin-top: 12px; padding-top: 12px; color: var(--sheet-muted); font-size: .875rem; line-height: 1.6; }
 .formula-page .navbar-dropdown-trigger:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 4px; }
 /* Radix renders these menus outside the Learn page. */
@@ -188,5 +194,5 @@
 }
 @container formula (max-width: 432px) {
   .formula-filters input { flex-basis: 100%; }
-  .formula-variant, .formula-beginner .formula-recognition { grid-template-columns: var(--sheet-diagram) minmax(0, 1fr); }
+  .formula-stage { gap: 8px; padding: 8px; }
 }

@@ -121,24 +121,31 @@ describe('algorithm case integrity', () => {
   it.each(['f2l', 'oll', 'pll'] as const)('renders every %s variant and its static recognition diagram in source order', async (set) => {
     for (const entry of casesOfSet(set)) {
       await render(entry.id, `/learn/${set}/${entry.id}`)
-      await vi.waitFor(() => expect(container.querySelectorAll('.formula-variant svg[aria-hidden="true"]'), entry.id).toHaveLength(entry.algs.length))
+      await vi.waitFor(() => expect(container.querySelectorAll('.formula-stage svg[aria-hidden="true"]'), entry.id).toHaveLength(1))
       expect(variants().map((variant) => variant.querySelector('code')?.textContent), entry.id).toEqual(entry.algs.map((alg) => alg.trim().replace(/\s+/g, ' ')))
-      expect(variants().map((variant) => variant.querySelector('[role="img"]')?.getAttribute('aria-label')), entry.id).toEqual(entry.algs.map((_, i) => `${entry.name}, cách cầm cho công thức ${i + 1}`))
-      expect(container.querySelector('twisty-player, canvas, .formula-variant svg [id]')).toBeNull()
+      expect(container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label'), entry.id).toBe(`${entry.name}, công thức 1, hình 2D`)
+      expect(container.querySelector('.formula-variant svg, .formula-stage svg [id]')).toBeNull()
     }
   })
 
   it('shows different sticker layouts when PLL Ja variants use different grips', async () => {
     await render('rotated', '/learn/pll/pll-ja')
-    const svg = () => variants().map((variant) => variant.querySelector('svg'))
-    await vi.waitFor(() => expect(svg().every(Boolean)).toBe(true))
     // PLL dims the yellow U face; the source SVG overlays four center orientations.
-    const topFace = (image: SVGSVGElement | null) => new Set([...image!.querySelectorAll<SVGRectElement>('rect')]
+    const topFace = (image: SVGSVGElement) => new Set([...image.querySelectorAll<SVGRectElement>('rect')]
       .filter((sticker) => sticker.style.fill === '#d6bd55')
       .map((sticker) => `${sticker.getAttribute('x')},${sticker.getAttribute('y')}`)).size
-    const sideColors = (image: SVGSVGElement | null) => [...image!.querySelectorAll<SVGPolygonElement>('polygon')].map((sticker) => sticker.style.fill)
-    expect(svg().map(topFace)).toEqual([9, 9, 9])
-    expect(sideColors(svg()[0])).not.toEqual(sideColors(svg()[1]))
+    const sideColors = (image: SVGSVGElement) => [...image.querySelectorAll<SVGPolygonElement>('polygon')].map((sticker) => sticker.style.fill)
+    const shown: { top: number; sides: string[] }[] = []
+    for (let i = 0; i < variants().length; i += 1) {
+      await click(container.querySelector<HTMLButtonElement>(`[aria-label="Xem công thức ${i + 1}"]`)!)
+      await vi.waitFor(() => expect(container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label')).toContain(`công thức ${i + 1},`))
+      await vi.waitFor(() => {
+        const sides = sideColors(container.querySelector<SVGSVGElement>('.formula-stage svg')!)
+        if (i) expect(sides).not.toEqual(shown[i - 1].sides)
+        shown[i] = { top: topFace(container.querySelector<SVGSVGElement>('.formula-stage svg')!), sides }
+      })
+    }
+    expect(shown.map((entry) => entry.top)).toEqual([9, 9, 9])
   })
 
   it.each(['f2l', 'oll', 'pll'] as const)('matches the 2D color sources and masks for all %s 3D setups', async (set) => {
@@ -168,27 +175,37 @@ describe('algorithm case integrity', () => {
     }
   })
 
-  it('switches the only expanded preview, keeps 2D and clears the preview on navigation without WebGL', async () => {
+  it('shows one 3D/2D stage for the viewed variant, falls back to 2D only and resets on navigation', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     await render()
-    const toggle = (index: number) => variants()[index].querySelector<HTMLButtonElement>('button[aria-expanded]')!
-    await vi.waitFor(() => expect(container.querySelectorAll('.formula-diagram svg')).toHaveLength(first.algs.length))
-    const diagrams = [...container.querySelectorAll('.formula-diagram svg')]
-    expect(container.querySelector('.formula-preview')).toBeNull()
-    toggle(0).focus()
-    await click(toggle(0))
-    expect(document.activeElement).toBe(toggle(0))
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('true')
-    expect(document.getElementById(toggle(0).getAttribute('aria-controls')!)?.textContent).toContain('Bạn vẫn có thể dùng hình 2D.')
-    await click(toggle(1))
-    expect(toggle(0).getAttribute('aria-expanded')).toBe('false')
-    expect(toggle(1).getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelectorAll('.formula-preview')).toHaveLength(1)
-    expect([...container.querySelectorAll('.formula-diagram svg')]).toEqual(diagrams)
+    const view = (index: number) => container.querySelector<HTMLButtonElement>(`[aria-label="Xem công thức ${index + 1}"]`)!
+    const label = () => container.querySelector('.formula-stage [role="img"]')?.getAttribute('aria-label')
+    await vi.waitFor(() => expect(container.querySelectorAll('.formula-stage svg')).toHaveLength(1))
+    expect(container.querySelectorAll('.formula-stage')).toHaveLength(1)
+    expect(container.querySelector('.formula-preview-cube, twisty-player')).toBeNull()
+    expect(container.textContent).not.toMatch(/kéo|xoay khối|Bạn vẫn có thể/i)
+    expect(view(0).getAttribute('aria-pressed')).toBe('true')
+    view(1).focus()
+    await click(view(1))
+    expect(document.activeElement).toBe(view(1))
+    expect(view(0).getAttribute('aria-pressed')).toBe('false')
+    expect(view(1).getAttribute('aria-pressed')).toBe('true')
+    expect(variants()[1].getAttribute('data-viewing')).toBe('true')
+    expect(label()).toBe(`${first.name}, công thức 2, hình 2D`)
+    expect(selected()).toBe(first.algs[0])
     expect(mocks.progress.size).toBe(0)
     const next = neighbourCases(first.id).next!
     await click(container.querySelector<HTMLAnchorElement>(`[aria-label="Trường hợp sau: ${next.name}"]`)!)
-    expect(container.querySelector('.formula-preview')).toBeNull()
+    expect(label()).toBe(`${next.name}, công thức 1, hình 2D`)
+  })
+
+  it('places the 3D view before the 2D diagram when WebGL is available', async () => {
+    const loseContext = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ getExtension: () => ({ loseContext }) } as unknown as RenderingContext)
+    await render()
+    const stage = container.querySelector('.formula-stage')!
+    expect([...stage.children].map((child) => child.className)).toEqual(['formula-preview-cube', 'formula-diagram'])
+    expect(stage.querySelector('.formula-preview-cube')?.getAttribute('aria-label')).toContain('khối 3D')
   })
 
   it('hydrates late progress without overwriting input and resets on adjacent navigation', async () => {

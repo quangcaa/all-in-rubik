@@ -1,58 +1,68 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TwistyPlayer } from 'cubing/twisty'
 import { getFormulaPreview, type FormulaState } from './formulaPattern'
 
 const CAMERA = { latitude: 35, longitude: 30 }
 
-export function FormulaPreview({ id, setup, alg, stickering, label }: FormulaState & { id: string; label: string }) {
+export function FormulaPreview({ setup, alg, stickering, label }: FormulaState & { label: string }) {
   const host = useRef<HTMLDivElement>(null)
-  const player = useRef<TwistyPlayer | null>(null)
-  const hint = useId()
-  const [phase, setPhase] = useState<'loading' | 'available' | 'unavailable'>('loading')
+  const [player, setPlayer] = useState<TwistyPlayer | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     const element = host.current!
     let active = true
+    let cube: TwistyPlayer | undefined
     let detachErrorListener: (() => void) | undefined
-    const unavailable = () => {
+    const fail = () => {
       if (!active) return
-      player.current?.remove()
-      player.current = null
-      setPhase('unavailable')
+      cube?.remove()
+      setPlayer(null)
+      setUnavailable(true)
     }
-    const show = async () => {
+    const create = async () => {
       const gl = document.createElement('canvas').getContext('webgl2')
       if (!gl) throw new Error('WebGL 2 unavailable')
       gl.getExtension('WEBGL_lose_context')?.loseContext()
-      const [{ TwistyPlayer }, state] = await Promise.all([import('cubing/twisty'), getFormulaPreview({ setup, alg, stickering })])
+      const { TwistyPlayer } = await import('cubing/twisty')
       if (!active) return
-      const cube = new TwistyPlayer({
-        puzzle: '3x3x3', visualization: '3D', experimentalSetupAlg: state.setup,
-        experimentalStickeringMaskOrbits: state.mask, background: 'none', controlPanel: 'none',
+      cube = new TwistyPlayer({
+        puzzle: '3x3x3', visualization: '3D', background: 'none', controlPanel: 'none',
         hintFacelets: 'none', experimentalInitialHintFaceletsAnimation: 'none',
         experimentalMovePressInput: 'none', viewerLink: 'none', cameraLatitude: CAMERA.latitude, cameraLongitude: CAMERA.longitude,
       })
       cube.timestamp = 'start'
       cube.experimentalSetFlashLevel('none')
-      player.current = cube
       const errors = cube.experimentalModel.userVisibleErrorTracker
-      const onError = ({ errors }: { errors: string[] }) => { if (errors.length) unavailable() }
+      const onError = ({ errors }: { errors: string[] }) => { if (errors.length) fail() }
       errors.addFreshListener(onError)
       detachErrorListener = () => errors.removeFreshListener(onError)
       element.appendChild(cube)
-      setPhase('available')
+      setPlayer(cube)
     }
-    void show().catch(unavailable)
+    void create().catch(fail)
     return () => {
       active = false
       detachErrorListener?.()
-      player.current?.remove()
-      player.current = null
+      cube?.remove()
     }
-  }, [setup, alg, stickering])
+  }, [])
+
+  // Reuse one WebGL player and keep the user's camera angle when the formula changes.
+  useEffect(() => {
+    if (!player) return
+    let active = true
+    void getFormulaPreview({ setup, alg, stickering }).then((state) => {
+      if (!active) return
+      player.experimentalSetupAlg = state.setup
+      player.experimentalStickeringMaskOrbits = state.mask
+      player.timestamp = 'start'
+    }).catch(() => { if (active) setUnavailable(true) })
+    return () => { active = false }
+  }, [player, setup, alg, stickering])
 
   const turnView = (event: KeyboardEvent<HTMLDivElement>) => {
-    const scene = player.current?.experimentalModel.twistySceneModel
+    const scene = player?.experimentalModel.twistySceneModel
     if (!scene || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     const vertical = event.key === 'ArrowUp' ? 15 : event.key === 'ArrowDown' ? -15 : 0
     const horizontal = event.key === 'ArrowLeft' ? -15 : event.key === 'ArrowRight' ? 15 : 0
@@ -64,12 +74,16 @@ export function FormulaPreview({ id, setup, alg, stickering, label }: FormulaSta
     })))
   }
 
+  if (unavailable) return null
   return (
-    <div id={id} className="formula-preview">
-      {phase !== 'unavailable' && <div ref={host} role="group" aria-label={label} aria-describedby={hint} tabIndex={phase === 'available' ? 0 : undefined} onKeyDown={turnView} className="formula-preview-cube" />}
-      <p id={hint} className="formula-meta" role="status">
-        {phase === 'loading' ? 'Đang tải khối 3D…' : phase === 'unavailable' ? 'Không thể mở 3D trên thiết bị này. Bạn vẫn có thể dùng hình 2D.' : 'Kéo hoặc dùng các phím mũi tên để đổi góc nhìn. Nhấn Home để về góc ban đầu.'}
-      </p>
-    </div>
+    <div
+      ref={host}
+      role="group"
+      aria-label={label}
+      aria-busy={!player}
+      tabIndex={player ? 0 : undefined}
+      onKeyDown={turnView}
+      className="formula-preview-cube"
+    />
   )
 }

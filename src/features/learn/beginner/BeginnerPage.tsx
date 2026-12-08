@@ -1,9 +1,6 @@
-import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button } from '../../../components/ui/button'
 import { BEGINNER_DEMO_GRIP, BEGINNER_STEPS } from '../../../data/beginner'
-import { FormulaDiagram } from '../FormulaDiagram'
-import { FormulaPreview } from '../FormulaPreview'
+import { FormulaStage } from '../FormulaStage'
 import { LearnNav } from '../LearnNav'
 import { beginnerStepId } from '../learnNavigation'
 import { AlgText } from '../shared'
@@ -26,44 +23,26 @@ export default function BeginnerPage() {
   return (
     <div className="learn-page formula-page" lang="vi">
       <LearnNav />
-      <BeginnerStep key={step.id} step={step} />
-    </div>
-  )
-}
-
-function BeginnerStep({ step }: { step: typeof BEGINNER_STEPS[number] }) {
-  const [preview, setPreview] = useState<string | null>(null)
-  return (
-    <section id={step.id} className="grid min-w-0 scroll-mt-4 gap-4" aria-labelledby="beginner-step-title">
-      <header className="formula-heading">
-        <div className="formula-title"><h1 id="beginner-step-title">{step.step}. {step.title}</h1></div>
-        <p className="formula-meta">Trắng ở D · Vàng ở U</p>
-      </header>
-      <div className="formula-beginner">
-        {step.algs.map((entry) => {
-          const setup = `${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`
-          const expanded = preview === entry.id
-          const previewId = `formula-preview-${entry.id}`
-          return (
+      <section id={step.id} className="grid min-w-0 scroll-mt-4 gap-4" aria-labelledby="beginner-step-title">
+        <header className="formula-heading">
+          <div className="formula-title"><h1 id="beginner-step-title">{step.step}. {step.title}</h1></div>
+          <p className="formula-meta">Trắng ở D · Vàng ở U</p>
+        </header>
+        <div className="formula-beginner">
+          {step.algs.map((entry) => (
             <article key={entry.id} className="learn-surface min-w-0">
-              <div className="formula-recognition">
-                <FormulaDiagram setup={setup} label={`Trạng thái mẫu: ${entry.name}`} />
-                <div className="formula-variant-body">
-                  <h2 className="text-sm font-semibold">{entry.name}</h2>
-                  <AlgText alg={entry.alg} className="formula-sequence" />
-                  <div className="formula-actions">
-                    <Button type="button" variant="ghost" className="min-h-11" aria-label={`${expanded ? 'Ẩn' : 'Xem'} 3D: ${entry.name}`} aria-expanded={expanded} aria-controls={expanded ? previewId : undefined} onClick={() => setPreview(expanded ? null : entry.id)}>{expanded ? 'Ẩn 3D' : 'Xem 3D'}</Button>
-                  </div>
-                </div>
+              <FormulaStage setup={`${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`} label={`Trạng thái mẫu: ${entry.name}`} />
+              <div className="formula-variant-body">
+                <h2 className="text-sm font-semibold">{entry.name}</h2>
+                <AlgText alg={entry.alg} className="formula-sequence" />
               </div>
-              {expanded && <FormulaPreview id={previewId} setup={setup} label={`Khối 3D: ${entry.name}`} />}
               <ul className="formula-conditions">
                 {CONDITIONS[entry.id].map((text) => <li key={text}>{text}</li>)}
               </ul>
             </article>
-          )
-        })}
-      </div>
-    </section>
+          ))}
+        </div>
+      </section>
+    </div>
   )
 }

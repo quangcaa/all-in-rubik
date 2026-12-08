@@ -38,23 +38,20 @@ it('preserves the seven old anchors, all eight complete formulas and static reco
   }
 })
 
-it('adds one opt-in preview per step and closes it on in-page step navigation', async () => {
+it('shows a 3D/2D stage for every example, without hint text, and falls back to 2D on step navigation', async () => {
   const step = BEGINNER_STEPS.find((entry) => entry.algs.length > 1)!
   const next = BEGINNER_STEPS.find((entry) => entry.id !== step.id)!
   const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   try {
     await act(async () => root.render(<MemoryRouter initialEntries={[`/learn/beginner#${step.id}`]}><BeginnerPage /><Link id="next-step" to={`#${next.id}`}>Next step</Link></MemoryRouter>))
-    const toggles = [...host.querySelectorAll<HTMLButtonElement>('.formula-beginner button[aria-expanded]')]
-    expect(host.querySelector('.formula-preview')).toBeNull()
-    expect(getContext).not.toHaveBeenCalled()
-    await act(async () => toggles[0].click())
-    await act(async () => toggles[1].click())
-    expect(toggles.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true'])
-    expect(host.querySelectorAll('.formula-preview')).toHaveLength(1)
-    await vi.waitFor(() => expect(host.querySelectorAll('.formula-diagram svg')).toHaveLength(2))
+    expect(host.querySelectorAll('.formula-beginner article .formula-stage')).toHaveLength(step.algs.length)
+    expect(getContext).toHaveBeenCalled()
+    await vi.waitFor(() => expect(host.querySelectorAll('.formula-stage .formula-diagram svg')).toHaveLength(step.algs.length))
+    expect(host.querySelector('.formula-preview-cube, .formula-beginner article button')).toBeNull()
+    expect(host.textContent).not.toMatch(/kéo|Xem 3D|Bạn vẫn có thể/i)
     await act(async () => host.querySelector<HTMLAnchorElement>('#next-step')!.click())
     expect(host.querySelector('section[id]')?.id).toBe(next.id)
-    expect(host.querySelector('.formula-preview')).toBeNull()
+    await vi.waitFor(() => expect(host.querySelectorAll('.formula-stage .formula-diagram svg')).toHaveLength(next.algs.length))
   } finally { getContext.mockRestore() }
 })
 
