@@ -77,69 +77,75 @@ function AlgCaseContent({ algCase }: { algCase: AlgCase }) {
       <LearnNav />
       <header className="formula-heading">
         <div className="formula-title"><h1>{algCase.name}</h1><p lang="en">{groupName}</p></div>
-        <nav className="flex flex-wrap gap-1" aria-label="Điều hướng trường hợp">
+        <nav className="formula-case-nav" aria-label="Điều hướng trường hợp">
           <Button asChild variant="ghost" className="min-h-11"><Link to={`/learn/${set}`}>Về {set.toUpperCase()}</Link></Button>
           {prev && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${prev.id}`} aria-label={`Trường hợp trước: ${prev.name}`} title={prev.name}><ChevronLeftIcon /></Link></Button>}
           {next && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${next.id}`} aria-label={`Trường hợp sau: ${next.name}`} title={next.name}><ChevronRightIcon /></Link></Button>}
         </nav>
       </header>
-      <div className="formula-detail-grid">
-        <section aria-labelledby="formula-variants-title" className="min-w-0">
-          <header className="formula-group-heading">
-            <h2 id="formula-variants-title">Công thức</h2>
-            <p className="formula-meta">{set === 'f2l' ? 'Khe trước phải (FR)' : 'Nhìn từ U, mặt F ở dưới hình'}</p>
-          </header>
+      <div className="formula-detail">
+        <div className="formula-stage-column">
           <FormulaStage alg={algs[viewIndex]} stickering={stickering} lastLayer={set !== 'f2l'} label={`${algCase.name}, công thức ${viewIndex + 1}`} />
-          <div className="formula-variants">
-            {algs.map((alg, i) => (
-              <article key={i} className="formula-variant" data-selected={i === chosenIndex} data-viewing={i === viewIndex}>
-                <div className="formula-variant-body">
-                  {algs.length > 1 && (
-                    <button type="button" className="formula-variant-view" aria-pressed={i === viewIndex} aria-label={`Xem công thức ${i + 1}`} onClick={() => setView(i)}>
-                      Công thức {i + 1}{i === chosenIndex && ' · Ưu tiên'}
-                    </button>
-                  )}
-                  <AlgText alg={alg} className="formula-sequence" />
+          <p className="formula-meta">{set === 'f2l' ? 'Khe trước phải (FR)' : 'Nhìn từ U, mặt F ở dưới hình'}</p>
+        </div>
+        <div className="formula-content">
+          <section aria-labelledby="formula-variants-title" className="min-w-0">
+            <header className="formula-group-heading">
+              <h2 id="formula-variants-title">Công thức</h2>
+              {algs.length > 1 && <p className="formula-meta">{algs.length} cách · Chọn để xem trên khối</p>}
+            </header>
+            <div className="formula-variants">
+              {algs.map((alg, i) => (
+                <article key={i} className="formula-variant" data-selected={i === chosenIndex} data-viewing={i === viewIndex}>
+                  <div className="formula-variant-body">
+                    {algs.length > 1 && (
+                      <button type="button" className="formula-variant-view" aria-pressed={i === viewIndex} aria-label={`Xem công thức ${i + 1}`} onClick={() => setView(i)}>
+                        <span className="formula-variant-index" aria-hidden="true">{i + 1}</span>
+                        Công thức {i + 1}{i === chosenIndex && <span className="formula-badge">Ưu tiên</span>}
+                      </button>
+                    )}
+                    <AlgText alg={alg} className="formula-sequence" />
+                  </div>
+                  <div className="formula-actions">
+                    {algs.length > 1 && <Button variant="outline" className="min-h-11 aria-disabled:opacity-50" aria-disabled={i === chosenIndex} tabIndex={i === chosenIndex ? -1 : undefined} aria-label={`Ưu tiên công thức ${i + 1}`} onClick={() => chooseAlg(i)}>Ưu tiên</Button>}
+                    {copyButton(i, alg, `công thức ${i + 1}`)}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+          <div className="formula-settings">
+            <section aria-labelledby="formula-custom-title">
+              <header className="formula-group-heading"><h2 id="formula-custom-title">Công thức riêng</h2></header>
+              {customAlg && <div className="formula-custom-preview">
+                <p className="formula-meta">Được dùng khi luyện tập · Không có hình đối chiếu</p>
+                <AlgText alg={customAlg} className="formula-sequence" />
+                <div className="formula-actions">{copyButton('custom', customAlg, 'công thức riêng')}</div>
+              </div>}
+              <form className="formula-custom-form" onSubmit={(event) => { event.preventDefault(); if (draft !== null) saveCustom(draft.trim(), (event.nativeEvent as SubmitEvent).submitter) }}>
+                <Field><FieldLabel htmlFor="custom-algorithm" className="sr-only">Công thức riêng</FieldLabel>
+                  <Input ref={customField} id="custom-algorithm" autoCapitalize="off" spellCheck={false} className="min-h-11 font-mono text-base" placeholder="VD: R U R' U'" value={customInput} onChange={(event) => setDraft(event.target.value)} />
+                </Field>
+                <div className="flex flex-wrap gap-1">
+                  <Button type="submit" variant="outline" className="min-h-11" disabled={draft === null}>Lưu</Button>
+                  {customAlg && <Button type="button" variant="ghost" className="min-h-11" onClick={(event) => saveCustom('', event.currentTarget)}>Bỏ công thức riêng</Button>}
                 </div>
-                <div className="formula-actions">
-                  {algs.length > 1 && <Button variant="outline" className="min-h-11 aria-disabled:opacity-50" aria-disabled={i === chosenIndex} tabIndex={i === chosenIndex ? -1 : undefined} aria-label={`Ưu tiên công thức ${i + 1}`} onClick={() => chooseAlg(i)}>Ưu tiên</Button>}
-                  {copyButton(i, alg, `công thức ${i + 1}`)}
-                </div>
-              </article>
-            ))}
+              </form>
+            </section>
+            <section>
+              <header className="formula-group-heading"><h2>Tiến độ</h2></header>
+              <NavbarDropdown label="Tiến độ học" value={status} options={STATUSES} onChange={(value) => void saveAlgProgress(algCase.id, { status: value as LearnStatus })} />
+            </section>
           </div>
-        </section>
-        <div className="formula-settings">
-          <section aria-labelledby="formula-custom-title">
-            <header className="formula-group-heading"><h2 id="formula-custom-title">Công thức riêng</h2></header>
-            {customAlg && <div className="formula-custom-preview">
-              <p className="formula-meta">Được dùng khi luyện tập · Không có hình đối chiếu</p>
-              <AlgText alg={customAlg} className="formula-sequence" />
-              <div className="formula-actions">{copyButton('custom', customAlg, 'công thức riêng')}</div>
-            </div>}
-            <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (draft !== null) saveCustom(draft.trim(), (event.nativeEvent as SubmitEvent).submitter) }}>
-              <Field><FieldLabel htmlFor="custom-algorithm" className="sr-only">Công thức riêng</FieldLabel>
-                <Input ref={customField} id="custom-algorithm" autoCapitalize="off" spellCheck={false} className="min-h-11 font-mono text-base" placeholder="VD: R U R' U'" value={customInput} onChange={(event) => setDraft(event.target.value)} />
-              </Field>
-              <div className="flex flex-wrap gap-1">
-                <Button type="submit" variant="outline" className="min-h-11" disabled={draft === null}>Lưu</Button>
-                {customAlg && <Button type="button" variant="ghost" className="min-h-11" onClick={(event) => saveCustom('', event.currentTarget)}>Bỏ công thức riêng</Button>}
-              </div>
-            </form>
-          </section>
-          <section>
-            <header className="formula-group-heading"><h2>Tiến độ</h2></header>
-            <NavbarDropdown label="Tiến độ học" value={status} options={STATUSES} onChange={(value) => void saveAlgProgress(algCase.id, { status: value as LearnStatus })} />
-          </section>
+          <p role="status" className={copied && !copied.ok ? 'formula-meta' : 'sr-only'}>{copied ? (copied.ok ? 'Đã sao chép công thức.' : 'Không thể sao chép tự động. Bạn có thể bôi đen công thức và sao chép thủ công.') : ''}</p>
+          {groupCases.length > 1 && <nav aria-labelledby="formula-related-title">
+            <header className="formula-group-heading"><h2 id="formula-related-title">Cùng nhóm</h2></header>
+            <div className="formula-related">
+              {groupCases.map((c) => <Link key={c.id} to={`/learn/${set}/${c.id}`} className="learn-group flex min-h-11 min-w-0 items-center" data-active={c.id === algCase.id} aria-current={c.id === algCase.id ? 'page' : undefined}>{c.name}</Link>)}
+            </div>
+          </nav>}
         </div>
       </div>
-      <p role="status" className={copied && !copied.ok ? 'formula-meta' : 'sr-only'}>{copied ? (copied.ok ? 'Đã sao chép công thức.' : 'Không thể sao chép tự động. Bạn có thể bôi đen công thức và sao chép thủ công.') : ''}</p>
-      {groupCases.length > 1 && <nav aria-labelledby="formula-related-title">
-        <header className="formula-group-heading"><h2 id="formula-related-title">Cùng nhóm</h2></header>
-        <div className="formula-related">
-          {groupCases.map((c) => <Link key={c.id} to={`/learn/${set}/${c.id}`} className="learn-group flex min-h-11 min-w-0 items-center" data-active={c.id === algCase.id} aria-current={c.id === algCase.id ? 'page' : undefined}>{c.name}</Link>)}
-        </div>
-      </nav>}
     </div>
   )
 }

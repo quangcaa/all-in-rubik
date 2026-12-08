@@ -31,11 +31,11 @@ export default function BeginnerPage() {
         <div className="formula-beginner">
           {step.algs.map((entry) => (
             <article key={entry.id} className="learn-surface min-w-0">
-              <FormulaStage setup={`${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`} run={entry.alg} label={`Trạng thái mẫu: ${entry.name}`} />
               <div className="formula-variant-body">
-                <h2 className="text-sm font-semibold">{entry.name}</h2>
+                <h2>{entry.name}</h2>
                 <AlgText alg={entry.alg} className="formula-sequence" />
               </div>
+              <FormulaStage setup={`${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`} run={entry.alg} label={`Trạng thái mẫu: ${entry.name}`} />
               <ul className="formula-conditions">
                 {CONDITIONS[entry.id].map((text) => <li key={text}>{text}</li>)}
               </ul>
