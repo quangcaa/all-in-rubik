@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { casesOfSet, neighbourCases } from '../../../data/algs'
+import { cube3x3x3 } from 'cubing/puzzles'
+import { casesOfSet, neighbourCases, stickeringOfSet } from '../../../data/algs'
+import { getFormulaMask, getFormulaPreview, normalizeFormula, stickerAt } from '../formulaPattern'
 import type { AlgProgress } from '../../../lib/types'
 import AlgCasePage from './AlgCasePage'
 
@@ -137,6 +139,56 @@ describe('algorithm case integrity', () => {
     const sideColors = (image: SVGSVGElement | null) => [...image!.querySelectorAll<SVGPolygonElement>('polygon')].map((sticker) => sticker.style.fill)
     expect(svg().map(topFace)).toEqual([9, 9, 9])
     expect(sideColors(svg()[0])).not.toEqual(sideColors(svg()[1]))
+  })
+
+  it.each(['f2l', 'oll', 'pll'] as const)('matches the 2D color sources and masks for all %s 3D setups', async (set) => {
+    const solved = (await cube3x3x3.kpuzzle()).defaultPattern()
+    const yellowUp = solved.applyAlg('x2')
+    for (const entry of casesOfSet(set)) {
+      const stickering = entry.stickering ?? (set === 'f2l' ? 'LS' : stickeringOfSet(set))
+      const mask2D = await getFormulaMask(stickering)
+      for (const alg of entry.algs) {
+        const { setup, mask } = await getFormulaPreview({ alg, stickering })
+        const physical = solved.applyAlg(setup)
+        const recognition = solved.applyAlg(normalizeFormula(solved, { alg }).recognition)
+        expect(physical.patternData.CENTERS.pieces, alg).toEqual(yellowUp.patternData.CENTERS.pieces)
+        for (const [orbit, { pieces, numFacelets }] of Object.entries({
+          CORNERS: { pieces: 8, numFacelets: 3 }, EDGES: { pieces: 12, numFacelets: 2 }, CENTERS: { pieces: 6, numFacelets: 4 },
+        })) {
+          for (let piece = 0; piece < pieces; piece += 1) {
+            for (let facelet = 0; facelet < numFacelets; facelet += 1) {
+              const [source, side] = stickerAt(recognition, orbit, piece, facelet)
+              const [nativeSource, nativeSide] = stickerAt(physical, orbit, piece, facelet)
+              expect([nativeSource, nativeSide], alg).toEqual(stickerAt(yellowUp, orbit, source, side))
+              expect(mask.orbits[orbit].pieces[nativeSource]?.facelets[nativeSide], alg).toEqual(mask2D.orbits[orbit].pieces[source]?.facelets[side])
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('switches the only expanded preview, keeps 2D and clears the preview on navigation without WebGL', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    await render()
+    const toggle = (index: number) => variants()[index].querySelector<HTMLButtonElement>('button[aria-expanded]')!
+    await vi.waitFor(() => expect(container.querySelectorAll('.formula-diagram svg')).toHaveLength(first.algs.length))
+    const diagrams = [...container.querySelectorAll('.formula-diagram svg')]
+    expect(container.querySelector('.formula-preview')).toBeNull()
+    toggle(0).focus()
+    await click(toggle(0))
+    expect(document.activeElement).toBe(toggle(0))
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(toggle(0).getAttribute('aria-controls')!)?.textContent).toContain('Bạn vẫn có thể dùng hình 2D.')
+    await click(toggle(1))
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('false')
+    expect(toggle(1).getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelectorAll('.formula-preview')).toHaveLength(1)
+    expect([...container.querySelectorAll('.formula-diagram svg')]).toEqual(diagrams)
+    expect(mocks.progress.size).toBe(0)
+    const next = neighbourCases(first.id).next!
+    await click(container.querySelector<HTMLAnchorElement>(`[aria-label="Trường hợp sau: ${next.name}"]`)!)
+    expect(container.querySelector('.formula-preview')).toBeNull()
   })
 
   it('hydrates late progress without overwriting input and resets on adjacent navigation', async () => {

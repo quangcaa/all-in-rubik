@@ -1,8 +1,6 @@
 import { memo, useEffect, useRef } from 'react'
-import { Alg } from 'cubing/alg'
 import { cube3x3x3 } from 'cubing/puzzles'
-import type { KPattern } from 'cubing/kpuzzle'
-import type { ExperimentalStickering } from 'cubing/twisty'
+import { getFormulaMask, normalizeFormula, stickerAt, type FormulaState } from './formulaPattern'
 
 const STICKER_ID = /^(CORNERS|EDGES|CENTERS)-l(\d+)-o(\d+)$/
 const DIMMED: Record<string, string> = {
@@ -10,11 +8,6 @@ const DIMMED: Record<string, string> = {
 }
 type Drawing = { svg: SVGSVGElement; colors: Map<string, string> }
 const drawings = new Map<boolean, Promise<Drawing>>()
-const masks = new Map<string, ReturnType<typeof cube3x3x3.stickeringMask>>()
-const solvedGrips = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((tilt) =>
-  ['', 'y', 'y2', "y'"].map((turn) => `${tilt} ${turn}`.trim()),
-)
-const centerKey = (pattern: KPattern) => pattern.patternData.CENTERS.pieces.join()
 
 function getDrawing(lastLayer: boolean) {
   let drawing = drawings.get(lastLayer)
@@ -49,25 +42,7 @@ function getDrawing(lastLayer: boolean) {
   return drawing
 }
 
-function getMask(stickering: string) {
-  let mask = masks.get(stickering)
-  if (!mask) {
-    mask = cube3x3x3.stickeringMask(stickering as ExperimentalStickering)
-    masks.set(stickering, mask)
-  }
-  return mask
-}
-
-function stickerAt(pattern: KPattern, orbit: string, piece: number, face: number) {
-  const { pieces, orientation } = pattern.patternData[orbit]
-  const count = orbit === 'CORNERS' ? 3 : orbit === 'EDGES' ? 2 : 4
-  return [pieces[piece], (count - orientation[piece] + face) % count] as const
-}
-
-export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, stickering = 'full', lastLayer = false, label }: {
-  setup?: string
-  alg?: string
-  stickering?: string
+export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, stickering, lastLayer = false, label }: FormulaState & {
   lastLayer?: boolean
   label: string
 }) {
@@ -77,20 +52,12 @@ export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, sticker
     const element = host.current
     if (!element) return
     let active = true
-    void Promise.all([cube3x3x3.kpuzzle(), getDrawing(lastLayer), getMask(stickering)]).then(([puzzle, drawing, mask]) => {
+    void Promise.all([cube3x3x3.kpuzzle(), getDrawing(lastLayer), getFormulaMask(stickering)]).then(([puzzle, drawing, mask]) => {
       if (!active) return
       const solved = puzzle.defaultPattern()
-      let pattern = solved.applyAlg(setup ?? '')
-      let grip = solved
-      if (alg) {
-        const moves = new Alg(alg)
-        // Start with the same centers even if the formula ends with a rotated grip.
-        const endCenters = centerKey(solved.applyAlg(moves))
-        const endGrip = solvedGrips.find((rotation) => centerKey(solved.applyAlg(rotation)) === endCenters)
-        if (endGrip === undefined) return
-        pattern = solved.applyAlg(endGrip).applyAlg(moves.invert())
-        grip = solved.applyAlg('x2')
-      }
+      const { recognition, colorGrip } = normalizeFormula(solved, { setup, alg })
+      const pattern = solved.applyAlg(recognition)
+      const grip = solved.applyAlg(colorGrip)
       const svg = document.importNode(drawing.svg, true)
       for (const sticker of svg.querySelectorAll<SVGElement>('[id]')) {
         const match = STICKER_ID.exec(sticker.id)

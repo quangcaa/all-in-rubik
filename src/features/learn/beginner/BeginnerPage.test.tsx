@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { BEGINNER_STEPS } from '../../../data/beginner'
+import { cube3x3x3 } from 'cubing/puzzles'
+import { BEGINNER_DEMO_GRIP, BEGINNER_STEPS } from '../../../data/beginner'
+import { getFormulaPreview } from '../formulaPattern'
 import BeginnerPage from './BeginnerPage'
 
 let host: HTMLDivElement
@@ -33,6 +35,39 @@ it('preserves the seven old anchors, all eight complete formulas and static reco
     await vi.waitFor(() => expect(section.querySelectorAll('[role="img"] svg')).toHaveLength(step.algs.length))
     expect(host.querySelector('a[href^="/learn/lesson"], a[href="/learn/notation"], a[href="/learn/roadmap"], twisty-player, canvas')).toBeNull()
     expect(host.textContent).not.toMatch(/quiz|playback|reset case|show case.*3d/i)
+  }
+})
+
+it('adds one opt-in preview per step and closes it on in-page step navigation', async () => {
+  const step = BEGINNER_STEPS.find((entry) => entry.algs.length > 1)!
+  const next = BEGINNER_STEPS.find((entry) => entry.id !== step.id)!
+  const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={[`/learn/beginner#${step.id}`]}><BeginnerPage /><Link id="next-step" to={`#${next.id}`}>Next step</Link></MemoryRouter>))
+    const toggles = [...host.querySelectorAll<HTMLButtonElement>('.formula-beginner button[aria-expanded]')]
+    expect(host.querySelector('.formula-preview')).toBeNull()
+    expect(getContext).not.toHaveBeenCalled()
+    await act(async () => toggles[0].click())
+    await act(async () => toggles[1].click())
+    expect(toggles.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true'])
+    expect(host.querySelectorAll('.formula-preview')).toHaveLength(1)
+    await vi.waitFor(() => expect(host.querySelectorAll('.formula-diagram svg')).toHaveLength(2))
+    await act(async () => host.querySelector<HTMLAnchorElement>('#next-step')!.click())
+    expect(host.querySelector('section[id]')?.id).toBe(next.id)
+    expect(host.querySelector('.formula-preview')).toBeNull()
+  } finally { getContext.mockRestore() }
+})
+
+it('keeps the physical demo setup and yellow-up orientation in all Beginner previews', async () => {
+  const solved = (await cube3x3x3.kpuzzle()).defaultPattern()
+  for (const step of BEGINNER_STEPS) {
+    for (const entry of step.algs) {
+      const setup = `${BEGINNER_DEMO_GRIP} ${entry.demo.setupAlg}`
+      const preview = await getFormulaPreview({ setup })
+      const pattern = solved.applyAlg(preview.setup).patternData
+      expect(pattern).toEqual(solved.applyAlg(setup).patternData)
+      expect(pattern.CENTERS.pieces[0]).toBe(5)
+    }
   }
 })
 
