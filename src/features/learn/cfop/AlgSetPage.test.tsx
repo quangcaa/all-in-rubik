@@ -8,7 +8,6 @@ import type { AlgProgress, AlgSetId } from '../../../lib/types'
 import AlgSetPage from './AlgSetPage'
 
 const progress = vi.hoisted(() => new Map<string, AlgProgress>())
-vi.mock('../LearnNav', () => ({ LearnNav: () => null }))
 vi.mock('../FormulaDiagram', () => ({ FormulaDiagram: ({ label }: { label: string }) => <span role="img" aria-label={label} /> }))
 vi.mock('../../../components/NavbarDropdown', () => ({ NavbarDropdown: ({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) => <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select> }))
 vi.mock('../shared', async (importOriginal) => ({
@@ -41,6 +40,18 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals() })
 
 describe('algorithm group selection', () => {
+  it('keeps navigation and filters outside the scroll area and resets it on navigation', async () => {
+    await render('f2l')
+    const bar = host.querySelector('.learn-workspace-bar')!
+    const scrollArea = host.querySelector('.learn-workspace-scroll')!
+    expect(bar.contains(search())).toBe(true)
+    expect(scrollArea.contains(host.querySelector('.learn-case-card'))).toBe(true)
+    expect(scrollArea.contains(bar)).toBe(false)
+    scrollArea.scrollTop = 160
+    await act(async () => bar.querySelector<HTMLAnchorElement>('a[href="/learn/oll"]')!.click())
+    expect(scrollArea.scrollTop).toBe(0)
+  })
+
   it.each(['f2l', 'oll', 'pll'] as const)('clears search and displays the selected %s group cases', async (set) => {
     const cases = casesOfSet(set)
     const groups = groupsOfSet(set)

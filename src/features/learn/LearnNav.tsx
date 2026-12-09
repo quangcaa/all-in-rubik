@@ -1,17 +1,30 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { BEGINNER_STEPS } from '../../data/beginner'
 import { beginnerHref, CFOP_GROUPS, FORMULA_LANDING, resolveLearnLocation } from './learnNavigation'
 import './learn.css'
 
+export function LearnWorkspace({ controls, children }: { controls?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="learn-page formula-page" lang="vi">
+      <header className="learn-workspace-bar" aria-label="Thanh công cụ Learn">
+        <div className="timer-brand-slot" aria-hidden="true" />
+        <LearnNav />
+        {controls}
+      </header>
+      <div className="page-scroll learn-workspace-scroll">{children}</div>
+    </div>
+  )
+}
+
 export function LearnNav() {
   const { pathname, search, hash } = useLocation()
   const navigate = useNavigate()
   const toolbar = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const main = toolbar.current?.closest('main')
-    if (main) main.scrollTop = 0
+    const scrollArea = toolbar.current?.closest('.learn-page')?.querySelector('.learn-workspace-scroll') ?? toolbar.current?.closest('main')
+    if (scrollArea) scrollArea.scrollTop = 0
   }, [pathname, search, hash])
   const { method, group } = resolveLearnLocation(pathname, search, hash)
   const beginner = method === 'beginner'

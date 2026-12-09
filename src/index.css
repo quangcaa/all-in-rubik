@@ -443,9 +443,8 @@ select option {
 .timer-shell-main { min-width: 0; min-height: 0; overflow: hidden; }
 .timer-shell-main-page { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding-top: var(--app-page-header); }
 .timer-shell-main-page > * { flex: 1 1 auto; min-height: 0; }
-.timer-shell-main-page:has(> .trainer-page) { padding-top: 0; }
-/* Learn pages: the sticky LearnNav toolbar stays in the frame while the page scrolls below it. */
-.timer-shell-main-page:has(> .learn-page) { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.timer-shell-main-page:has(> :is(.trainer-page, .formula-page)) { padding-top: 0; }
+.timer-shell-main-page:has(> .learn-page:not(.formula-page)) { display: block; overflow-y: auto; overscroll-behavior: contain; }
 .page-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 767px) {
   :root { --app-page-gutter: 16px; --app-page-inset: 8px; }

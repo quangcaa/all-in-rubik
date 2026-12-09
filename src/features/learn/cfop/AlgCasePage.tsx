@@ -8,7 +8,7 @@ import { Input } from '../../../components/ui/input'
 import { casesOfSet, getCase, getGroupName, isAlgSetId, neighbourCases, stickeringOfSet, type AlgCase } from '../../../data/algs'
 import type { LearnStatus } from '../../../lib/types'
 import { FormulaStage } from '../FormulaStage'
-import { LearnNav } from '../LearnNav'
+import { LearnWorkspace } from '../LearnNav'
 import { FORMULA_LANDING } from '../learnNavigation'
 import { AlgText, FORMULA_STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
 
@@ -73,15 +73,15 @@ function AlgCaseContent({ algCase }: { algCase: AlgCase }) {
   )
 
   return (
-    <div className="learn-page formula-page" lang="vi">
-      <LearnNav />
+    <LearnWorkspace controls={
+      <nav className="formula-case-nav" aria-label="Điều hướng trường hợp">
+        <Button asChild variant="ghost"><Link to={`/learn/${set}`}>Về {set.toUpperCase()}</Link></Button>
+        {prev && <Button asChild variant="outline" size="icon"><Link to={`/learn/${set}/${prev.id}`} aria-label={`Trường hợp trước: ${prev.name}`} title={prev.name}><ChevronLeftIcon /></Link></Button>}
+        {next && <Button asChild variant="outline" size="icon"><Link to={`/learn/${set}/${next.id}`} aria-label={`Trường hợp sau: ${next.name}`} title={next.name}><ChevronRightIcon /></Link></Button>}
+      </nav>
+    }>
       <header className="formula-heading">
         <div className="formula-title"><h1>{algCase.name}</h1><p lang="en">{groupName}</p></div>
-        <nav className="formula-case-nav" aria-label="Điều hướng trường hợp">
-          <Button asChild variant="ghost" className="min-h-11"><Link to={`/learn/${set}`}>Về {set.toUpperCase()}</Link></Button>
-          {prev && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${prev.id}`} aria-label={`Trường hợp trước: ${prev.name}`} title={prev.name}><ChevronLeftIcon /></Link></Button>}
-          {next && <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11"><Link to={`/learn/${set}/${next.id}`} aria-label={`Trường hợp sau: ${next.name}`} title={next.name}><ChevronRightIcon /></Link></Button>}
-        </nav>
       </header>
       <div className="formula-detail">
         <div className="formula-stage-column">
@@ -146,6 +146,6 @@ function AlgCaseContent({ algCase }: { algCase: AlgCase }) {
           </nav>}
         </div>
       </div>
-    </div>
+    </LearnWorkspace>
   )
 }

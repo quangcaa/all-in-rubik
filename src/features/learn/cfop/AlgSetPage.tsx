@@ -7,7 +7,7 @@ import { Input } from '../../../components/ui/input'
 import { casesOfSet, groupsOfSet, isAlgSetId, stickeringOfSet, type AlgCase } from '../../../data/algs'
 import type { AlgSetId, LearnStatus } from '../../../lib/types'
 import { FormulaDiagram } from '../FormulaDiagram'
-import { LearnNav } from '../LearnNav'
+import { LearnWorkspace } from '../LearnNav'
 import { FORMULA_LANDING } from '../learnNavigation'
 import { AlgText, FORMULA_STATUS_LABEL, useAlgProgressMap } from '../shared'
 
@@ -70,19 +70,19 @@ function AlgSetContent({ setId }: { setId: AlgSetId }) {
   }
 
   return (
-    <div className="learn-page formula-page" lang="vi">
-      <LearnNav />
+    <LearnWorkspace controls={
+      <div className="formula-filters">
+        <Input ref={searchField} className="min-w-0" type="search" placeholder="Tên ca hoặc công thức" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Tìm trường hợp" />
+        <NavbarDropdown label="Nhóm công thức" value={group} onChange={(value) => { setGroup(value); setQuery('') }} maxWidth={225}
+          options={[{ value: 'all', label: 'Mọi nhóm' }, ...groups.map((g) => ({ value: g.id, label: g.name }))]} />
+        <NavbarDropdown label="Trạng thái học" value={statusFilter} options={STATUS_FILTERS} onChange={setStatusFilter} />
+        {filtered && <Button variant="ghost" onClick={resetFilters}>Xóa bộ lọc</Button>}
+      </div>
+    }>
       <header className="formula-heading">
         <div className="formula-title"><h1>{setId.toUpperCase()}</h1><p>{SET_TITLE[setId]}</p></div>
         <p className="formula-meta">{cases.length} trường hợp · Đã thuộc {learned}</p>
       </header>
-      <div className="formula-filters">
-        <Input ref={searchField} className="min-h-11 min-w-0 text-base" type="search" placeholder="Tên ca hoặc công thức" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Tìm trường hợp" />
-        <NavbarDropdown label="Nhóm công thức" value={group} onChange={(value) => { setGroup(value); setQuery('') }} maxWidth={225}
-          options={[{ value: 'all', label: 'Mọi nhóm' }, ...groups.map((g) => ({ value: g.id, label: g.name }))]} />
-        <NavbarDropdown label="Trạng thái học" value={statusFilter} options={STATUS_FILTERS} onChange={setStatusFilter} />
-        {filtered && <Button variant="ghost" className="min-h-11" onClick={resetFilters}>Xóa bộ lọc</Button>}
-      </div>
       <p className={filtered ? 'formula-meta' : 'sr-only'} role="status">{filtered && q ? `“${query.trim()}” · ` : ''}{visibleCount} / {cases.length} trường hợp</p>
       {visibleCount === 0 ? (
         <p className="formula-empty">Không có trường hợp phù hợp.</p>
@@ -104,6 +104,6 @@ function AlgSetContent({ setId }: { setId: AlgSetId }) {
           ))}
         </div>
       )}
-    </div>
+    </LearnWorkspace>
   )
 }

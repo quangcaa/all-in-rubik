@@ -22,7 +22,6 @@ vi.mock('../shared', async (importOriginal) => ({
   ...await importOriginal<typeof import('../shared')>(),
   useAlgProgressMap: () => mocks.progress,
 }))
-vi.mock('../LearnNav', () => ({ LearnNav: () => null }))
 vi.mock('../../../components/NavbarDropdown', () => ({ NavbarDropdown: ({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) => <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select> }))
 
 let root: Root

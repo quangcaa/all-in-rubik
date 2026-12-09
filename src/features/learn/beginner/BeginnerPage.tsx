@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router-dom'
 import { BEGINNER_DEMO_GRIP, BEGINNER_STEPS } from '../../../data/beginner'
 import { FormulaStage } from '../FormulaStage'
-import { LearnNav } from '../LearnNav'
+import { LearnWorkspace } from '../LearnNav'
 import { beginnerStepId } from '../learnNavigation'
 import { AlgText } from '../shared'
 
@@ -21,9 +21,8 @@ export default function BeginnerPage() {
   const id = beginnerStepId(search, hash)
   const step = BEGINNER_STEPS.find((entry) => entry.id === id) ?? BEGINNER_STEPS[0]
   return (
-    <div className="learn-page formula-page" lang="vi">
-      <LearnNav />
-      <section id={step.id} className="grid min-w-0 scroll-mt-4 gap-4" aria-labelledby="beginner-step-title">
+    <LearnWorkspace>
+      <section id={step.id} className="grid min-w-0 gap-4" aria-labelledby="beginner-step-title">
         <header className="formula-heading">
           <div className="formula-title"><h1 id="beginner-step-title">{step.step}. {step.title}</h1></div>
           <p className="formula-meta">Trắng ở D · Vàng ở U</p>
@@ -43,6 +42,6 @@ export default function BeginnerPage() {
           ))}
         </div>
       </section>
-    </div>
+    </LearnWorkspace>
   )
 }

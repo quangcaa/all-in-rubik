@@ -115,7 +115,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const [navigationOpen, setNavigationOpen] = useState(false)
   const isTimer = location.pathname === '/'
   const isTrainer = /^\/trainer\/?$/i.test(location.pathname)
-  const product = navigationOpen ? 'All In Rubik' : isTimer ? 'AIRTimer' : isTrainer ? 'AIRTrainer' : 'All In Rubik'
+  const isLearn = /^\/learn(?:\/|$)/i.test(location.pathname)
+  const product = navigationOpen ? 'All In Rubik' : isTimer ? 'AIRTimer' : isTrainer ? 'AIRTrainer' : isLearn ? 'Learn' : 'All In Rubik'
   const navigationHidden = isTimer && (focus || manualFocus)
 
   if (navigationHidden && navigationOpen) setNavigationOpen(false)

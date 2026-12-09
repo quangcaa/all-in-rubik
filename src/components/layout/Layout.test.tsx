@@ -67,7 +67,7 @@ describe('Unified docked navigation', () => {
     expect(navigation().hasAttribute('inert')).toBe(true)
     expect(shell().dataset.navigationOpen).toBe('false')
     expect(host.querySelectorAll('aside')).toHaveLength(1)
-    expect(host.querySelector('.timer-product-brand')?.textContent).toBe(path === '/trainer' ? 'AIRTrainer' : 'All In Rubik')
+    expect(host.querySelector('.timer-product-brand')?.textContent).toBe(path === '/trainer' ? 'AIRTrainer' : path === '/learn' ? 'Learn' : 'All In Rubik')
     expect(host.querySelector('main')?.classList.contains('timer-shell-main-page')).toBe(true)
     expect(navigation().querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(path)
     expect(localStorage.getItem('air-rail-collapsed')).toBe('0')
