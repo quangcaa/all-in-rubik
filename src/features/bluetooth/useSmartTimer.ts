@@ -6,25 +6,31 @@ import { ClockSource } from '../timer/clock'
 import type { SmartPhase, SmartResult } from './smart-timer-state'
 export type { SmartPhase, SmartResult } from './smart-timer-state'
 
-export function useSmartTimer(opts: { scramble: string | null; enabled: boolean; onFinish: (r: SmartResult) => void }) {
+export function useSmartTimer(opts: {
+  scramble: string | null; enabled: boolean; onFinish: (r: SmartResult) => void
+  onAttemptStart?: () => boolean; onAttemptCancel?: () => void
+}) {
   const { status, version } = useSmartCube()
   const engine = useRef(new SmartTimerState())
   const [snapshot, setSnapshot] = useState({ phase: 'scrambling' as SmartPhase, elapsed: 0, moveCount: 0, progress: 0, partial: false, correction: '' })
   const [scrambleMoves, setScrambleMoves] = useState<string[]>([])
   const [targetError, setTargetError] = useState('')
   const [notice, setNotice] = useState('')
-  const [targetReady, setTargetReady] = useState(false)
+  const [preparedScramble, setPreparedScramble] = useState<string | null>(null)
+  const scramble = opts.scramble
+  const targetReady = scramble !== null && scramble === preparedScramble
   // Thời gian đang chạy đi qua clock để trang không render lại mỗi frame
   const clockRef = useRef<ClockSource>(null)
   clockRef.current ??= new ClockSource()
   const clock = clockRef.current
-  const finishRef = useRef(opts.onFinish)
-  finishRef.current = opts.onFinish
+  const optsRef = useRef(opts)
+  optsRef.current = opts
   const publish = useCallback(() => {
     const state = engine.current
     setSnapshot({ phase: state.phase, elapsed: state.elapsed, moveCount: state.moves.length, progress: state.progress, partial: state.partial, correction: state.correction })
   }, [])
   const cancel = useCallback(() => {
+    if (engine.current.phase === 'running') optsRef.current.onAttemptCancel?.()
     engine.current.reset()
     setNotice('Solve cancelled. Solve the cube, then follow the scramble again.')
     publish()
@@ -34,17 +40,17 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
     let cancelled = false
     engine.current.reset([], [])
     setTargetError('')
-    setTargetReady(false)
+    setPreparedScramble(null)
     setNotice('')
     publish()
-    if (opts.scramble) {
+    if (scramble) {
       void (async () => {
         try {
           const solved = await scrambledPattern('')
           const prefixes = [solved]
           const partials = []
           const moves: string[] = []
-          for (const move of new Alg(opts.scramble!).expand().childAlgNodes()) {
+          for (const move of new Alg(scramble).expand().childAlgNodes()) {
             if (!(move instanceof Move)) continue
             const previous = prefixes[prefixes.length - 1]
             partials.push(Math.abs(move.amount) === 2
@@ -56,7 +62,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
           if (!moves.length) throw new Error('No scramble moves')
           engine.current.reset(prefixes, partials)
           setScrambleMoves(moves)
-          setTargetReady(true)
+          setPreparedScramble(scramble)
           publish()
         } catch {
           if (!cancelled) setTargetError('This scramble cannot be used with a 3x3 smart cube. Edit it or generate another.')
@@ -64,7 +70,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
       })()
     }
     return () => { cancelled = true }
-  }, [opts.scramble, publish])
+  }, [scramble, publish])
 
   useEffect(() => {
     if (!opts.enabled || status !== 'connected' || !targetReady) return
@@ -76,15 +82,17 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
       frame = requestAnimationFrame(tick)
     }
     const off = onSmartMove((move, pattern) => {
-      if (useSmartCube.getState().status !== 'connected') return
-      const wasRunning = engine.current.phase === 'running'
+      const opts = optsRef.current
+      if (!opts.enabled || opts.scramble !== scramble || useSmartCube.getState().status !== 'connected') return
+      const starting = engine.current.phase === 'ready' && Number.isFinite(move.timestamp)
+      if (starting && opts.onAttemptStart?.() === false) return
       const result = engine.current.move(move, pattern, isPatternSolved(pattern))
       setNotice('')
       publish()
       if (result) {
         if (frame !== null) cancelAnimationFrame(frame)
-        finishRef.current(result)
-      } else if (!wasRunning && engine.current.phase === 'running') {
+        opts.onFinish(result)
+      } else if (starting) {
         clock.set(0)
         frame = requestAnimationFrame(tick)
       }
@@ -99,7 +107,7 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
       if (frame !== null) cancelAnimationFrame(frame)
       if (state.phase === 'running' || state.phase === 'ready') cancel()
     }
-  }, [opts.enabled, status, targetReady, cancel, publish, clock])
+  }, [opts.enabled, status, targetReady, scramble, cancel, publish, clock])
 
   useEffect(() => {
     if (opts.enabled && status === 'connected' && targetReady) {
@@ -114,5 +122,5 @@ export function useSmartTimer(opts: { scramble: string | null; enabled: boolean;
     setNotice('')
     publish()
   }
-  return { ...snapshot, clock, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
+  return { ...snapshot, getPhase: () => engine.current.phase, clock, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
 }

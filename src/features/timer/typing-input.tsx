@@ -3,8 +3,9 @@ import { formatSolve } from '../../lib/format'
 import type { Penalty } from '../../lib/types'
 import { manualResult } from './manual-entry'
 
-export function TypingInput({ precision, requireDecimal, timerSize, disabled, onSubmit }: {
+export function TypingInput({ precision, requireDecimal, timerSize, disabled, onDraftChange, onSubmit }: {
   precision: 2 | 3; requireDecimal: boolean; timerSize: number; disabled: boolean
+  onDraftChange?: (hasDraft: boolean) => void
   onSubmit: (time: number, penalty: Penalty) => Promise<void>
 }) {
   const [value, setValue] = useState('')
@@ -30,7 +31,8 @@ export function TypingInput({ precision, requireDecimal, timerSize, disabled, on
     if (!locked) inputRef.current?.focus({ preventScroll: true })
   }, [locked])
 
-  const update = (next: string) => {
+  const update = (next: string, nextPenalty = penalty) => {
+    onDraftChange?.(!!next.trim() || nextPenalty !== 'none')
     setValue(next)
     setError('')
     setTouched(false)
@@ -44,6 +46,7 @@ export function TypingInput({ precision, requireDecimal, timerSize, disabled, on
     setError('')
     try {
       await onSubmit(result.time, result.penalty)
+      onDraftChange?.(false)
       setValue('')
       setPenalty('none')
       setTouched(false)
@@ -55,7 +58,9 @@ export function TypingInput({ precision, requireDecimal, timerSize, disabled, on
     }
   }
   const toggle = (next: Penalty) => {
-    setPenalty((current) => current === next ? 'none' : next)
+    const nextPenalty = penalty === next ? 'none' : next
+    onDraftChange?.(!!value.trim() || nextPenalty !== 'none')
+    setPenalty(nextPenalty)
     inputRef.current?.focus({ preventScroll: true })
   }
 
@@ -70,7 +75,7 @@ export function TypingInput({ precision, requireDecimal, timerSize, disabled, on
         autoComplete="off" spellCheck={false} placeholder="0.00" maxLength={24}
         disabled={locked} value={value} onChange={(e) => update(e.target.value)} onBlur={() => setTouched(true)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') { e.preventDefault(); update(''); setPenalty('none') }
+          if (e.key === 'Escape') { e.preventDefault(); update('', 'none'); setPenalty('none') }
           if (!mobile || e.ctrlKey || e.altKey || e.metaKey) return
           if (/^[\d.:+]$/.test(e.key)) { e.preventDefault(); update((value + e.key).slice(0, 24)) }
           if (e.key === 'Backspace') { e.preventDefault(); update(value.slice(0, -1)) }

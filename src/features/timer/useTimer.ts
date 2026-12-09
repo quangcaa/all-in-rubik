@@ -19,6 +19,8 @@ export interface TimerOptions {
   /** Cho phép bắt phím/chạm (tắt khi đang mở modal, đang gõ input…) */
   enabled: boolean
   onFinish: (time: number, penalty: Penalty) => void
+  onAttemptStart?: () => boolean
+  onAttemptCancel?: () => void
   onInspectionAlert?: (second: 8 | 12) => void
 }
 
@@ -142,6 +144,7 @@ export function useTimer(opts: TimerOptions) {
       stopRunning()
       return
     }
+    if (p === 'idle' && optsRef.current.onAttemptStart?.() === false) return
     if (p === 'idle' && optsRef.current.inspection) {
       // Inspection bắt đầu khi thả phím, xem release()
       go('holding')
@@ -176,6 +179,7 @@ export function useTimer(opts: TimerOptions) {
       } else if (optsRef.current.inspection) {
         startInspection()
       } else {
+        optsRef.current.onAttemptCancel?.()
         go('idle')
       }
     }
@@ -188,6 +192,7 @@ export function useTimer(opts: TimerOptions) {
     inspectStartRef.current = 0
     clock.set(0)
     setElapsed(0)
+    optsRef.current.onAttemptCancel?.()
     go('idle')
   }, [go, clock])
 
@@ -259,5 +264,5 @@ export function useTimer(opts: TimerOptions) {
   // Đọc ref lúc render là an toàn ở đây: mọi thay đổi inspectStartRef đều đi kèm đổi phase
   const inInspection = phase === 'inspecting' || ((phase === 'holding' || phase === 'ready') && inspectStartRef.current !== 0)
 
-  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel }
+  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel, getPhase: () => phaseRef.current }
 }

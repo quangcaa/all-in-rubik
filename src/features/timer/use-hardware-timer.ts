@@ -11,6 +11,8 @@ export function useHardwareTimer(options: {
   inspection: boolean
   inspectionDuration?: number
   onFinish: (time: number, penalty: Penalty) => Promise<void>
+  onAttemptStart?: () => boolean
+  onAttemptCancel?: () => void
   onInspectionAlert?: (second: 8 | 12) => void
 }) {
   const [state, setState] = useState(initialHardwareState)
@@ -37,8 +39,18 @@ export function useHardwareTimer(options: {
     const opts = optionsRef.current
     if ((!opts.enabled || resultPending.current) && !['cancel', 'disconnect', 'signal-lost'].includes(event.type)) return
     const previous = stateRef.current
-    const next = transitionHardware(previous, event, performance.now(), opts.enabled, opts.inspection, opts.inspectionDuration)
+    const now = performance.now()
+    let next = transitionHardware(previous, event, now, opts.enabled, opts.inspection, opts.inspectionDuration)
+    const wasActive = previous.phase !== 'idle' && previous.phase !== 'stopped'
+    const active = next.state.phase !== 'idle' && next.state.phase !== 'stopped'
+    const restarted = wasActive && event.type === 'reset' && next.state !== previous
+    if (restarted) opts.onAttemptCancel?.()
+    if ((!wasActive || restarted) && active && opts.onAttemptStart?.() === false) {
+      if (!restarted) return
+      next = transitionHardware(previous, event, now, opts.enabled, false)
+    }
     stateRef.current = next.state
+    if (!restarted && wasActive && !active && !next.result) opts.onAttemptCancel?.()
     if (next.state !== previous) {
       setState(next.state)
       setNow(performance.now())
@@ -175,7 +187,7 @@ export function useHardwareTimer(options: {
 
   const left = (options.inspectionDuration ?? 15) * 1000 - (state.inspectionAt == null ? 0 : now - state.inspectionAt)
   return {
-    phase: state.phase, status, notice, error, connect, disconnect, clock,
+    phase: state.phase, getPhase: () => stateRef.current.phase, status, notice, error, connect, disconnect, clock,
     elapsed: state.startedAt == null ? state.elapsed : Math.max(0, now - state.startedAt),
     inspectionLeft: left,
     inspectionState: (left < -2000 ? 'DNF' : left < 0 ? '+2' : 'none') as Penalty,

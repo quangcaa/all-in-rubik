@@ -5,7 +5,8 @@ import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
 import { useModalCount } from '../../components/Modal'
 import { confirmDialog } from '../../components/dialogs'
-import { eventInfo } from '../../lib/events'
+import { eventInfo, type EventId } from '../../lib/events'
+import { formatSolve } from '../../lib/format'
 import { TypingInput } from './typing-input'
 import type { Penalty, Solve } from '../../lib/types'
 import { useCurrentSession } from './useCurrentSession'
@@ -24,9 +25,25 @@ import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
+import { TimerToolsMenu } from './TimerToolsMenu'
+import { supportsStepScrambles } from './timer-tool-scrambles'
+import { useMetronome } from './use-metronome'
+import { Button } from '../../components/ui/button'
 import { FullscreenIcon, TimerIcon } from '../../components/layout/icons'
 
 import { inspectionAlert } from './inspection-audio'
+
+type SolveContext = { sessionId: string; event: EventId; scramble: string }
+type PendingSolve = { solve: Solve; event: EventId }
+
+class TimerSessionError extends Error {
+  readonly reason: 'deleted' | 'event-changed'
+
+  constructor(reason: TimerSessionError['reason']) {
+    super(reason)
+    this.reason = reason
+  }
+}
 
 export default function TimerPage() {
   // Chỉ subscribe các field trang dùng, tránh render lại khi field khác đổi
@@ -65,7 +82,8 @@ export default function TimerPage() {
   const [index, setIndex] = useState(-1)
   const [loading, setLoading] = useState(true)
   const [scrambleError, setScrambleError] = useState<string | null>(null)
-  const scramble = index >= 0 ? history[index] : null
+  const [historyEvent, setHistoryEvent] = useState(event)
+  const scramble = historyEvent === event && index >= 0 ? history[index] : null
   const reqRef = useRef(0)
 
   const loadNext = useCallback(() => {
@@ -94,6 +112,7 @@ export default function TimerPage() {
   useEffect(() => {
     setHistory([])
     setIndex(-1)
+    setHistoryEvent(event)
     const req = ++reqRef.current
     setLoading(true)
     setScrambleError(null)
@@ -110,15 +129,15 @@ export default function TimerPage() {
   }, [event])
 
   const scrambleReady = !!scramble && !loading && !scrambleError
-  const scrambleReadyRef = useRef(scrambleReady)
-  scrambleReadyRef.current = scrambleReady
-  const scrambleRef = useRef(scramble)
-  scrambleRef.current = scramble
+  const currentContext = session && scramble && scrambleReady ? { sessionId: session.id, event, scramble } : null
+  const currentContextRef = useRef(currentContext)
+  currentContextRef.current = currentContext
   const loadNextRef = useRef(loadNext)
   loadNextRef.current = loadNext
 
   const [saving, setSaving] = useState(false)
-  const [unsaved, setUnsaved] = useState<Solve | null>(null)
+  const [unsaved, setUnsaved] = useState<PendingSolve | null>(null)
+  const [sessionError, setSessionError] = useState<TimerSessionError['reason'] | null>(null)
   useEffect(() => {
     if (!unsaved) return
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
@@ -126,65 +145,114 @@ export default function TimerPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
   const saveBusyRef = useRef(false)
-  const persistSolve = useCallback(async (solve: Solve) => {
-    if (saveBusyRef.current) throw new Error('A save is already in progress')
+  const persistSolve = useCallback(async (pending: PendingSolve) => {
+    if (saveBusyRef.current) return
+    const { solve, event: expectedEvent } = pending
     saveBusyRef.current = true
     setSaving(true)
+    setSessionError(null)
     try {
       // Reusing this ID makes retry safe even after an ambiguous storage error.
-      await db.solves.put(solve)
+      await db.transaction('rw', db.sessions, db.solves, async () => {
+        const target = await db.sessions.get(solve.sessionId)
+        if (!target) throw new TimerSessionError('deleted')
+        if (target.event !== expectedEvent) throw new TimerSessionError('event-changed')
+        await db.solves.put(solve)
+      })
       setUnsaved(null)
-      scrambleReadyRef.current = false
-      loadNextRef.current()
+      const current = currentContextRef.current
+      if (current?.sessionId === solve.sessionId && current.event === expectedEvent && current.scramble === solve.scramble
+        && useSettings.getState().currentSessionId === solve.sessionId) {
+        currentContextRef.current = null
+        loadNextRef.current()
+      }
+    } catch (error) {
+      setUnsaved(pending)
+      if (error instanceof TimerSessionError) setSessionError(error.reason)
     } finally {
       saveBusyRef.current = false
       setSaving(false)
     }
   }, [])
-  const saveSolve = useCallback(
-    async (time: number, penalty: Penalty, extra?: Partial<Solve>, automatic = false) => {
-      if (!session || !scrambleReadyRef.current || !scrambleRef.current) throw new Error('Wait for the scramble')
-      const solve: Solve = {
-        ...extra, id: uid(), sessionId: session.id, time, penalty,
-        scramble: scrambleRef.current, createdAt: Date.now(),
-      }
-      try { await persistSolve(solve) }
-      catch (error) {
-        if (automatic) setUnsaved(solve)
-        else throw error
-      }
-    }, [session, persistSolve],
-  )
+
+  const attempts = useRef<Partial<Record<TimerInput, SolveContext>>>({})
+  const startAttempt = (input: TimerInput) => {
+    const current = currentContextRef.current
+    if (!current || saveBusyRef.current || unsaved) return false
+    attempts.current[input] = current
+    return true
+  }
+  const cancelAttempt = (input: TimerInput) => { delete attempts.current[input] }
+  const finishAttempt = async (input: TimerInput, time: number, penalty: Penalty, extra?: Pick<Solve, 'moves' | 'moveTimes'>) => {
+    const context = attempts.current[input]
+    if (!context) {
+      if (input === 'typing') throw new Error('Wait for the scramble')
+      return
+    }
+    cancelAttempt(input)
+    await persistSolve({ event: context.event, solve: {
+      ...extra, id: uid(), sessionId: context.sessionId, time, penalty,
+      scramble: context.scramble, createdAt: Date.now(),
+    } })
+  }
 
   const mode = settings.timerInput
-  const inspectionEnabled = settings.inspection && !['333bf', '444bf', '555bf', '333mbf', '333fm'].includes(event)
+  useEffect(() => () => { delete attempts.current[mode] }, [mode])
+  const attempt = attempts.current[mode]
+  const attemptEvent = attempt?.event ?? event
+  const allowsInspection = (event: EventId) => !['333bf', '444bf', '555bf', '333mbf', '333fm'].includes(event)
+  const inspectionEnabled = settings.inspection && allowsInspection(attemptEvent)
+  const inputReady = (!!attempt || !!currentContext) && !modalOpen && !saving && !unsaved
   const timer = useTimer({
     inspection: inspectionEnabled,
     inspectionDuration: settings.inspectionDuration,
     stopKey: settings.stopKey,
     escapeAction: settings.escapeAction,
     holdTime: settings.holdTime,
-    enabled: mode === 'timer' && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
-    onFinish: (t, p) => { void saveSolve(t, p, undefined, true) },
+    enabled: mode === 'timer' && inputReady,
+    onAttemptStart: () => startAttempt('timer'),
+    onAttemptCancel: () => cancelAttempt('timer'),
+    onFinish: (t, p) => { void finishAttempt('timer', t, p) },
     onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,
   })
-  const smartCompatible = eventInfo(event).puzzle === '3x3x3' && event !== '333fm' && event !== '333mbf'
+  const smartCompatible = eventInfo(attemptEvent).puzzle === '3x3x3' && attemptEvent !== '333fm' && attemptEvent !== '333mbf'
   const smart = useSmartTimer({
-    scramble,
-    enabled: mode === 'smartcube' && !!session && smartCompatible && !modalOpen && scrambleReady && !saving && !unsaved,
-    onFinish: (r) => { void saveSolve(r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }, true) },
+    scramble: mode === 'smartcube' && attempt ? attempt.scramble : scramble,
+    enabled: mode === 'smartcube' && smartCompatible && inputReady,
+    onAttemptStart: () => startAttempt('smartcube'),
+    onAttemptCancel: () => cancelAttempt('smartcube'),
+    onFinish: (r) => { void finishAttempt('smartcube', r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }) },
   })
   const hardwareMode = mode === 'stackmat' || mode === 'smarttimer'
   const inspectionIndicatorVisible = inspectionEnabled && (mode === 'timer' || hardwareMode)
   const hardware = useHardwareTimer({
-    mode, inspection: inspectionEnabled, inspectionDuration: settings.inspectionDuration,
-    enabled: hardwareMode && !!session && !modalOpen && scrambleReady && !saving && !unsaved,
-    onFinish: (time, penalty) => saveSolve(time, penalty, undefined, true),
+    mode, inspection: settings.inspection && allowsInspection(event), inspectionDuration: settings.inspectionDuration,
+    enabled: hardwareMode && inputReady,
+    onAttemptStart: () => startAttempt(mode),
+    onAttemptCancel: () => cancelAttempt(mode),
+    onFinish: (time, penalty) => finishAttempt(mode, time, penalty),
     onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,
   })
   const active = mode === 'timer' ? timer.phase !== 'idle' && timer.phase !== 'stopped'
     : hardwareMode ? hardware.phase !== 'idle' && hardware.phase !== 'stopped'
     : mode === 'smartcube' && smart.phase === 'running'
+  const metronome = useMetronome()
+  const phaseAllowsTools = () => {
+    if (mode === 'smartcube') return smart.getPhase() !== 'running'
+    const phase = hardwareMode ? hardware.getPhase() : mode === 'timer' ? timer.getPhase() : 'idle'
+    return phase === 'idle' || phase === 'stopped'
+  }
+  const canOpenTools = () => phaseAllowsTools() && !saveBusyRef.current && !unsaved && useModalCount.getState().count === 0
+  const applyStepScramble = (sourceEvent: typeof event, sourceSessionId: string, value: string) => {
+    if (!phaseAllowsTools() || saveBusyRef.current || unsaved || sourceEvent !== event || !supportsStepScrambles(event)
+      || sourceSessionId !== session?.id || sourceSessionId !== useSettings.getState().currentSessionId) return false
+    ++reqRef.current
+    setLoading(false)
+    setScrambleError(null)
+    setHistory(scramble ? [scramble, value] : [value])
+    setIndex(scramble ? 1 : 0)
+    return true
+  }
   useEffect(() => {
     setFocus(active)
     return () => setFocus(false)
@@ -212,7 +280,7 @@ export default function TimerPage() {
   } else if (updatedResult) {
     displayedResultRef.current.solve = updatedResult
   }
-  const displaySolve = unsaved ?? displayedResultRef.current.solve
+  const displaySolve = unsaved?.solve ?? displayedResultRef.current.solve
   const lastSolve = displaySolve && solves.find((solve) => solve.id === displaySolve.id)
 
   // Shortcuts: Ctrl+1/2/3 set the last solve penalty, Ctrl+Z deletes it
@@ -258,19 +326,25 @@ export default function TimerPage() {
             <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
             <TimerActionsMenu />
           </div>
+          <TimerToolsMenu event={event} sessionId={session?.id} disabled={active || manualFocus || saving || !!unsaved} canOpen={canOpenTools} onApply={applyStepScramble} metronome={metronome} />
           {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
         </div>
       </header>
-      <TimerWorkspace active={active} focused={manualFocus} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
+      <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
         scramble: scrambleWidget,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
-          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (modalOpen || !scrambleReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
+          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (!inputReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
             <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} clock={timer.clock} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
             {lastSolve && !active && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as const).map((penalty) => <button key={penalty} type="button" className={penalty === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} aria-pressed={lastSolve.penalty === penalty} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === penalty ? 'none' : penalty)}>{penalty}</button>)}
             </div>}
           </div>}
-          {mode === 'typing' && <TypingInput disabled={!session || modalOpen || !scrambleReady || saving || !!unsaved} precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize} onSubmit={(t, p) => saveSolve(t, p)} />}
+          {mode === 'typing' && <TypingInput disabled={!inputReady} precision={settings.precision} requireDecimal={settings.manualEntryRequireDecimal} timerSize={settings.timerSize}
+            onDraftChange={(hasDraft) => {
+              if (!hasDraft) cancelAttempt('typing')
+              else if (!attempts.current.typing) startAttempt('typing')
+            }}
+            onSubmit={(t, p) => finishAttempt('typing', t, p)} />}
           {hardwareMode && <div className={`hardware-timer timer-mode-content${mode === 'smarttimer' ? ' smart-timer' : ''}`}>
             <div className={mode === 'smarttimer' ? 'smart-time-panel' : 'w-full'}><TimerDisplay containerSized phase={hardware.phase} elapsed={hardware.elapsed} clock={hardware.clock}
               inspectionLeft={hardware.inspectionLeft} inspectionState={hardware.inspectionState}
@@ -306,9 +380,17 @@ export default function TimerPage() {
           </div>}
           {saving && <p className="timer-mode-hint" role="status">Saving solve...</p>}
           {unsaved && <div className="timer-save-error" role="alert">
-            <p>Could not save this solve. Keep this page open and retry.</p>
-            <button className="btn-primary" disabled={saving} onClick={() => { void persistSolve(unsaved).catch(() => {}) }}>Retry save</button>
+            <p>{sessionError === 'deleted' ? 'The solve could not be saved because its session was deleted.'
+              : sessionError === 'event-changed' ? 'The session event changed. Restore its original event in another tab, then retry.'
+              : 'Could not save this solve. Keep this page open and retry.'}</p>
+            <p>{eventInfo(unsaved.event).name} · {formatSolve(unsaved.solve, precision)}</p>
+            <p>{unsaved.solve.scramble}</p>
+            {sessionError !== 'deleted' && <button type="button" className="btn-primary" disabled={saving} onClick={() => { void persistSolve(unsaved) }}>Retry save</button>}
+            <button type="button" className="btn-primary" disabled={saving} onClick={() => { setUnsaved(null); setSessionError(null) }}>Discard unsaved solve</button>
           </div>}
+          {(metronome.starting || metronome.playingBpm !== null) && <Button type="button" variant="outline" size="sm" className="mb-2 self-center" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={metronome.stop}>
+            Stop metronome{metronome.playingBpm !== null ? ` (${metronome.playingBpm} BPM)` : ''}
+          </Button>}
 
         </div>,
         preview: previewWidget,
