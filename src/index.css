@@ -978,7 +978,8 @@ body:has(.timer-page-focus) { overflow: hidden; }
 .app-shell h1 { letter-spacing: -0.04em; font-weight: 600; }
 .app-shell .card { padding: 20px; }
 .app-shell .card h2 { letter-spacing: -0.02em; }
-.timer-page-header { background: var(--app-surface); border-bottom: 1px solid var(--app-border); gap: 20px; padding: 10px 16px; }
+:is(.timer-page-header, .learn-workspace-bar) { background: var(--app-surface); border-bottom: 1px solid var(--app-border); padding: 10px 16px; }
+.timer-page-header { gap: 20px; }
 .cube-desk-panels { margin: 0 var(--app-panel-gap) var(--app-panel-gap); border-radius: var(--app-panel-radius); background: var(--app-surface); }
 .timer-page-header.trainer-header { flex-wrap: nowrap; gap: 12px; padding-block: 7px; }
 .trainer-header .timer-brand-slot { width: 136px; }
@@ -995,7 +996,10 @@ body:has(.timer-page-focus) { overflow: hidden; }
   .trainer-session .trainer-header > .trainer-header-set { grid-column: 1 / -1; grid-row: 2; }
   .trainer-session .trainer-header > .trainer-header-actions { grid-column: 2; }
 }
-.trainer-catalog-scroll { padding: var(--app-page-inset) var(--app-page-gutter) calc(var(--app-panel-gap) + env(safe-area-inset-bottom)); }
+:is(.trainer-catalog-scroll, .learn-workspace-scroll) { padding: var(--app-page-inset) var(--app-page-gutter) calc(var(--app-panel-gap) + env(safe-area-inset-bottom)); }
+@media (max-width: 767px) {
+  .learn-workspace-bar { padding: 7px 8px; }
+}
 .trainer-page {
   --timer-bg: var(--app-bg);
   --timer-surface: var(--app-surface);

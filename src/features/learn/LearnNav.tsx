@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { BEGINNER_STEPS } from '../../data/beginner'
 import { beginnerHref, CFOP_GROUPS, FORMULA_LANDING, resolveLearnLocation } from './learnNavigation'
 import './learn.css'
+
+const METHODS = [{ value: 'cfop', label: 'CFOP' }, { value: 'beginner', label: 'Beginner' }]
+const CFOP_OPTIONS = CFOP_GROUPS.map(({ id, label }) => ({ value: id, label }))
+const BEGINNER_OPTIONS = BEGINNER_STEPS.map(({ id, step, title }) => ({ value: id, label: `${step}. ${title}` }))
 
 export function LearnWorkspace({ controls, children }: { controls?: ReactNode; children: ReactNode }) {
   return (
@@ -21,30 +25,23 @@ export function LearnWorkspace({ controls, children }: { controls?: ReactNode; c
 export function LearnNav() {
   const { pathname, search, hash } = useLocation()
   const navigate = useNavigate()
-  const toolbar = useRef<HTMLDivElement>(null)
+  const toolbar = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const scrollArea = toolbar.current?.closest('.learn-page')?.querySelector('.learn-workspace-scroll') ?? toolbar.current?.closest('main')
     if (scrollArea) scrollArea.scrollTop = 0
   }, [pathname, search, hash])
   const { method, group } = resolveLearnLocation(pathname, search, hash)
-  const beginner = method === 'beginner'
   return (
-    <div ref={toolbar} className="formula-toolbar">
-      <nav className="formula-nav" aria-label="Method">
-        <Link className="learn-nav-link" aria-current={beginner ? undefined : 'page'} to={FORMULA_LANDING}>CFOP</Link>
-        <Link className="learn-nav-link" aria-current={beginner ? 'page' : undefined} to="/learn/beginner">Beginner</Link>
-      </nav>
-      {beginner ? (
-        <div className="min-w-0">
-          <NavbarDropdown label="Beginner step" value={group} maxWidth={270}
-            options={BEGINNER_STEPS.map(({ id, step, title }) => ({ value: id, label: `${step}. ${title}` }))}
-            onChange={(id) => navigate(beginnerHref(id))} />
-        </div>
+    <nav ref={toolbar} className="formula-toolbar" aria-label="Điều hướng Learn">
+      <NavbarDropdown label="Phương pháp" value={method} options={METHODS}
+        onChange={(value) => navigate(value === 'beginner' ? '/learn/beginner' : FORMULA_LANDING)} />
+      {method === 'beginner' ? (
+        <NavbarDropdown key="step" label="Bước học" value={group} maxWidth={270}
+          options={BEGINNER_OPTIONS} onChange={(id) => navigate(beginnerHref(id))} />
       ) : (
-        <nav className="formula-nav" aria-label="CFOP group">
-          {CFOP_GROUPS.map(({ id, label }) => <Link key={id} className="learn-nav-link" aria-current={group === id ? 'page' : undefined} to={`/learn/${id}`}>{label}</Link>)}
-        </nav>
+        <NavbarDropdown key="set" label="Bộ công thức" value={group} options={CFOP_OPTIONS}
+          onChange={(id) => navigate(`/learn/${id}`)} />
       )}
-    </div>
+    </nav>
   )
 }

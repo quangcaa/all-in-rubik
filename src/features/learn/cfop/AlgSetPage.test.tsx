@@ -48,7 +48,8 @@ describe('algorithm group selection', () => {
     expect(scrollArea.contains(host.querySelector('.learn-case-card'))).toBe(true)
     expect(scrollArea.contains(bar)).toBe(false)
     scrollArea.scrollTop = 160
-    await act(async () => bar.querySelector<HTMLAnchorElement>('a[href="/learn/oll"]')!.click())
+    const set = bar.querySelector<HTMLSelectElement>('[aria-label="Bộ công thức"]')!
+    await act(async () => { set.value = 'oll'; set.dispatchEvent(new Event('change', { bubbles: true })) })
     expect(scrollArea.scrollTop).toBe(0)
   })
 

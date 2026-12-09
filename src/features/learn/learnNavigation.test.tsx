@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { casesOfSet } from '../../data/algs'
+import { BEGINNER_STEPS } from '../../data/beginner'
 
 vi.mock('./shared', async (importOriginal) => ({
   ...await importOriginal<typeof import('./shared')>(),
@@ -22,6 +23,13 @@ let root: Root
 let host: HTMLDivElement
 const url = () => host.querySelector('output')?.textContent
 const click = async (element: HTMLElement) => { await act(async () => element.click()) }
+const dropdown = (label: string) => host.querySelector<HTMLButtonElement>(`[role="combobox"][aria-label="${label}"]`)
+const choose = async (label: string, text: string) => {
+  await act(async () => dropdown(label)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })))
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.trim() === text)
+  expect(option).toBeDefined()
+  await click(option!)
+}
 const history = (name: string) => click([...host.querySelectorAll('button')].find((button) => button.textContent === name)!)
 const mount = async (path: string) => {
   await act(async () => root.render(<MemoryRouter initialEntries={['/previous', path]}><Harness /></MemoryRouter>))
@@ -57,7 +65,7 @@ it.each([
 ])('replaces %s with %s, including in history', async (from, to) => {
   await mount(from)
   expect(url()).toBe(to)
-  expect(host.querySelector('[aria-label="Method"]')).not.toBeNull()
+  expect(dropdown('Phương pháp')).not.toBeNull()
   await history('Back')
   expect(url()).toBe('/previous')
   await history('Forward')
@@ -70,21 +78,18 @@ it.each(['f2l', 'oll', 'pll'] as const)('preserves %s deep links with old query 
   await mount(path)
   expect(url()).toBe(path)
   expect(host.querySelector('h1')?.textContent).toBe(first.name)
-  const methods = host.querySelector('[aria-label="Method"]')!
-  expect([...methods.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['CFOP', 'Beginner'])
-  const group = host.querySelector('[aria-label="CFOP group"]')!
-  expect([...group.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['F2L', 'OLL', 'PLL'])
-  expect(group.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(`/learn/${set}`)
-  await click(methods.querySelector<HTMLAnchorElement>('a[href^="/learn/beginner"]')!)
+  expect(dropdown('Phương pháp')?.textContent).toBe('CFOP')
+  expect(dropdown('Bộ công thức')?.textContent).toBe(set.toUpperCase())
+  await choose('Phương pháp', 'Beginner')
   expect(url()).toBe('/learn/beginner')
   expect(host.querySelector('section[id]')?.id).toBe('white-cross')
-  expect(host.querySelector('[aria-label="Beginner step"]')).not.toBeNull()
-  expect(host.querySelector('[aria-label="CFOP group"]')).toBeNull()
+  expect(dropdown('Bước học')).not.toBeNull()
+  expect(dropdown('Bộ công thức')).toBeNull()
   await history('Back')
   expect(url()).toBe(path)
   expect(host.querySelector('h1')?.textContent).toBe(first.name)
   const nextSet = set === 'oll' ? 'pll' : 'oll'
-  await click(host.querySelector<HTMLAnchorElement>(`[aria-label="CFOP group"] a[href="/learn/${nextSet}"]`)!)
+  await choose('Bộ công thức', nextSet.toUpperCase())
   expect(url()).toBe(`/learn/${nextSet}`)
   expect(host.querySelector('[aria-label="Tìm trường hợp"]')).not.toBeNull()
 })
@@ -94,4 +99,11 @@ it('preserves Beginner query URLs and gives a valid legacy hash precedence', asy
   await mount(path)
   expect(url()).toBe(path)
   expect(host.querySelector('section[id]')?.id).toBe('yellow-corners-orient')
+  const step = BEGINNER_STEPS[0]
+  await choose('Bước học', `${step.step}. ${step.title}`)
+  expect(url()).toBe(`/learn/beginner#${step.id}`)
+  expect(host.querySelector('section[id]')?.id).toBe(step.id)
+  await choose('Phương pháp', 'CFOP')
+  expect(url()).toBe('/learn/f2l')
+  expect(dropdown('Bước học')).toBeNull()
 })
