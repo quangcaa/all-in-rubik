@@ -10,7 +10,7 @@ import { NavbarDropdown } from '../../components/NavbarDropdown'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu'
 import { Input } from '../../components/ui/input'
 import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '../../data/algs'
-import { db, uid } from '../../db/db'
+import { db, readTrainerCatalog, uid, updateTrainerCatalog } from '../../db/db'
 import { formatTime } from '../../lib/format'
 import type { AlgProgress, AlgSetId, LearnStatus } from '../../lib/types'
 import { useSettings } from '../../store/settings'
@@ -19,6 +19,7 @@ import { AlgText, saveAlgProgress, useAlgProgressMap } from '../learn/shared'
 import { TimerDisplay } from '../timer/TimerDisplay'
 import { useTimer } from '../timer/useTimer'
 import { pickWeighted, statsByCase, type CaseStat } from './trainerLogic'
+import { CUSTOM_GROUP, EMPTY_TRAINER_CATALOG, type TrainerCatalog } from './catalog'
 
 const SET_IDS: AlgSetId[] = ['f2l', 'oll', 'pll']
 const STATUS_OPTIONS = [
@@ -26,20 +27,7 @@ const STATUS_OPTIONS = [
   { value: 'learning', label: 'Learning' },
   { value: 'learned', label: 'Learned' },
 ]
-const CUSTOM_GROUP = 'trainer-custom'
-const CATALOG_KEY = 'air-trainer-catalog'
-type Catalog = { view: 'grid' | 'list'; favorites: string[]; custom: AlgCase[] }
 type Attempt = Parameters<typeof db.trainerResults.add>[0]
-
-function readCatalog(): Catalog {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CATALOG_KEY) ?? 'null') as Catalog | null
-    if (saved && Array.isArray(saved.favorites) && Array.isArray(saved.custom)) {
-      return { ...saved, view: saved.view === 'list' ? 'list' : 'grid' }
-    }
-  } catch { /* A missing or unreadable preference should not prevent training. */ }
-  return { view: 'grid', favorites: [], custom: [] }
-}
 
 function chosenAlg(entry: AlgCase, progress: Map<string, AlgProgress>) {
   const saved = progress.get(entry.id)
@@ -58,15 +46,22 @@ export default function TrainerPage() {
   const [group, setGroup] = useState('all')
   const [status, setStatus] = useState('all')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const [catalog, setCatalog] = useState(readCatalog)
   const [catalogError, setCatalogError] = useState('')
+  const catalog = useLiveQuery(async () => {
+    try {
+      return await readTrainerCatalog()
+    } catch {
+      return null
+    }
+  }, [])
+  const { view: layout, favorites: favoriteIds, custom } = catalog ?? EMPTY_TRAINER_CATALOG
   const [editing, setEditing] = useState<AlgCase | 'new' | null>(null)
   const [session, setSession] = useState<AlgCase[] | null>(null)
   const progress = useAlgProgressMap()
   const results = useLiveQuery(() => db.trainerResults.orderBy('createdAt').reverse().limit(5000).toArray(), [])
   const stats = useMemo(() => statsByCase((results ?? []).filter((result) => result.mode === 'timed')), [results])
-  const setCases = setId === 'custom' ? catalog.custom : casesOfSet(setId)
-  const favorites = useMemo(() => new Set(catalog.favorites), [catalog.favorites])
+  const setCases = setId === 'custom' ? custom : casesOfSet(setId)
+  const favorites = useMemo(() => new Set(favoriteIds), [favoriteIds])
   const pool = setCases.filter((entry) => (group === 'all' || entry.group === group)
     && (status === 'all' || status === (progress.get(entry.id)?.status ?? 'unknown'))
     && (!favoritesOnly || favorites.has(entry.id)))
@@ -78,16 +73,15 @@ export default function TrainerPage() {
     { label: 'Train Learning', cases: pool.filter((entry) => progress.get(entry.id)?.status === 'learning') },
   ]
 
-  function updateCatalog(next: Catalog) {
+  async function updateCatalog(update: (current: TrainerCatalog) => TrainerCatalog) {
     try {
-      localStorage.setItem(CATALOG_KEY, JSON.stringify(next))
+      await updateTrainerCatalog(update)
+      setCatalogError('')
+      return true
     } catch {
       setCatalogError('Could not save trainer catalog changes on this device.')
       return false
     }
-    setCatalog(next)
-    setCatalogError('')
-    return true
   }
 
   function clearFilters() {
@@ -98,7 +92,7 @@ export default function TrainerPage() {
 
   if (focusCase || session) {
     return <TrainingSession key={focusCase?.id ?? 'filtered'} cases={focusCase ? [focusCase] : session!}
-      customCases={catalog.custom} progress={progress} stats={stats}
+      customCases={custom} progress={progress} stats={stats}
       onClose={() => {
         setSession(null)
         if (focusCase) {
@@ -151,17 +145,17 @@ export default function TrainerPage() {
               {(['grid', 'list'] as const).map((view) => {
                 const Icon = view === 'grid' ? LayoutGrid : List
                 const label = view === 'grid' ? 'Grid view' : 'List view'
-                return <button type="button" key={view} className="btn-ghost trainer-icon" title={label} aria-label={label} aria-pressed={catalog.view === view}
-                  onClick={() => updateCatalog({ ...catalog, view })}><Icon size={16} aria-hidden="true" /></button>
+                return <button type="button" key={view} className="btn-ghost trainer-icon" title={label} aria-label={label} aria-pressed={layout === view}
+                  onClick={() => void updateCatalog((current) => ({ ...current, view }))}><Icon size={16} aria-hidden="true" /></button>
               })}
             </div>
           </div>
         </div>
       </header>
       <div className="page-scroll trainer-catalog-scroll flex-1">
-        {catalogError && <p className="mb-2 text-sm text-[var(--app-danger)]" role="alert">{catalogError}</p>}
+        {(catalogError || catalog === null) && <p className="mb-2 text-sm text-[var(--app-danger)]" role="alert">{catalogError || 'Could not load the Trainer catalog.'}</p>}
         {pool.length ? (
-          <ul className="trainer-cases m-0 grid list-none gap-2 p-0" data-view={catalog.view} aria-label="Training cases">
+          <ul className="trainer-cases m-0 grid list-none gap-2 p-0" data-view={layout} aria-label="Training cases">
             {pool.map((entry) => (
               <li key={entry.id} className="trainer-case rounded-lg border border-[var(--timer-border)] bg-[var(--timer-surface)]">
                 <button type="button" aria-label={`Train ${entry.name}`} onClick={() => setSession([entry])}
@@ -179,7 +173,9 @@ export default function TrainerPage() {
                       void saveAlgProgress(entry.id, { status: value as LearnStatus }).catch(() => setCatalogError('Could not save learning status.'))
                     }} />
                   <button type="button" className="btn-ghost trainer-icon" aria-label={`Favorite ${entry.name}`} title="Favorite" aria-pressed={favorites.has(entry.id)}
-                    onClick={() => updateCatalog({ ...catalog, favorites: favorites.has(entry.id) ? catalog.favorites.filter((id) => id !== entry.id) : [...catalog.favorites, entry.id] })}>
+                    disabled={!catalog} onClick={() => void updateCatalog((current) => ({
+                      ...current, favorites: current.favorites.includes(entry.id) ? current.favorites.filter((id) => id !== entry.id) : [...current.favorites, entry.id],
+                    }))}>
                     <Star size={16} fill={favorites.has(entry.id) ? 'currentColor' : 'none'} aria-hidden="true" />
                   </button>
                   {entry.group === CUSTOM_GROUP && <button type="button" className="btn-ghost" onClick={() => setEditing(entry)}>Edit</button>}
@@ -194,9 +190,10 @@ export default function TrainerPage() {
           </div>
         )}
       </div>
-      {editing && <CustomTrainerForm entry={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSave={(entry) => {
-        const custom = editing === 'new' ? [...catalog.custom, entry] : catalog.custom.map((item) => item.id === entry.id ? entry : item)
-        if (!updateCatalog({ ...catalog, custom })) return false
+      {editing && <CustomTrainerForm entry={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSave={async (entry) => {
+        if (!await updateCatalog((current) => ({
+          ...current, custom: editing === 'new' ? [...current.custom, entry] : current.custom.map((item) => item.id === entry.id ? entry : item),
+        }))) return false
         setSetId('custom')
         clearFilters()
         setEditing(null)
@@ -206,7 +203,7 @@ export default function TrainerPage() {
   )
 }
 
-function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClose: () => void; onSave: (entry: AlgCase) => boolean }) {
+function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClose: () => void; onSave: (entry: AlgCase) => Promise<boolean> }) {
   const [name, setName] = useState(entry?.name ?? '')
   const [solution, setSolution] = useState(entry?.algs[0] ?? '')
   const [error, setError] = useState('')
@@ -229,7 +226,7 @@ function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClos
       setSaving(false)
       return
     }
-    if (!onSave({ id: entry?.id ?? `trainer-custom-${uid()}`, set: 'oll', group: CUSTOM_GROUP, name: name.trim(), algs: [solution.trim()], setup, stickering: 'full' })) {
+    if (!await onSave({ id: entry?.id ?? `trainer-custom-${uid()}`, set: 'oll', group: CUSTOM_GROUP, name: name.trim(), algs: [solution.trim()], setup, stickering: 'full' })) {
       setError('Could not save this case on this device.')
       setSaving(false)
     }

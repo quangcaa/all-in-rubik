@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDownIcon as ScrollDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
-import { createSession, db, deleteSession } from '../../db/db'
+import { ArrowRightIcon, ChevronDownIcon as ScrollDownIcon, ChevronUpIcon, MergeIcon, PencilIcon, PlusIcon, SplitIcon, Trash2Icon } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { changeSessionEvent, createSession, db, deleteSession, solvesOfSession, updateSessionSolves } from '../../db/db'
+import { effectiveTime, formatDate, formatTime } from '../../lib/format'
+import { useSettings } from '../../store/settings'
 import { CUBEDESK_EVENTS, eventInfo, type EventId } from '../../lib/events'
 import type { Session } from '../../lib/types'
 import { useArrowScroll } from '../../lib/useArrowScroll'
@@ -15,7 +18,8 @@ interface Props {
   onSelect: (id: string) => void
 }
 
-type Action = 'create' | 'rename' | 'clear' | 'delete' | 'up' | 'down'
+type SolveAction = 'move' | 'split' | 'merge'
+type Action = 'create' | 'rename' | 'clear' | 'delete' | 'up' | 'down' | SolveAction
 
 function SessionMenuViewport({ children }: { children: ReactNode }) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -62,6 +66,90 @@ function SessionMenuViewport({ children }: { children: ReactNode }) {
   </>
 }
 
+const SOLVE_ACTION_LABELS = { move: 'Move solves', split: 'Split session', merge: 'Merge session' }
+const SOLVES_PER_PAGE = 30
+
+function SessionSolveDialog({ action, source, sessions, open, onClose, onExited, onMerged }: {
+  action: SolveAction; source: Session; sessions: Session[]; open: boolean
+  onClose: () => void; onExited: () => void; onMerged: (id: string) => void
+}) {
+  const precision = useSettings((state) => state.precision)
+  const solves = useLiveQuery(async () => (await solvesOfSession(source.id)).reverse(), [source.id])
+  const [destinationId, setDestinationId] = useState('')
+  const [name, setName] = useState('')
+  const [selected, setSelected] = useState(() => new Set<string>())
+  const [confirmed, setConfirmed] = useState(false)
+  const [page, setPage] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const destinations = sessions.filter((session) => session.id !== source.id && session.event === source.event)
+  const destination = destinations.find((session) => session.id === destinationId)
+  const pageCount = Math.max(1, Math.ceil((solves?.length ?? 0) / SOLVES_PER_PAGE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const shown = solves?.slice(currentPage * SOLVES_PER_PAGE, (currentPage + 1) * SOLVES_PER_PAGE) ?? []
+  const ready = !!solves && (action === 'merge' ? !!destination && confirmed
+    : selected.size > 0 && (action === 'split' ? !!name.trim() && selected.size < solves.length : !!destination))
+
+  async function submit() {
+    if (!ready || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const solveIds = [...selected]
+      const result = await updateSessionSolves(source.id, action === 'move' ? { kind: action, destinationId, solveIds }
+        : action === 'split' ? { kind: action, name, solveIds } : { kind: action, destinationId, confirmed: true })
+      if (action === 'merge' && useSettings.getState().currentSessionId === source.id) onMerged(result.id)
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save changes. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <Modal open={open} title={SOLVE_ACTION_LABELS[action]} closeDisabled={busy} onClose={onClose} onExited={onExited}>
+    <form className="modal-stack" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <p className="text-sm modal-muted">From “{source.name}” · {eventInfo(source.event).name}{solves ? ` · ${solves.length} solves` : ''}</p>
+      {action === 'split' ? <label className="modal-field"><span className="modal-label">New session name</span>
+        <input className="input w-full" value={name} maxLength={30} required disabled={busy} onChange={(event) => setName(event.target.value)} />
+      </label> : <label className="modal-field"><span className="modal-label">Destination session (same event)</span>
+        <select className="input w-full" value={destination?.id ?? ''} required disabled={busy} onChange={(event) => { setDestinationId(event.target.value); setConfirmed(false) }}>
+          <option value="" disabled>Choose a session</option>
+          {destinations.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}
+        </select>
+      </label>}
+      {action === 'merge' ? <>
+        <p className="text-sm modal-muted">All solves in “{source.name}” will move to {destination ? `“${destination.name}”` : 'the destination'}. The original session will be removed. This cannot be undone.</p>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={busy || !destination} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />I understand the original session will be removed.</label>
+      </> : <fieldset className="min-w-0 space-y-2" disabled={busy}>
+        <legend className="modal-label">Select solves ({selected.size} selected)</legend>
+        {action === 'split' && <p className="text-sm modal-muted">Selected solves go into the new session. Leave at least one solve in the original session.</p>}
+        {!solves ? <p role="status" className="text-sm modal-muted">Loading solves…</p> : !solves.length ? <p className="text-sm modal-muted">No solves to select.</p> : <>
+          <div className="max-h-52 overflow-y-auto rounded-md border border-[var(--app-border)]">
+            {shown.map((solve, index) => <label className="flex min-h-10 cursor-pointer items-center gap-2 px-2 text-sm" key={solve.id}>
+              <input type="checkbox" checked={selected.has(solve.id)} onChange={(event) => {
+                const checked = event.target.checked
+                setSelected((previous) => { const next = new Set(previous); if (checked) next.add(solve.id); else next.delete(solve.id); return next })
+              }} />
+              <span>#{solves.length - currentPage * SOLVES_PER_PAGE - index} · {formatTime(effectiveTime(solve), precision)} · {formatDate(solve.createdAt)}{solve.comment ? ` · ${solve.comment}` : ''}</span>
+            </label>)}
+          </div>
+          {pageCount > 1 && <div className="flex items-center justify-between gap-2 text-sm">
+            <button type="button" className="btn-ghost" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Newer</button>
+            <span>{currentPage + 1} / {pageCount}</span>
+            <button type="button" className="btn-ghost" disabled={currentPage + 1 === pageCount} onClick={() => setPage(currentPage + 1)}>Older</button>
+          </div>}
+        </>}
+      </fieldset>}
+      {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
+      <div className="modal-actions">
+        <button type="button" className="btn-ghost" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className={action === 'merge' ? 'btn-danger' : 'btn-primary'} disabled={!ready || busy}>{busy ? 'Saving…' : SOLVE_ACTION_LABELS[action]}</button>
+      </div>
+    </form>
+  </Modal>
+}
+
 export function SessionSelector({ sessions, session, onSelect }: Props) {
   const [action, setAction] = useState<Action | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -70,6 +158,8 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const index = sessions.findIndex((s) => s.id === session?.id)
+  const hasDestination = sessions.some((item) => item.id !== session?.id && item.event === session?.event)
+  const solveAction = action === 'move' || action === 'split' || action === 'merge' ? action : null
 
   const move = async (direction: -1 | 1) => {
     const other = sessions[index + direction]
@@ -150,6 +240,15 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
             <DropdownMenuItem variant="destructive" className="text-destructive/80" disabled={!session || sessions.length <= 1} onSelect={() => openAction('delete')}>
               <Trash2Icon aria-hidden="true" />Delete session
             </DropdownMenuItem>
+            <DropdownMenuItem disabled={!hasDestination} onSelect={() => openAction('move')}>
+              <ArrowRightIcon aria-hidden="true" className="text-muted-foreground" />Move solves
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!session} onSelect={() => openAction('split')}>
+              <SplitIcon aria-hidden="true" className="text-muted-foreground" />Split session
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!hasDestination} onSelect={() => openAction('merge')}>
+              <MergeIcon aria-hidden="true" className="text-muted-foreground" />Merge session
+            </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>Sessions</DropdownMenuLabel>
@@ -167,7 +266,8 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
         label="Cube type"
         value={session?.event ?? '333'}
         onChange={(value) => {
-          if (session) void db.sessions.update(session.id, { event: value as EventId }).catch(() => setError('Could not change puzzle. Please try again.'))
+          setError('')
+          if (session) void changeSessionEvent(session.id, value as EventId).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not change puzzle. Please try again.'))
         }}
         disabled={!session}
         options={[
@@ -177,7 +277,9 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
         ]}
       />
       {error && !action && <span role="alert" className="w-full text-xs text-rose-400">{error}</span>}
-      {action && (
+      {solveAction && target && <SessionSolveDialog key={`${target.id}-${solveAction}`} action={solveAction} source={target} sessions={sessions} open={dialogOpen}
+        onClose={() => setDialogOpen(false)} onExited={() => setAction(null)} onMerged={onSelect} />}
+      {action && !solveAction && (
         <Modal open={dialogOpen} title={title} closeDisabled={busy} onClose={() => { if (!busy) setDialogOpen(false) }} onExited={() => setAction(null)}>
           <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="modal-stack">
             {editingName ? (

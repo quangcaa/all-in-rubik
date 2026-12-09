@@ -40,7 +40,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
 
   const onFile = (file: File) =>
     run(async () => {
-      if (mode === 'replace' && !await confirmDialog('Replace mode will delete all existing data. Continue?', 'Replace all data')) return
+      if (mode === 'replace' && !await confirmDialog('Replace the data covered by this file? Older AIR backups leave the Trainer catalog untouched; csTimer replaces only sessions and solves.', 'Replace imported data')) return
       const r = await importFile(await file.text(), mode)
       setMsg({ ok: true, text: `Imported ${r.sessions} sessions, ${r.solves} solves.` })
     })
@@ -83,7 +83,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
         <span className="text-sm">Import file (All in Rubik or csTimer):</span>
         <select className="input" value={mode} onChange={(e) => setMode(e.target.value as 'merge' | 'replace')} aria-label="Import mode">
           <option value="merge">Merge with existing data</option>
-          <option value="replace">Replace everything</option>
+          <option value="replace">Replace imported data</option>
         </select>
         <button className="btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
           Choose file…
@@ -100,6 +100,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
           }}
         />
       </div>
+      <p className="mt-2 text-xs modal-muted">AIR backups include Trainer custom cases, favorites and layout. Merge combines cases and favorites (the file wins for matching case IDs) and keeps this device’s layout. Replace restores the file’s catalog when present.</p>
       {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-[var(--app-success)]' : 'text-[var(--app-danger)]'}`}>{msg.text}</p>}
     </section>
   )

@@ -21,7 +21,12 @@ export function useCurrentSession() {
     if (currentId && sessions.some((s) => s.id === currentId)) return
     // StrictMode chạy effect 2 lần: dùng chung một promise để không tạo trùng session
     ensuring ??= ensureDefaultSession().finally(() => (ensuring = null))
-    ensuring.then((list) => setSetting('currentSessionId', list[0].id))
+    let active = true
+    void ensuring.then((list) => {
+      if (!active || useSettings.getState().currentSessionId !== currentId || list.some((item) => item.id === currentId)) return
+      setSetting('currentSessionId', list[0].id)
+    })
+    return () => { active = false }
   }, [sessions, currentId, setSetting])
 
   const session = sessions?.find((s) => s.id === currentId) ?? null

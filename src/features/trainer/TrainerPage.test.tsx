@@ -1,22 +1,23 @@
 // @vitest-environment happy-dom
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TrainerPage from './TrainerPage'
+import { db, writeTrainerCatalog } from '../../db/db'
 import { casesOfSet } from '../../data/algs'
-import type { AlgProgress, TrainerResult } from '../../lib/types'
+import type { AlgProgress } from '../../lib/types'
 
 const mocks = vi.hoisted(() => ({
   progress: new Map<string, AlgProgress>(),
-  results: [] as TrainerResult[],
   add: vi.fn(async (_result: unknown) => 'saved'),
   phase: 'idle',
   finish: (_time: number) => {},
   enabled: false,
 }))
-vi.mock('../../db/db', () => ({ db: { trainerResults: { add: mocks.add } }, uid: () => 'attempt-id' }))
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => mocks.results }))
+vi.mock('../../db/db', async (importOriginal) => ({ ...await importOriginal<typeof import('../../db/db')>(), uid: () => 'attempt-id' }))
 vi.mock('../learn/shared', () => ({ useAlgProgressMap: () => mocks.progress, AlgText: ({ alg }: { alg: string }) => <code>{alg}</code> }))
 vi.mock('../learn/FormulaDiagram', () => ({ FormulaDiagram: () => null }))
 vi.mock('../../store/settings', () => ({ useSettings: () => ({ holdTime: 300, precision: 2 }) }))
@@ -34,6 +35,10 @@ const focus = casesOfSet('oll')[0]!
 const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
 const labeled = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
 const click = async (target: HTMLElement) => { await act(async () => target.click()) }
+const waitForView = (assertion: () => void) => vi.waitFor(async () => {
+  await act(async () => {})
+  assertion()
+})
 const trainItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === label)!
 async function openTrainMenu() {
   await act(async () => button('Train').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })))
@@ -45,13 +50,12 @@ async function trainAll() {
 async function render(path = `/trainer?case=${focus.id}`) {
   await act(async () => root.render(<MemoryRouter initialEntries={[path]}><TrainerPage /></MemoryRouter>))
 }
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.useFakeTimers()
-  vi.clearAllMocks()
-  localStorage.removeItem('air-trainer-catalog')
+  await db.open()
+  vi.spyOn(db.trainerResults, 'add').mockImplementation((result) => Dexie.Promise.resolve(mocks.add(result)))
+  mocks.add.mockReset()
   mocks.progress.clear()
-  mocks.results = []
   mocks.phase = 'idle'
   mocks.enabled = false
   mocks.add.mockResolvedValue('saved')
@@ -63,12 +67,14 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  await db.delete()
 })
 
 describe('Trainer catalog and sessions', () => {
   it('shows the CubeDesk-style controls without a clear-history action even when attempts exist', async () => {
-    mocks.results = [{ id: 'previous', caseId: focus.id, time: 900, createdAt: 1, mode: 'timed' }]
+    await db.trainerResults.put({ id: 'previous', caseId: focus.id, time: 900, createdAt: 1, mode: 'timed' })
     await render('/trainer')
     const header = container.querySelector('header.timer-page-header')!
     expect(header.querySelector('h1')?.textContent).toBe('AIRTrainer')
@@ -82,13 +88,18 @@ describe('Trainer catalog and sessions', () => {
 
   it('persists list mode and favorites and trains the selected favorite', async () => {
     await render('/trainer')
+    await waitForView(() => expect(labeled(`Favorite ${focus.name}`).disabled).toBe(false))
     await click(labeled('List view'))
     await click(labeled(`Favorite ${focus.name}`))
+    const expectSavedCatalog = () => {
+      expect(container.querySelector('[aria-label="Training cases"]')?.getAttribute('data-view')).toBe('list')
+      expect(labeled(`Favorite ${focus.name}`).getAttribute('aria-pressed')).toBe('true')
+    }
+    await waitForView(expectSavedCatalog)
     await act(async () => root.unmount())
     root = createRoot(container)
     await render('/trainer')
-    expect(container.querySelector('[aria-label="Training cases"]')?.getAttribute('data-view')).toBe('list')
-    expect(labeled(`Favorite ${focus.name}`).getAttribute('aria-pressed')).toBe('true')
+    await waitForView(expectSavedCatalog)
     await click(labeled('Show favorites only'))
     expect(container.querySelectorAll('.trainer-case')).toHaveLength(1)
     await openTrainMenu()
@@ -96,6 +107,16 @@ describe('Trainer catalog and sessions', () => {
     await click(trainItem('Train Favorites'))
     expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
     expect(button('Next case').disabled).toBe(true)
+  })
+
+  it('refreshes layout and favorites when another writer replaces the catalog', async () => {
+    await render('/trainer')
+    await waitForView(() => expect(labeled(`Favorite ${focus.name}`).disabled).toBe(false))
+    await act(async () => { await writeTrainerCatalog({ view: 'list', favorites: [focus.id], custom: [] }) })
+    await waitForView(() => {
+      expect(labeled('List view').getAttribute('aria-pressed')).toBe('true')
+      expect(labeled(`Favorite ${focus.name}`).getAttribute('aria-pressed')).toBe('true')
+    })
   })
 
   it('reports set-level progress and only includes learning cases in Train Learning', async () => {
@@ -111,7 +132,6 @@ describe('Trainer catalog and sessions', () => {
   })
 
   it('creates a custom case with an inverse setup and saves timed attempts under its own id', async () => {
-    vi.useRealTimers()
     await render('/trainer')
     await click(button('Create New'))
     const [name, solution] = container.querySelectorAll<HTMLInputElement>('form input')
@@ -121,7 +141,7 @@ describe('Trainer catalog and sessions', () => {
       setValue.call(solution, 'R U'); solution.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click(button('Save case'))
-    await vi.waitFor(() => expect(labeled('Train Custom practice')).not.toBeNull())
+    await waitForView(() => expect(labeled('Train Custom practice')).not.toBeNull())
     await click(labeled('Train Custom practice'))
     expect(container.querySelector('[aria-label="Current case"]')?.textContent).toContain("U' R'")
     await act(async () => mocks.finish(900))
@@ -147,6 +167,7 @@ describe('Trainer catalog and sessions', () => {
     await trainAll()
     const currentName = () => container.querySelector('[aria-label="Current case"] h2')?.textContent
     const first = currentName()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await act(async () => mocks.finish(1250))
     expect(mocks.enabled).toBe(false)
     expect(container.querySelector('[aria-label="History"]')?.textContent).toContain('1.25')

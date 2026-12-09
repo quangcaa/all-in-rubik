@@ -72,18 +72,39 @@ export function analyzeSolves(solves: Solve[]) {
     m2 += delta * (time - mean)
   }
   const sampleSD = count > 1 ? Math.sqrt(m2 / (count - 1)) : NaN
+  const bySession = new Map<string, number[]>()
+  solves.forEach((solve, index) => {
+    const indices = bySession.get(solve.sessionId) ?? []
+    if (!bySession.has(solve.sessionId)) bySession.set(solve.sessionId, indices)
+    indices.push(index)
+  })
+  const sessionIndices = Array.from(bySession.values())
+  const positions = new Map<number, { indices: number[]; offset: number }>()
+  for (const indices of sessionIndices) indices.forEach((index, offset) => positions.set(index, { indices, offset }))
+  const windowIndices = (index: number, n: number) => {
+    const position = positions.get(index)
+    return position && position.offset + 1 >= n ? position.indices.slice(position.offset + 1 - n, position.offset + 1) : []
+  }
   const averages = AVERAGE_SIZES.map((n) => {
-    const rolling = rollingAverages(times, n)
+    const rolling = new Array<number>(times.length).fill(NaN)
+    let windows = 0
+    for (const indices of sessionIndices) {
+      if (indices.length < n) continue
+      windows += indices.length - n + 1
+      const values = rollingAverages(indices.map((index) => times[index]), n)
+      indices.forEach((index, offset) => { rolling[index] = values[offset] })
+    }
     let best = NaN
     let worst = NaN
     let bestIndex = -1
     let worstIndex = -1
     for (let index = n - 1; index < rolling.length; index++) {
       const value = rolling[index]
+      if (Number.isNaN(value)) continue
       if (Number.isNaN(best) || value < best) { best = value; bestIndex = index }
       if (Number.isNaN(worst) || value > worst) { worst = value; worstIndex = index }
     }
-    return { n, rolling, current: rolling.at(-1) ?? NaN, best, worst, bestIndex, worstIndex, windows: Math.max(0, times.length - n + 1), trim: trimCount(n) }
+    return { n, rolling, current: rolling.at(-1) ?? NaN, best, worst, bestIndex, worstIndex, windows, trim: trimCount(n) }
   })
   const rollingBySize = new Map(averages.map((average) => [average.n, average.rolling]))
   const chartStart = Math.max(0, times.length - CHART_LIMIT)
@@ -116,6 +137,8 @@ export function analyzeSolves(solves: Solve[]) {
     sampleSD, cv: count > 1 && mean > 0 ? sampleSD / mean * 100 : NaN,
     dnf: solves.filter((solve) => solve.penalty === 'DNF').length,
     plus2: solves.filter((solve) => solve.penalty === '+2').length,
-    averages, trend, histogram, records, activity: activityStats(solves),
+    averages, trend, histogram, records, windowIndices,
+    largestSessionCount: sessionIndices.reduce((max, indices) => Math.max(max, indices.length), 0),
+    activity: activityStats(solves),
   }
 }

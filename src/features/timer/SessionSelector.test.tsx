@@ -1,6 +1,8 @@
 /// <reference types="node" />
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import { type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { act, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Menu from '../../components/ui/dropdown-menu'
@@ -32,6 +34,11 @@ vi.mock('../../components/ui/dropdown-menu', () => {
   }
 })
 
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
+vi.mock('../../db/db', () => ({ updateSessionSolves: vi.fn() }))
+
+import { updateSessionSolves } from '../../db/db'
+import { useSettings } from '../../store/settings'
 import { SessionSelector } from './SessionSelector'
 
 const sessions: Session[] = [
@@ -80,6 +87,49 @@ describe('Session menu', () => {
     expect(captured.actions[2].variant).toBe('destructive')
   })
 
+  it('offers move and merge only when another session has the same event', () => {
+    renderToStaticMarkup(<SessionSelector sessions={sessions} session={sessions[0]} onSelect={vi.fn()} />)
+    expect(captured.actions.slice(3).map((item) => item.disabled)).toEqual([true, false, true])
+    captured.actions = []
+    const sameEvent = [...sessions, { ...sessions[0], id: 'same-event' }]
+    renderToStaticMarkup(<SessionSelector sessions={sameEvent} session={sameEvent[0]} onSelect={vi.fn()} />)
+    expect(captured.actions.slice(3).map((item) => item.disabled)).toEqual([false, false, false])
+  })
+
+  it.each([true, false])('requires merge confirmation and changes only the still-active source (active=%s)', async (stillActive) => {
+    const originalId = useSettings.getState().currentSessionId
+    const target = { ...sessions[0], id: 'same-event', name: 'Destination' }
+    const onSelect = vi.fn()
+    vi.mocked(updateSessionSolves).mockReset().mockResolvedValue(target)
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    try {
+      useSettings.setState({ currentSessionId: sessions[0].id })
+      await act(async () => root.render(<SessionSelector sessions={[...sessions, target]} session={sessions[0]} onSelect={onSelect} />))
+      await act(async () => captured.actions[5].onSelect?.(new Event('select')))
+      const dialog = document.querySelector('[role="dialog"]')!
+      const destination = dialog.querySelector('select')!
+      const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!
+      expect([...destination.options].map((option) => option.value)).toEqual(['', target.id])
+      expect(submit.disabled).toBe(true)
+      await act(async () => { destination.value = target.id; destination.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(submit.disabled).toBe(true)
+      expect(updateSessionSolves).not.toHaveBeenCalled()
+      await act(async () => dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
+      expect(submit.disabled).toBe(false)
+      if (!stillActive) useSettings.setState({ currentSessionId: sessions[1].id })
+      await act(async () => submit.click())
+      expect(updateSessionSolves).toHaveBeenCalledExactlyOnceWith(sessions[0].id, { kind: 'merge', destinationId: target.id, confirmed: true })
+      expect(onSelect.mock.calls).toEqual(stillActive ? [[target.id]] : [])
+    } finally {
+      await act(async () => root.unmount())
+      host.remove()
+      useSettings.setState({ currentSessionId: originalId })
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each([2, 30])('caps the entire %i-session menu with one scroll area including actions', (count) => {
     const list = Array.from({ length: count }, (_, index) => ({ ...sessions[0], id: `session-${index}` }))
     const markup = renderToStaticMarkup(<SessionSelector sessions={list} session={list[0]} onSelect={vi.fn()} />)
@@ -112,16 +162,16 @@ describe('Session menu', () => {
       expect(item.className ?? '').not.toMatch(/min-h-8|text-\[|truncate/)
     }
     expect(captured.labels.map((label) => label.className)).toEqual([undefined, undefined])
-    expect(captured.actions.map((item) => item.className)).toEqual([undefined, undefined, 'text-destructive/80'])
+    expect(captured.actions.map((item) => item.className)).toEqual([undefined, undefined, 'text-destructive/80', undefined, undefined, undefined])
   })
 
   it('keeps source spacing contracts aligned across Session, Navbar and Tools menus', () => {
-    const select = readFileSync(new URL('../../components/ui/select.tsx', import.meta.url), 'utf8')
-    const menu = readFileSync(new URL('../../components/ui/dropdown-menu.tsx', import.meta.url), 'utf8')
-    const navbar = readFileSync(new URL('../../components/NavbarDropdown.tsx', import.meta.url), 'utf8')
-    const session = readFileSync(new URL('./SessionSelector.tsx', import.meta.url), 'utf8')
-    const tools = readFileSync(new URL('./TimerActionsMenu.tsx', import.meta.url), 'utf8')
-    const styles = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
+    const select = readFileSync('src/components/ui/select.tsx', 'utf8')
+    const menu = readFileSync('src/components/ui/dropdown-menu.tsx', 'utf8')
+    const navbar = readFileSync('src/components/NavbarDropdown.tsx', 'utf8')
+    const session = readFileSync('src/features/timer/SessionSelector.tsx', 'utf8')
+    const tools = readFileSync('src/features/timer/TimerActionsMenu.tsx', 'utf8')
+    const styles = readFileSync('src/index.css', 'utf8')
     const classesFor = (source: string, slot: string) => {
       const classes = source.slice(source.indexOf(`data-slot="${slot}"`)).match(/className=\{cn\(\s*"([^"]+)"/)?.[1]
       expect(classes, slot).toBeDefined()

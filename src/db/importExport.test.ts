@@ -1,15 +1,18 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { EMPTY_TRAINER_CATALOG } from '../features/trainer/catalog'
 import { DEFAULT_SETTINGS, exportPreferences, useSettings } from '../store/settings'
 import { exportAll, importFile } from './importExport'
 import { CFOP_STARTER, FOUNDATION } from '../features/learn/curriculum'
 
 const mocks = vi.hoisted(() => {
   const table = () => ({ toArray: vi.fn(async () => []), clear: vi.fn(), bulkPut: vi.fn() })
-  return { sessions: table(), solves: table(), algProgress: table(), trainerResults: table(), academyProgress: table(), academyAssessments: table(), transaction: vi.fn(async (_mode, _tables, callback: () => Promise<unknown>) => callback()) }
+  return { sessions: table(), solves: table(), algProgress: table(), trainerResults: table(), academyProgress: table(), academyAssessments: table(), trainerCatalog: { put: vi.fn() }, transaction: vi.fn(async (_mode, _tables, callback: () => Promise<unknown>) => callback()) }
 })
-vi.mock('./db', () => ({ db: mocks, uid: () => 'new-id' }))
+vi.mock('./db', () => ({ db: mocks, uid: () => 'new-id', readTrainerCatalog: () => EMPTY_TRAINER_CATALOG, writeTrainerCatalog: mocks.trainerCatalog.put }))
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   useSettings.setState({ ...DEFAULT_SETTINGS, currentSessionId: 'selected' })
 })
 const backup = (version = 1) => ({ app: 'all-in-rubik', version, sessions: [], solves: [], algProgress: [], trainerResults: [] })
@@ -105,11 +108,23 @@ describe('Academy backup v3', () => {
   })
 })
 
-describe('backup preferences compatibility', () => {
-  it('exports v3 preferences without selected session or methods', async () => {
+describe('Trainer catalog backup', () => {
+  const custom = { id: 'trainer-custom-one', name: 'Custom One', group: 'trainer-custom', set: 'oll' as const, algs: ['R U'], setup: "U' R'", stickering: 'full' }
+  const incoming = { view: 'list' as const, favorites: [custom.id, 'oll-1'], custom: [custom] }
+  const file = (trainerCatalog: unknown) => JSON.stringify({ ...backup(4), academyProgress: [], academyAssessments: [], trainerCatalog })
+
+  it.each([null, { ...incoming, custom: [custom, custom] }, { ...incoming, custom: [{ ...custom, algs: [] }] }])('rejects malformed Trainer data before replacing tables', async (catalog) => {
+    await expect(importFile(file(catalog), 'replace')).rejects.toThrow('Invalid Trainer catalog.')
+    expect(mocks.transaction).not.toHaveBeenCalled()
+    expect(mocks.trainerCatalog.put).not.toHaveBeenCalled()
+  })
+})
+
+ describe('backup preferences compatibility', () => {
+  it('exports v4 preferences without selected session or methods', async () => {
     useSettings.getState().set('theme', 'system')
     const result = await exportAll()
-    expect(result.version).toBe(3)
+    expect(result.version).toBe(4)
     expect(result.academyProgress).toEqual([])
     expect(result.academyAssessments).toEqual([])
     expect(result.preferences?.preferences.theme).toBe('system')

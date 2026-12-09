@@ -1,12 +1,14 @@
-import { db, uid } from './db'
+import { db, readTrainerCatalog, uid, writeTrainerCatalog } from './db'
 import { exportPreferences, parsePreferences, useSettings } from '../store/settings'
 import type { AcademyAssessment, AcademyProgress, AlgProgress, Penalty, Session, Solve, TrainerResult } from '../lib/types'
 import { validateAcademyBackup } from '../features/learn/academyValidation'
+import { mergeTrainerCatalog, parseTrainerCatalog, type TrainerCatalog } from '../features/trainer/catalog'
 import type { EventId } from '../lib/events'
 
 export interface BackupFile {
   app: 'all-in-rubik'
-  version: 1 | 2 | 3
+  version: 1 | 2 | 3 | 4
+  trainerCatalog?: TrainerCatalog
   academyProgress?: AcademyProgress[]
   academyAssessments?: AcademyAssessment[]
   preferences?: ReturnType<typeof exportPreferences>
@@ -17,13 +19,15 @@ export interface BackupFile {
   trainerResults: TrainerResult[]
 }
 
+const backupTables = () => [db.sessions, db.solves, db.algProgress, db.trainerResults, db.academyProgress, db.academyAssessments]
+
 export async function exportAll(): Promise<BackupFile> {
-  return db.transaction('r', [db.sessions, db.solves, db.algProgress, db.trainerResults, db.academyProgress, db.academyAssessments], async () => {
-    const [sessions, solves, algProgress, trainerResults, academyProgress, academyAssessments] = await Promise.all([
+  return db.transaction('r', [...backupTables(), db.trainerCatalog], async () => {
+    const [sessions, solves, algProgress, trainerResults, academyProgress, academyAssessments, trainerCatalog] = await Promise.all([
       db.sessions.toArray(), db.solves.toArray(), db.algProgress.toArray(), db.trainerResults.toArray(),
-      db.academyProgress.toArray(), db.academyAssessments.toArray(),
+      db.academyProgress.toArray(), db.academyAssessments.toArray(), readTrainerCatalog(),
     ])
-    return { app: 'all-in-rubik', version: 3, preferences: exportPreferences(), exportedAt: Date.now(), sessions, solves, algProgress, trainerResults, academyProgress, academyAssessments }
+    return { app: 'all-in-rubik', version: 4, trainerCatalog, preferences: exportPreferences(), exportedAt: Date.now(), sessions, solves, algProgress, trainerResults, academyProgress, academyAssessments }
   })
 }
 
@@ -60,12 +64,14 @@ function isBackup(d: unknown): d is BackupFile {
 }
 
 async function importBackup(d: BackupFile, mode: 'merge' | 'replace'): Promise<ImportSummary> {
-  if (d.version !== 1 && d.version !== 2 && d.version !== 3) throw new Error('Unsupported backup version.')
+  if (d.version !== 1 && d.version !== 2 && d.version !== 3 && d.version !== 4) throw new Error('Unsupported backup version.')
   if (!Array.isArray(d.solves) || (d.algProgress !== undefined && !Array.isArray(d.algProgress)) || (d.trainerResults !== undefined && !Array.isArray(d.trainerResults))) throw new Error('Invalid backup tables.')
-  if (d.version === 3 && (!Array.isArray(d.academyProgress) || !Array.isArray(d.academyAssessments))) throw new Error('Invalid Academy tables.')
+  if (d.version >= 3 && (!Array.isArray(d.academyProgress) || !Array.isArray(d.academyAssessments))) throw new Error('Invalid Academy tables.')
+  const trainerCatalog = d.version === 4 ? parseTrainerCatalog(d.trainerCatalog) : null
   const academy = validateAcademyBackup(d.academyProgress ?? [], d.academyAssessments ?? [])
   const preferences = d.preferences === undefined ? null : parsePreferences(d.preferences)
-  await db.transaction('rw', [db.sessions, db.solves, db.algProgress, db.trainerResults, db.academyProgress, db.academyAssessments], async () => {
+  const tables = backupTables()
+  await db.transaction('rw', trainerCatalog ? [...tables, db.trainerCatalog] : tables, async () => {
     if (mode === 'replace') {
       await Promise.all([db.sessions.clear(), db.solves.clear(), db.algProgress.clear(), db.trainerResults.clear(), db.academyProgress.clear(), db.academyAssessments.clear()])
     }
@@ -75,6 +81,9 @@ async function importBackup(d: BackupFile, mode: 'merge' | 'replace'): Promise<I
     await db.trainerResults.bulkPut(d.trainerResults ?? [])
     await db.academyProgress.bulkPut(academy.progress)
     await db.academyAssessments.bulkPut(academy.assessments)
+    if (trainerCatalog) {
+      await writeTrainerCatalog(mode === 'merge' ? mergeTrainerCatalog(await readTrainerCatalog(), trainerCatalog) : trainerCatalog)
+    }
   })
   if (preferences) useSettings.setState(preferences)
   return { sessions: d.sessions.length, solves: d.solves.length }

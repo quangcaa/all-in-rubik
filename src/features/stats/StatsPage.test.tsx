@@ -15,11 +15,14 @@ vi.mock('dexie-react-hooks', async () => {
       let active = true
       if (!state.loading) void Promise.resolve(query()).then((value) => { if (active) setResult(value) })
       return () => { active = false }
-    }, [...deps, state.sessions, state.solves, state.solves[deps[0] as string], state.loading])
+    }, [...deps, state.sessions, state.solves, state.loading])
     return state.loading ? undefined : result
   } }
 })
-vi.mock('../../db/db', () => ({ db: { sessions: { orderBy: () => ({ toArray: () => state.sessions }) } }, solvesOfSession: (id: string) => state.blockedSession === id
+vi.mock('../../db/db', () => ({ db: {
+  sessions: { orderBy: () => ({ toArray: () => state.sessions }) },
+  solves: { where: () => ({ anyOf: (ids: string[]) => ({ sortBy: () => ids.flatMap((id) => state.solves[id] ?? []).sort((a, b) => a.createdAt - b.createdAt) }) }) },
+}, solvesOfSession: (id: string) => state.blockedSession === id
   ? new Promise<Solve[]>((resolve) => { state.releaseQuery = () => resolve(state.solves[id] ?? []) })
   : state.solves[id] ?? [] }))
 vi.mock('recharts', () => {
@@ -54,7 +57,10 @@ afterEach(async () => {
   vi.clearAllMocks()
   localStorage.clear()
 })
-async function render(node: ReactNode = <StatsPage />) { await act(async () => root.render(node)) }
+async function render(node: ReactNode = <StatsPage />) {
+  state.solves = { ...state.solves }
+  await act(async () => root.render(node))
+}
 async function click(text: string) {
   const button = [...container.querySelectorAll('button')].find((item) => item.textContent === text)
   expect(button).toBeDefined()
@@ -73,6 +79,28 @@ describe('standalone statistics dashboard', () => {
     expect(container.querySelector('.stats-kpis')?.textContent).toContain('7.00')
     expect(container.querySelector('.stats-backup')?.textContent).toContain('Exports below are not filtered')
     expect(container.querySelectorAll('.stats-solve')).toHaveLength(1)
+  })
+  it('combines only matching events and keeps interleaved rolling windows inside their session', async () => {
+    state.sessions.push({ ...state.sessions[0], id: 'same', name: 'Second practice' })
+    const sample = state.solves.timer[1]
+    const solve = (sessionId: string, createdAt: number, time: number) => ({ ...sample, id: `${sessionId}-${createdAt}`, sessionId, createdAt, time })
+    state.solves.timer = [solve('timer', 1, 10000), solve('timer', 3, 11000), solve('timer', 5, 12000)]
+    state.solves.same = [solve('same', 2, 20000), solve('same', 6, 21000)]
+    await render()
+    const select = container.querySelector<HTMLSelectElement>('[aria-label="Combine statistics by event"]')!
+    await act(async () => { select.value = '333'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(container.querySelector('.stats-kpis')?.textContent).toContain('5 / 5')
+    expect(container.textContent).toContain('rolling windows never use solves from different sessions')
+    const [mo3, ao5] = container.querySelectorAll('.stats-averages tbody tr')
+    expect(mo3.textContent).toContain('1 windows')
+    expect(mo3.querySelectorAll('td')[0].querySelector('button')).toBeNull()
+    expect(ao5.textContent).toContain('3/5 solves in one session')
+    await act(async () => mo3.querySelector<HTMLButtonElement>('.stats-value-button')!.click())
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('Timer practice · #1–4')
+    expect(dialog?.textContent).toContain('11.00')
+    expect(dialog?.textContent).not.toContain('20.00')
+    expect(useSettings.getState().currentSessionId).toBe('timer')
   })
   it('hides retained solves while the next session query is pending', async () => {
     await render()
