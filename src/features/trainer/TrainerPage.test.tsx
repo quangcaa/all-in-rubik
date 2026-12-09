@@ -1,23 +1,26 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TrainerPage from './TrainerPage'
 import { casesOfSet } from '../../data/algs'
+import type { AlgProgress, TrainerResult } from '../../lib/types'
 
 const mocks = vi.hoisted(() => ({
+  progress: new Map<string, AlgProgress>(),
+  results: [] as TrainerResult[],
   add: vi.fn(async (_result: unknown) => 'saved'),
   phase: 'idle',
   finish: (_time: number) => {},
   enabled: false,
 }))
 vi.mock('../../db/db', () => ({ db: { trainerResults: { add: mocks.add } }, uid: () => 'attempt-id' }))
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
-vi.mock('../learn/shared', () => ({ useAlgProgressMap: () => new Map(), AlgText: ({ alg }: { alg: string }) => <code>{alg}</code> }))
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => mocks.results }))
+vi.mock('../learn/shared', () => ({ useAlgProgressMap: () => mocks.progress, AlgText: ({ alg }: { alg: string }) => <code>{alg}</code> }))
 vi.mock('../learn/FormulaDiagram', () => ({ FormulaDiagram: () => null }))
 vi.mock('../../store/settings', () => ({ useSettings: () => ({ holdTime: 300, precision: 2 }) }))
-vi.mock('../../components/Modal', () => ({ useModalCount: () => false }))
+vi.mock('../../components/Modal', () => ({ useModalCount: () => false, Modal: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div> }))
 vi.mock('../timer/TimerDisplay', () => ({ TimerDisplay: () => null }))
 vi.mock('../timer/useTimer', () => ({ useTimer: (opts: { enabled: boolean; onFinish: (time: number) => void }) => {
   mocks.finish = opts.onFinish
@@ -28,8 +31,17 @@ vi.mock('../timer/useTimer', () => ({ useTimer: (opts: { enabled: boolean; onFin
 let root: Root
 let container: HTMLDivElement
 const focus = casesOfSet('oll')[0]!
-const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === label)!
+const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
+const labeled = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
 const click = async (target: HTMLElement) => { await act(async () => target.click()) }
+const trainItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === label)!
+async function openTrainMenu() {
+  await act(async () => button('Train').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })))
+}
+async function trainAll() {
+  await openTrainMenu()
+  await click(trainItem('Train All'))
+}
 async function render(path = `/trainer?case=${focus.id}`) {
   await act(async () => root.render(<MemoryRouter initialEntries={[path]}><TrainerPage /></MemoryRouter>))
 }
@@ -37,6 +49,9 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers()
   vi.clearAllMocks()
+  localStorage.removeItem('air-trainer-catalog')
+  mocks.progress.clear()
+  mocks.results = []
   mocks.phase = 'idle'
   mocks.enabled = false
   mocks.add.mockResolvedValue('saved')
@@ -52,13 +67,66 @@ afterEach(async () => {
 })
 
 describe('Trainer catalog and sessions', () => {
-  it('puts the dropdown filters and Train action in the Timer-style header', async () => {
+  it('shows the CubeDesk-style controls without a clear-history action even when attempts exist', async () => {
+    mocks.results = [{ id: 'previous', caseId: focus.id, time: 900, createdAt: 1, mode: 'timed' }]
     await render('/trainer')
     const header = container.querySelector('header.timer-page-header')!
-    expect(header.querySelector('h1')).toBeNull()
+    expect(header.querySelector('h1')?.textContent).toBe('AIRTrainer')
     expect([...header.querySelectorAll('[role="combobox"]')].map((control) => control.getAttribute('aria-label')))
       .toEqual(['Algorithm set', 'Case group', 'Learning status'])
     expect(header.contains(button('Train'))).toBe(true)
+    expect(header.contains(button('Create New'))).toBe(true)
+    expect(header.querySelector('.trainer-progress')).not.toBeNull()
+    expect(container.textContent).not.toContain('Clear trainer history')
+  })
+
+  it('persists list mode and favorites and trains the selected favorite', async () => {
+    await render('/trainer')
+    await click(labeled('List view'))
+    await click(labeled(`Favorite ${focus.name}`))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await render('/trainer')
+    expect(container.querySelector('[aria-label="Training cases"]')?.getAttribute('data-view')).toBe('list')
+    expect(labeled(`Favorite ${focus.name}`).getAttribute('aria-pressed')).toBe('true')
+    await click(labeled('Show favorites only'))
+    expect(container.querySelectorAll('.trainer-case')).toHaveLength(1)
+    await openTrainMenu()
+    expect(trainItem('Train Learning').hasAttribute('data-disabled')).toBe(true)
+    await click(trainItem('Train Favorites'))
+    expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
+    expect(button('Next case').disabled).toBe(true)
+  })
+
+  it('reports set-level progress and only includes learning cases in Train Learning', async () => {
+    const learned = casesOfSet('oll')[1]!
+    mocks.progress.set(focus.id, { caseId: focus.id, chosenAlg: 0, status: 'learning' })
+    mocks.progress.set(learned.id, { caseId: learned.id, chosenAlg: 0, status: 'learned' })
+    await render('/trainer')
+    expect(container.querySelector('.trainer-progress')?.getAttribute('aria-label')).toContain('1 learned, 1 learning')
+    await openTrainMenu()
+    await click(trainItem('Train Learning'))
+    expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
+    expect(button('Next case').disabled).toBe(true)
+  })
+
+  it('creates a custom case with an inverse setup and saves timed attempts under its own id', async () => {
+    vi.useRealTimers()
+    await render('/trainer')
+    await click(button('Create New'))
+    const [name, solution] = container.querySelectorAll<HTMLInputElement>('form input')
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      setValue.call(name, 'Custom practice'); name.dispatchEvent(new Event('input', { bubbles: true }))
+      setValue.call(solution, 'R U'); solution.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(button('Save case'))
+    await vi.waitFor(() => expect(labeled('Train Custom practice')).not.toBeNull())
+    await click(labeled('Train Custom practice'))
+    expect(container.querySelector('[aria-label="Current case"]')?.textContent).toContain("U' R'")
+    await act(async () => mocks.finish(900))
+    expect(mocks.add.mock.calls[0]![0]).toMatchObject({ caseId: 'trainer-custom-attempt-id', time: 900 })
+    expect(container.querySelector('[aria-label="History"]')?.textContent).toContain('Custom practice')
   })
 
   it('opens one case from its card and returns to the catalog', async () => {
@@ -76,7 +144,7 @@ describe('Trainer catalog and sessions', () => {
 
   it('advances to a different case after a successful attempt in a set', async () => {
     await render('/trainer')
-    await click(button('Train'))
+    await trainAll()
     const currentName = () => container.querySelector('[aria-label="Current case"] h2')?.textContent
     const first = currentName()
     await act(async () => mocks.finish(1250))
@@ -91,7 +159,7 @@ describe('Trainer catalog and sessions', () => {
 describe('Trainer attempt integrity', () => {
   it.each(['holding', 'ready', 'running'])('locks Next case and Close during %s', async (phase) => {
     await render('/trainer')
-    await click(button('Train'))
+    await trainAll()
     expect(button('Next case').disabled).toBe(false)
     mocks.phase = phase
     await render('/trainer')
