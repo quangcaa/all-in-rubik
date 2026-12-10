@@ -1,23 +1,12 @@
 import { useRef } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ALG_SETS, casesOfSet, groupsOfSet, isAlgSetId } from '@rubik/shared/data/algs'
+import { ALG_SETS, isAlgSetId } from '@rubik/shared/data/algs'
 import { AlgText } from '@rubik/shared/formula/AlgText'
 import { catalogHref } from '../learnNavigation'
+import { searchCases, searchIndex as index } from './searchIndex'
 import '../learn.css'
 import './catalog.css'
-
-const normalizeSequence = (text: string) => text.trim().replace(/\s+/g, ' ').replace(/[’′]/g, "'")
-const normalizeLabel = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
-
-const index = ALG_SETS.flatMap((set) => {
-  const groups = new Map(groupsOfSet(set.id).map(({ id, name }) => [id, name]))
-  return casesOfSet(set.id).map((entry) => {
-    const group = groups.get(entry.group) ?? entry.group
-    const labels = [entry.id, entry.name, entry.group, group].map(normalizeLabel)
-    return { entry, group, labels }
-  })
-})
 
 const filters = [{ id: '', shortName: 'Tất cả' }, ...ALG_SETS]
 
@@ -27,17 +16,9 @@ export default function SearchPage() {
   const value = params.get('q') ?? ''
   const requestedSet = params.get('set')?.toLowerCase() ?? ''
   const set = isAlgSetId(requestedSet) ? requestedSet : ''
-  const query = normalizeSequence(value)
-  const labelQuery = normalizeLabel(query)
+  const matches = searchCases(value)
   const counts = new Map<string, number>()
-  const matches = index.flatMap(({ entry, group, labels }) => {
-    const variant = !query || (labelQuery && labels.some((text) => text.includes(labelQuery)))
-      ? 0
-      : entry.algs.findIndex((alg) => normalizeSequence(alg).includes(query))
-    if (variant < 0) return []
-    counts.set(entry.set, (counts.get(entry.set) ?? 0) + 1)
-    return [{ entry, group, variant }]
-  })
+  for (const { entry } of matches) counts.set(entry.set, (counts.get(entry.set) ?? 0) + 1)
   const results = set ? matches.filter(({ entry }) => entry.set === set) : matches
 
   function update(name: 'q' | 'set', next: string) {

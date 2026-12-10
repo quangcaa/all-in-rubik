@@ -108,6 +108,25 @@ it('keeps the start page at / and opens the learning roadmap through the primary
   expect(document.activeElement).toBe(host.querySelector('main h1'))
 })
 
+it('replaces home categories with live search results as the user types', async () => {
+  await mount('/')
+  const input = host.querySelector<HTMLInputElement>('.sc-home-search input')!
+  expect(document.activeElement).toBe(input)
+  const type = async (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await type('pll t')
+  expect(host.querySelector('.sc-tiles')).toBeNull()
+  const results = [...host.querySelectorAll<HTMLAnchorElement>('.sc-home-results a')]
+  expect(results.map((a) => a.getAttribute('href'))).toContain('/a/3x3/pll/pll-t')
+  expect(host.querySelector('.sc-home-count')?.textContent).toBe(`${results.length} kết quả`)
+  await type('zzzz')
+  expect(host.querySelector('.sc-home-count')?.textContent).toBe('Không tìm thấy ca phù hợp.')
+  await type('')
+  expect(host.querySelectorAll('.sc-tiles')).toHaveLength(2)
+})
+
 it.each([
   ['/learn/methods#roux', 'Nhiều con đường. Chung nền tảng.'],
   ['/learn/notation', 'Ký hiệu Rubik'],

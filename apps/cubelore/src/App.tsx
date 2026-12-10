@@ -6,6 +6,7 @@ import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
 import { formulaRedirect, FORMULA_LANDING, CATALOG_LANDING, catalogHref } from './features/learn/learnNavigation'
 import { BookOpen, Eye, Menu, Moon, Search, Sun, Timer, X } from 'lucide-react'
 import { lessonById } from './features/learn/curriculum'
+import { searchCases } from './features/learn/cfop/searchIndex'
 import { useAlgProgressMap } from './features/learn/shared'
 import type { Theme } from './features/settings/SettingsPage'
 
@@ -73,32 +74,50 @@ const tools = [
   { to: '/learn/roadmap', icon: BookOpen, title: 'Học giải', note: 'Từ Beginner đến CFOP' },
 ] as const
 
+const HOME_RESULT_LIMIT = 24
+
+/** SpeedCubeDB-style start page: one search bar, category icons, and live results that replace them. */
 function StartPage() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
+  const q = query.trim()
+  const results = q ? searchCases(q) : []
   function submit(event: FormEvent) {
     event.preventDefault()
-    const q = query.trim()
     navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
   }
   return <div className="page-scroll lore-scroll">
-    <div className="lore-sheet">
-      <header className="sc-home-head">
-        <h1 className="lore-title">CubeLore</h1>
-        <p>Danh mục công thức Rubik 3×3</p>
-      </header>
-      <form className="sc-home-search" role="search" onSubmit={submit}>
-        <input type="search" aria-label="Tìm công thức" placeholder="Tìm ca hoặc chuỗi xoay…" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <button type="submit"><Search aria-hidden="true" />Tìm</button>
-      </form>
-      <h2 className="sc-section-title">3×3</h2>
-      <SetTiles />
-      <h2 className="sc-section-title">Công cụ</h2>
-      <ul className="sc-tiles" aria-label="Công cụ">
-        {tools.map(({ to, icon: Icon, title, note }) => <li key={to}>
-          <Link className="sc-tile" to={to}><span className="sc-tile-image"><Icon aria-hidden="true" /></span><strong>{title}</strong><small>{note}</small></Link>
-        </li>)}
-      </ul>
+    <h1 className="sr-only">CubeLore</h1>
+    <form className="sc-home-search" role="search" onSubmit={submit}>
+      <div>
+        <input type="search" aria-label="Tìm công thức" placeholder="Tìm trên CubeLore…" autoComplete="off" maxLength={200} value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+        <button type="submit" aria-label="Tìm"><Search aria-hidden="true" /></button>
+      </div>
+    </form>
+    <div className="lore-sheet sc-home">
+      {!q ? <>
+        <SetTiles />
+        <ul className="sc-tiles" aria-label="Công cụ">
+          {tools.map(({ to, icon: Icon, title }) => <li key={to}>
+            <Link className="sc-tile" to={to}><span className="sc-tile-image"><Icon aria-hidden="true" /></span><strong>{title}</strong></Link>
+          </li>)}
+        </ul>
+      </> : <section aria-label="Kết quả tìm kiếm">
+        <p className="sc-home-count" role="status">{results.length ? `${results.length} kết quả` : 'Không tìm thấy ca phù hợp.'}</p>
+        <ul className="sc-home-results">
+          {results.slice(0, HOME_RESULT_LIMIT).map(({ entry, group, variant }) => <li key={entry.id}>
+            <Link to={catalogHref(entry.set, entry.id)}>
+              <span className="sc-home-thumb"><FormulaDiagram alg={entry.algs[variant]} stickering={entry.set === 'f2l' ? 'LS' : stickeringOfSet(entry.set)} lastLayer={entry.set !== 'f2l'} label={`Minh họa ${entry.name}`} /></span>
+              <span className="sc-home-meta">
+                <small>{entry.set.toUpperCase()} / <span lang="en">{group}</span></small>
+                <strong>{entry.name}</strong>
+                <code>{entry.algs[variant]}</code>
+              </span>
+            </Link>
+          </li>)}
+        </ul>
+        {results.length > HOME_RESULT_LIMIT && <Link className="lore-text-link" to={`/search?q=${encodeURIComponent(q)}`}>Xem tất cả {results.length} kết quả →</Link>}
+      </section>}
     </div>
   </div>
 }
