@@ -1,76 +1,83 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TwistyPlayer } from 'cubing/twisty'
-import { getFormulaPreview, type FormulaState } from './formulaPattern'
+import type { PuzzleInfo } from '../data/algs/types'
+import { getFormulaPreview, getFormulaPuzzle, hasFormulaState, type FormulaState } from './formulaPattern'
 
 const CAMERA = { latitude: 35, longitude: 30 }
 
-export function FormulaPreview({ setup, alg, stickering, played = '', label }: FormulaState & { label: string }) {
+type PreviewProps = FormulaState & { label: string }
+
+export function FormulaPreview({ puzzle = '3x3', ...props }: PreviewProps) {
+  const { info } = getFormulaPuzzle(puzzle)
+  if (info.no3D || !hasFormulaState(props)) return null
+  return <PuzzlePreview key={puzzle} {...props} info={info} />
+}
+
+function PuzzlePreview({ info, setup, alg, stickering, played = '', label }: Omit<PreviewProps, 'puzzle'> & { info: PuzzleInfo }) {
   const host = useRef<HTMLDivElement>(null)
   const shown = useRef(played)
+  const current = useRef<{ player: TwistyPlayer; dispose: () => void } | null>(null)
   const [player, setPlayer] = useState<TwistyPlayer | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
-  useEffect(() => {
-    const element = host.current!
-    let active = true
-    let cube: TwistyPlayer | undefined
-    let detachErrorListener: (() => void) | undefined
-    const fail = () => {
-      if (!active) return
-      cube?.remove()
-      setPlayer(null)
-      setUnavailable(true)
-    }
-    const create = async () => {
-      const gl = document.createElement('canvas').getContext('webgl2')
-      if (!gl) throw new Error('WebGL 2 unavailable')
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-      const { TwistyPlayer } = await import('cubing/twisty')
-      if (!active) return
-      cube = new TwistyPlayer({
-        puzzle: '3x3x3', visualization: '3D', background: 'none', controlPanel: 'none',
-        hintFacelets: 'none', experimentalInitialHintFaceletsAnimation: 'none',
-        experimentalMovePressInput: 'none', viewerLink: 'none', cameraLatitude: CAMERA.latitude, cameraLongitude: CAMERA.longitude,
-        tempoScale: 1.6,
-      })
-      cube.timestamp = 'start'
-      cube.experimentalSetFlashLevel('none')
-      const errors = cube.experimentalModel.userVisibleErrorTracker
-      const onError = ({ errors }: { errors: string[] }) => { if (errors.length) fail() }
-      errors.addFreshListener(onError)
-      detachErrorListener = () => errors.removeFreshListener(onError)
-      element.appendChild(cube)
-      setPlayer(cube)
-    }
-    void create().catch(fail)
-    return () => {
-      active = false
-      detachErrorListener?.()
-      cube?.remove()
-    }
+  useEffect(() => () => {
+    current.current?.dispose()
+    current.current = null
   }, [])
 
   // Reuse one WebGL player and keep the user's camera angle when the formula changes.
   useEffect(() => {
-    if (!player) return
     let active = true
-    void getFormulaPreview({ setup, alg, stickering }).then((state) => {
+    const fail = () => {
+      current.current?.dispose()
+      current.current = null
+      setPlayer(null)
+      setUnavailable(true)
+    }
+    const update = async () => {
+      setUnavailable(false)
+      const state = await getFormulaPreview({ puzzle: info.id, setup: setup ?? '', alg, stickering })
       if (!active) return
-      player.experimentalSetupAlg = state.setup
-      player.experimentalStickeringMaskOrbits = state.mask
-      player.alg = shown.current
-      player.timestamp = 'end'
-    }).catch(() => { if (active) setUnavailable(true) })
+      let cube = current.current?.player
+      if (!cube) {
+        const gl = document.createElement('canvas').getContext('webgl2')
+        if (!gl) throw new Error('WebGL 2 unavailable')
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+        const { TwistyPlayer } = await import('cubing/twisty')
+        if (!active) return
+        cube = new TwistyPlayer({
+          puzzle: info.cubingId, visualization: '3D', background: 'none', controlPanel: 'none',
+          hintFacelets: 'none', experimentalInitialHintFaceletsAnimation: 'none',
+          experimentalMovePressInput: 'none', viewerLink: 'none', cameraLatitude: CAMERA.latitude, cameraLongitude: CAMERA.longitude,
+          tempoScale: 1.6,
+        })
+        const created = cube
+        cube.experimentalSetFlashLevel('none')
+        const errors = cube.experimentalModel.userVisibleErrorTracker
+        const onError = ({ errors }: { errors: string[] }) => {
+          if (errors.length && current.current?.player === created) fail()
+        }
+        errors.addFreshListener(onError)
+        current.current = { player: cube, dispose: () => { errors.removeFreshListener(onError); created.remove() } }
+      }
+      cube.experimentalSetupAlg = state.setup
+      if (info.stickeringMask) cube.experimentalStickeringMaskOrbits = state.mask
+      cube.alg = shown.current
+      cube.timestamp = 'end'
+      if (!cube.isConnected) host.current!.appendChild(cube)
+      setPlayer(cube)
+    }
+    void update().catch(() => { if (active) fail() })
     return () => { active = false }
-  }, [player, setup, alg, stickering])
+  }, [info, setup, alg, stickering])
 
   // A single forward step animates the new turn; any other jump is applied instantly.
   useEffect(() => {
-    if (!player || shown.current === played) return
     const previous = shown.current
     shown.current = played
+    if (!player || previous === played) return
     const added = previous ? played.startsWith(`${previous} `) && played.slice(previous.length + 1) : played
-    if (added && !added.includes(' ') && !matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (added && !added.includes(' ') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       player.experimentalAddMove(added)
     } else {
       player.alg = played
@@ -91,16 +98,16 @@ export function FormulaPreview({ setup, alg, stickering, played = '', label }: F
     })))
   }
 
-  if (unavailable) return null
   return (
     <div
       ref={host}
-      role="group"
-      aria-label={label}
-      aria-busy={!player}
+      hidden={unavailable}
+      role={unavailable ? undefined : 'group'}
+      aria-label={unavailable ? undefined : label}
+      aria-busy={unavailable ? undefined : !player}
       tabIndex={player ? 0 : undefined}
       onKeyDown={turnView}
-      className="formula-preview-cube"
+      className={unavailable ? undefined : 'formula-preview-cube'}
     />
   )
 }

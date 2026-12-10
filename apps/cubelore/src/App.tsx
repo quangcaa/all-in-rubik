@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@rubik/shared/components/ui/button'
-import { ALG_SETS, casesOfSet, stickeringOfSet } from '@rubik/shared/data/algs'
-import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
-import { formulaRedirect, FORMULA_LANDING, CATALOG_LANDING, catalogHref } from './features/learn/learnNavigation'
-import { BookOpen, Eye, Menu, Moon, Search, Sun, Timer, X } from 'lucide-react'
+import { PUZZLES, casesOfSet, getPuzzle, setsOfPuzzle, type PuzzleId } from '@rubik/shared/data/algs'
+import { formulaRedirect, catalogHref, puzzleHref } from './features/learn/learnNavigation'
+import { BookOpen, Box, Eye, Menu, Moon, Search, Sun, Timer, X } from 'lucide-react'
+import { CatalogThumbnail } from './features/learn/cfop/CatalogThumbnail'
 import { lessonById } from './features/learn/curriculum'
 import { searchCases } from './features/learn/cfop/searchIndex'
 import { useAlgProgressMap } from './features/learn/shared'
@@ -48,18 +48,26 @@ function LearnLessonRoute() {
   return lessonById(lessonId) && !legacyCross ? <LessonPage /> : <LearnRedirect />
 }
 
-/** Set tiles with learned/total counters, shared by the home page and /a/3x3. */
-function SetTiles() {
+function PuzzleChooser() {
+  return <ul className="sc-tiles" aria-label="Chọn loại puzzle">
+    {PUZZLES.map(({ id, label }) => <li key={id}>
+      <Link className="sc-tile" to={puzzleHref(id)}>
+        <span className="sc-tile-image"><Box aria-hidden="true" /></span>
+        <strong>{label}</strong>
+        <span className="sc-count">{setsOfPuzzle(id).length} bộ</span>
+      </Link>
+    </li>)}
+  </ul>
+}
+
+function SetTiles({ puzzle }: { puzzle: PuzzleId }) {
   const progress = useAlgProgressMap()
-  return <ul className="sc-tiles" aria-label="Bộ công thức 3×3">
-    {ALG_SETS.map((set) => {
+  return <ul className="sc-set-tiles" aria-label="Bộ công thức">
+    {setsOfPuzzle(puzzle).map((set) => {
       const cases = casesOfSet(set.id)
       const learned = cases.filter((entry) => progress.get(entry.id)?.status === 'learned').length
       return <li key={set.id}>
-        <Link className="sc-tile" to={catalogHref(set.id)}>
-          <span className="sc-tile-image">
-            <FormulaDiagram alg={cases[0].algs[0]} stickering={set.id === 'f2l' ? 'LS' : stickeringOfSet(set.id)} lastLayer={set.id !== 'f2l'} label={`Minh họa ${set.shortName}`} />
-          </span>
+        <Link to={catalogHref(puzzle, set.id)}>
           <strong>{set.shortName}</strong>
           <span className="sc-count" aria-label={`Đã thuộc ${learned} trên ${cases.length}`}>{learned}/{cases.length}</span>
         </Link>
@@ -96,7 +104,7 @@ function StartPage() {
     </form>
     <div className="lore-sheet sc-home">
       {!q ? <>
-        <SetTiles />
+        <PuzzleChooser />
         <ul className="sc-tiles" aria-label="Công cụ">
           {tools.map(({ to, icon: Icon, title }) => <li key={to}>
             <Link className="sc-tile" to={to}><span className="sc-tile-image"><Icon aria-hidden="true" /></span><strong>{title}</strong></Link>
@@ -105,13 +113,13 @@ function StartPage() {
       </> : <section aria-label="Kết quả tìm kiếm">
         <p className="sc-home-count" role="status">{results.length ? `${results.length} kết quả` : 'Không tìm thấy ca phù hợp.'}</p>
         <ul className="sc-home-results">
-          {results.slice(0, HOME_RESULT_LIMIT).map(({ entry, group, variant }) => <li key={entry.id}>
-            <Link to={catalogHref(entry.set, entry.id)}>
-              <span className="sc-home-thumb"><FormulaDiagram alg={entry.algs[variant]} stickering={entry.set === 'f2l' ? 'LS' : stickeringOfSet(entry.set)} lastLayer={entry.set !== 'f2l'} label={`Minh họa ${entry.name}`} /></span>
+          {results.slice(0, HOME_RESULT_LIMIT).map(({ entry, group, variant, set }) => <li key={entry.id}>
+            <Link to={catalogHref(entry.puzzle, entry.set, entry.id)}>
+              <span className="sc-home-thumb"><CatalogThumbnail entry={entry} label={`Minh họa ${entry.name}`} /></span>
               <span className="sc-home-meta">
-                <small>{entry.set.toUpperCase()} / <span lang="en">{group}</span></small>
+                <small>{getPuzzle(entry.puzzle)?.label} / {set.shortName} / <span lang="en">{group}</span></small>
                 <strong>{entry.name}</strong>
-                <code>{entry.algs[variant]}</code>
+                {entry.algs[variant] ? <code>{entry.algs[variant]}</code> : <span>Chưa có công thức</span>}
               </span>
             </Link>
           </li>)}
@@ -123,11 +131,15 @@ function StartPage() {
 }
 
 function PuzzlePage() {
+  const { puzzle: id } = useParams()
+  const puzzle = getPuzzle(id?.toLowerCase() ?? '')
+  if (!puzzle) return <Navigate to="/" replace />
   return <div className="page-scroll lore-scroll">
     <div className="lore-sheet">
-      <nav className="sc-breadcrumb" aria-label="Vị trí"><Link to="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">3×3</span></nav>
-      <h1 className="lore-title">3×3</h1>
-      <SetTiles />
+      <nav className="sc-breadcrumb" aria-label="Vị trí"><Link to="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">{puzzle.label}</span></nav>
+      <h1 className="lore-title">{puzzle.label}</h1>
+      <p><Link className="lore-text-link" to={`/search?puzzle=${puzzle.id}`}>Tìm công thức {puzzle.label} →</Link></p>
+      <SetTiles puzzle={puzzle.id} />
     </div>
   </div>
 }
@@ -175,7 +187,8 @@ export default function App() {
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const path = pathname.toLowerCase().replace(/\/+$/, '')
-  const isCatalog = /^\/a\/3x3(?:\/|$)|^\/learn\/(?:f2l|oll|pll)(?:\/|$)/.test(path)
+  const activePuzzle = path.startsWith('/a/') ? getPuzzle(path.split('/')[2]) : undefined
+  const isCatalog = !!activePuzzle || /^\/learn\/(?:f2l|oll|pll)(?:\/|$)/.test(path)
   const isLearning = !isCatalog && (path === '/learn' || path.startsWith('/learn/'))
   const menuOpen = menu === pathname
   const dark = theme === 'dark' || theme === 'system' && prefersDark()
@@ -212,7 +225,7 @@ export default function App() {
           </button>
           <nav id="cubelore-nav" aria-label="Điều hướng CubeLore">
             <Link to="/learn/roadmap" aria-current={isLearning ? 'page' : undefined}>Học giải</Link>
-            <Link to={CATALOG_LANDING} aria-current={isCatalog ? 'page' : undefined}>Tra công thức</Link>
+            <Link to={activePuzzle ? puzzleHref(activePuzzle.id) : '/'} aria-current={isCatalog ? 'page' : undefined}>Tra công thức</Link>
             <Link to="/search" aria-current={path === '/search' ? 'page' : undefined}>Tìm kiếm</Link>
             <Link to="/t" aria-current={path === '/t' || path === '/t/pllrecog' ? 'page' : undefined}>Luyện tập</Link>
             <Link to="/stats" aria-current={path === '/stats' ? 'page' : undefined}>Thống kê</Link>
@@ -225,8 +238,9 @@ export default function App() {
         <Suspense fallback={<div className="flex min-h-64 items-center justify-center" role="status">Đang tải…</div>}>
           <Routes>
             <Route path="/" element={<StartPage />} />
-            <Route path="/a/3x3" element={<PuzzlePage />} />
-            <Route path="/a/3x3/:set/:caseId?" element={<CatalogPage />} />
+            <Route path="/a" element={<Navigate to="/" replace />} />
+            <Route path="/a/:puzzle" element={<PuzzlePage />} />
+            <Route path="/a/:puzzle/:set/:caseId?" element={<CatalogPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/learn" element={<LearnRedirect />} />
             <Route path="/learn/roadmap" element={<RoadmapPage />} />
@@ -247,7 +261,7 @@ export default function App() {
               <section className="mx-auto flex min-h-64 max-w-lg flex-col items-center justify-center gap-4 text-center">
                 <p className="eyebrow">404</p>
                 <h1 className="text-2xl font-semibold">Không tìm thấy trang.</h1>
-                <Button asChild><Link to={FORMULA_LANDING}>Về bộ công thức</Link></Button>
+                <Button asChild><Link to="/">Về trang chủ</Link></Button>
               </section>
             } />
           </Routes>

@@ -19,6 +19,10 @@ const keyEvent = async (target: EventTarget, type: 'keydown' | 'keyup', key: str
 const space = (target: EventTarget = window, repeat = false) => keyEvent(target, 'keydown', ' ', repeat)
 const mount = async (url: string) => { await act(async () => root.render(<MemoryRouter initialEntries={[url]}><App /></MemoryRouter>)) }
 const waitForButton = (text: string) => vi.waitFor(() => expect(button(text)).toBeTruthy())
+const select = async (id: string, value: string) => {
+  const input = host.querySelector<HTMLSelectElement>(`#${id}`)!
+  await act(async () => { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })) })
+}
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -61,8 +65,7 @@ it('deep links to one case and saves only confirmed positive times, then shares 
   await click(host.querySelector<HTMLAnchorElement>('nav a[href="/stats"]')!)
   await vi.waitFor(() => expect(host.querySelector('tbody')?.textContent).toBe('PLL Aa1.240 s1.740 s2'))
   expect(host.querySelector('tbody a')?.getAttribute('href')).toBe('/t?set=pll&case=pll-aa')
-  const filter = host.querySelector<HTMLSelectElement>('select')!
-  await act(async () => { filter.value = 'oll'; filter.dispatchEvent(new Event('change', { bubbles: true })) })
+  await select('practice-stats-set', 'oll')
   expect(host.textContent).toContain('Chưa có lượt hợp lệ cho OLL.')
 })
 
@@ -102,7 +105,8 @@ it('writes only once when confirmation is activated twice before React renders t
 })
 
 it.each([
-  ['/t?set=zbll', 'Bộ công thức trong liên kết không được hỗ trợ.', '/t', 'F2L 1'],
+  ['/t?set=missing-set', 'Bộ công thức trong liên kết không được hỗ trợ.', '/t', 'F2L 1'],
+  ['/t?puzzle=2x2&set=pll&case=pll-aa', 'Bộ PLL không thuộc khối 2×2.', '/t?puzzle=2x2', 'Sune'],
   ['/t?set=oll&case=pll-aa', 'Ca trong liên kết không thuộc bộ OLL.', '/t?set=oll', 'OLL 1'],
   ['/t?set=pll&case=pll-missing', 'Không tìm thấy ca trong liên kết.', '/t?set=pll', 'PLL H'],
 ])('blocks timing an unrelated case for %s until the user resets the link', async (url, message, resetUrl, title) => {
@@ -146,5 +150,45 @@ it('excludes revealed, skipped and zero-time attempts and cycles only through se
   await click(button('Bỏ chọn'))
   expect(host.textContent).toContain('Chưa có ca được chọn')
   await click(button('F2L'))
+  await waitForButton('Bắt đầu')
   expect(host.querySelector('#practice-round-title')?.textContent).toBe('F2L 1')
+})
+
+it('switches puzzles, saves a 2×2 result and reopens it from filtered stats', async () => {
+  await mount('/t')
+  await waitForButton('Bắt đầu')
+  expect(host.querySelector('a[href="/t/pllrecog"]')).not.toBeNull()
+  await select('practice-puzzle', '2x2')
+  await waitForButton('Bắt đầu')
+  expect(host.querySelector('a[href="/t/pllrecog"]')).toBeNull()
+  expect(host.querySelector('a[href="/a/2x2/ortegaoll/ortegaoll-sune"]')).not.toBeNull()
+  await vi.waitFor(() => expect(host.querySelector('.practice-scramble [role="img"] svg')).not.toBeNull())
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  await click(button('Bắt đầu'))
+  expect(host.querySelector('#practice-puzzle')?.closest('fieldset')?.disabled).toBe(true)
+  clock.mockReturnValue(2300)
+  await click(button('Dừng'))
+  await click(button('Xác nhận đúng và lưu'))
+  await act(async () => { await db.practiceAttempts.put({ id: 'legacy', caseId: 'pll-aa', set: 'pll', durationMs: 2240, createdAt: Date.now() }) })
+  await click(host.querySelector<HTMLAnchorElement>('nav a[href="/stats"]')!)
+  await vi.waitFor(() => expect(host.querySelectorAll('tbody tr')).toHaveLength(2))
+  await select('practice-stats-set', 'pll')
+  await select('practice-stats-puzzle', '2x2')
+  expect(host.querySelector('#practice-stats-set option[value="pll"]')).toBeNull()
+  expect(host.querySelector('tbody')?.textContent).toBe('Sune1.300 s1.300 s1')
+  await select('practice-stats-set', 'ortegapbl')
+  expect(host.textContent).toContain('Chưa có lượt hợp lệ cho Ortega PBL.')
+  await select('practice-stats-set', 'ortegaoll')
+  await click(host.querySelector<HTMLAnchorElement>('tbody a[href="/t?set=ortegaoll&case=ortegaoll-sune"]')!)
+  await waitForButton('Bắt đầu')
+  expect(host.querySelectorAll('input:checked')).toHaveLength(1)
+  expect(host.querySelector('.practice-metrics')?.textContent).toContain('Best1.300 s')
+})
+
+it('shows an unsupported state instead of a timer or fake diagram for unverified setups', async () => {
+  await mount('/t?case=sq1linparitypll-cb')
+  await vi.waitFor(() => expect(host.textContent).toContain('Ca từ liên kết chưa có thiết lập luyện hợp lệ.'))
+  expect(button('Bắt đầu')).toBeUndefined()
+  expect(host.querySelector('.practice-scramble')).toBeNull()
+  expect(host.querySelector('a[href="/a/sq1/sq1linparitypll/sq1linparitypll-cb"]')).not.toBeNull()
 })

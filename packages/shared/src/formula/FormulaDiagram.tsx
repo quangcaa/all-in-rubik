@@ -1,50 +1,72 @@
 import { memo, useEffect, useRef } from 'react'
-import { cube3x3x3 } from 'cubing/puzzles'
-import { getFormulaMask, normalizeFormula, stickerAt, type FormulaState } from './formulaPattern'
+import { getFormulaMask, getFormulaPuzzle, hasFormulaState, normalizeFormula, stickerAt, type FormulaState } from './formulaPattern'
 
-const STICKER_ID = /^(CORNERS|EDGES|CENTERS)-l(\d+)-o(\d+)$/
+const STICKER_ID = /^([A-Z0-9_]+)-l(\d+)-o(\d+)$/
 const DIMMED: Record<string, string> = {
   white: '#ddd', orange: '#a45300', limegreen: '#008800', red: '#900', '#26f': '#2352a6', yellow: '#d6bd55',
 }
 type Drawing = { svg: SVGSVGElement; colors: Map<string, string> }
-const drawings = new Map<boolean, Promise<Drawing>>()
+const drawings = new Map<string, Promise<Drawing>>()
 
-function getDrawing(lastLayer: boolean) {
-  let drawing = drawings.get(lastLayer)
+function getDrawing({ info, loader }: ReturnType<typeof getFormulaPuzzle>, lastLayer: boolean) {
+  const useLastLayer = lastLayer && info.llSVG && Boolean(loader.llSVG)
+  const key = `${info.cubingId}:${useLastLayer}`
+  let drawing = drawings.get(key)
   if (!drawing) {
-    drawing = (lastLayer ? cube3x3x3.llSVG() : cube3x3x3.svg()).then((source) => {
-      const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement as unknown as SVGSVGElement
+    drawing = (useLastLayer ? loader.llSVG!() : loader.svg()).then((source) => {
+      // Inline the generated sticker rule so its selector does not leak outside the SVG.
+      const geometryStyle = /<style type="text\/css"><!\[CDATA\[\.sticker \{ stroke: #000000; stroke-width: 1px; \}\]\]><\/style>/
+      const svg = new DOMParser().parseFromString(source.replace(geometryStyle, ''), 'image/svg+xml').documentElement as unknown as SVGSVGElement
+      if (geometryStyle.test(source)) {
+        for (const sticker of svg.querySelectorAll('.sticker')) {
+          sticker.setAttribute('stroke', '#000000')
+          sticker.setAttribute('stroke-width', '1')
+        }
+      }
       const colors = new Map<string, string>()
       for (const element of svg.querySelectorAll<SVGElement>('[id]')) {
         if (STICKER_ID.test(element.id)) colors.set(element.id, element.style.fill)
       }
-      svg.querySelector('title')?.remove()
+      svg.querySelectorAll('title').forEach((title) => title.remove())
       svg.setAttribute('aria-hidden', 'true')
       svg.removeAttribute('width')
       svg.removeAttribute('height')
-      // Inline the simple sticker symbols so thumbnails have no document-wide SVG IDs.
+      // Inline visible sticker symbols so thumbnails have no document-wide SVG IDs.
       for (const use of svg.querySelectorAll('use')) {
-        if (!lastLayer && use.getAttribute('href') === '#sticker') {
-          const rect = svg.querySelector('#sticker rect')!.cloneNode() as SVGRectElement
-          rect.id = use.id
-          rect.setAttribute('transform', use.getAttribute('transform')!)
-          use.replaceWith(rect)
-        } else {
+        const href = use.getAttribute('href')
+        const symbol = href?.startsWith('#') ? svg.querySelector(href) : null
+        const transform = use.getAttribute('transform')
+        if (!STICKER_ID.test(use.id) || !symbol || !transform) {
           use.remove()
+          continue
         }
+        const sticker = symbol.firstElementChild!.cloneNode(true) as SVGElement
+        sticker.id = use.id
+        sticker.setAttribute('transform', [transform, symbol.getAttribute('transform')].filter(Boolean).join(' '))
+        use.replaceWith(sticker)
       }
-      svg.querySelector('defs')?.remove()
-      svg.querySelectorAll('[id]:not([id*="-l"])').forEach((element) => element.removeAttribute('id'))
+      svg.querySelectorAll('defs').forEach((defs) => defs.remove())
+      svg.removeAttribute('id')
+      svg.querySelectorAll('[id]').forEach((element) => {
+        if (!STICKER_ID.test(element.id)) element.removeAttribute('id')
+      })
+      if (!svg.querySelector('[id]')) throw new Error('Puzzle SVG has no visible stickers')
       return { svg, colors }
     })
-    drawings.set(lastLayer, drawing)
+    drawings.set(key, drawing)
   }
   return drawing
 }
 
+function clearDrawing(element: HTMLDivElement) {
+  element.replaceChildren()
+  element.removeAttribute('role')
+  element.removeAttribute('aria-label')
+}
+
 export type FormulaColorMap = Readonly<Partial<Record<string, string>>>
 
-export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, stickering, played, lastLayer = false, colorMap, label, onError }: FormulaState & {
+export const FormulaDiagram = memo(function FormulaDiagram({ puzzle = '3x3', setup, alg, stickering, played, lastLayer = false, colorMap, label, onError }: FormulaState & {
   lastLayer?: boolean
   colorMap?: FormulaColorMap
   label: string
@@ -53,32 +75,28 @@ export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, sticker
   const host = useRef<HTMLDivElement>(null)
   const reportError = useRef(onError)
   reportError.current = onError
+  const hasState = hasFormulaState({ setup, alg, played })
 
   useEffect(() => {
-    const element = host.current!
-    return () => {
-      element.replaceChildren()
-      element.removeAttribute('role')
-      element.removeAttribute('aria-label')
-    }
-  }, [])
+    const element = host.current
+    if (element) return () => clearDrawing(element)
+  }, [puzzle, setup, alg, hasState])
 
   // The previous drawing stays visible until the next step is ready, so stepping never flashes empty.
   useEffect(() => {
     const element = host.current
     if (!element) return
     let active = true
-    void Promise.all([cube3x3x3.kpuzzle(), getDrawing(lastLayer), getFormulaMask(stickering)]).then(([puzzle, drawing, mask]) => {
+    const spec = getFormulaPuzzle(puzzle)
+    void Promise.all([spec.loader.kpuzzle(), getDrawing(spec, lastLayer), getFormulaMask(stickering, puzzle)]).then(([kpuzzle, drawing, mask]) => {
       if (!active) return
-      const solved = puzzle.defaultPattern()
-      const { recognition, colorGrip } = normalizeFormula(solved, { setup, alg, played })
+      const solved = kpuzzle.defaultPattern()
+      const { recognition, colorGrip } = normalizeFormula(solved, { puzzle, setup, alg, played })
       const pattern = solved.applyAlg(recognition)
       const grip = solved.applyAlg(colorGrip)
       const svg = document.importNode(drawing.svg, true)
       for (const sticker of svg.querySelectorAll<SVGElement>('[id]')) {
-        const match = STICKER_ID.exec(sticker.id)
-        if (!match) continue
-        const [, orbit, piece, face] = match
+        const [, orbit, piece, face] = STICKER_ID.exec(sticker.id)!
         const [from, side] = stickerAt(pattern, orbit, Number(piece), Number(face))
         const treatment = mask.orbits[orbit]?.pieces[from]?.facelets[side]
         const [colorPiece, colorSide] = stickerAt(grip, orbit, from, side)
@@ -92,11 +110,13 @@ export const FormulaDiagram = memo(function FormulaDiagram({ setup, alg, sticker
       element.setAttribute('role', 'img')
       element.setAttribute('aria-label', label)
     }).catch(() => {
+      if (!active) return
+      clearDrawing(element)
       // The formula text remains available; the stage decides how to surface the failure.
-      if (active) reportError.current?.()
+      reportError.current?.()
     })
     return () => { active = false }
-  }, [setup, alg, stickering, played, lastLayer, colorMap, label])
+  }, [puzzle, setup, alg, stickering, played, lastLayer, colorMap, label, hasState])
 
-  return <div ref={host} className="formula-diagram" />
+  return hasState ? <div ref={host} className="formula-diagram" /> : null
 })

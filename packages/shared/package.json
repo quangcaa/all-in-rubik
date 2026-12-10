@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./index.css": "./src/index.css",
+    "./data/algs": "./src/data/algs/index.ts",
     "./*": "./src/*"
   },
   "scripts": {

@@ -21,8 +21,9 @@
 .practice-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0; }
 .practice-metrics dt { color: var(--lore-muted); font-size: var(--lore-small); }
 .practice-metrics dd { font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.practice-sets { display: flex; gap: .25rem; }
-.practice-sets button, .practice-stats select { min-height: 2.75rem; padding-inline: .75rem; border: 1px solid var(--lore-line); border-radius: var(--lore-radius); background: var(--lore-surface); color: var(--lore-ink); font-weight: 650; }
+.practice-sets { display: flex; flex-wrap: wrap; gap: .25rem; margin-block-start: .5rem; }
+.practice-sets button, .practice-panel select { max-width: 100%; min-height: 2.75rem; padding-inline: .75rem; border: 1px solid var(--lore-line); border-radius: var(--lore-radius); background: var(--lore-surface); color: var(--lore-ink); font-weight: 650; }
+.practice-picker select { margin-inline-start: .5rem; }
 .practice-sets button[aria-pressed=true] { background: var(--lore-tint); color: var(--lore-accent); border-color: var(--lore-accent); }
 .practice-pick-actions { color: var(--lore-muted); font-size: var(--lore-small); }
 .practice-case-list { display: grid; gap: .75rem; max-height: 23rem; overflow: auto; padding: .25rem; }

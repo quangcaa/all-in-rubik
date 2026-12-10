@@ -1,9 +1,9 @@
 import { Alg } from 'cubing/alg'
 import type { KPattern } from 'cubing/kpuzzle'
 import { cube3x3x3 } from 'cubing/puzzles'
-import { ALG_SETS, casesOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { casesOfSet, type AlgCase, type AlgSetId } from '@rubik/shared/data/algs'
 import { formulaMoves, normalizeFormula } from '@rubik/shared/formula/formulaPattern'
-import type { AlgSetId } from '@rubik/shared/lib/types'
+import { isLegacySet } from '../learn/learnNavigation'
 
 export type PracticeCase = { entry: AlgCase; setup: string; solution: string }
 export const aufMoves = ['', 'U', 'U2', "U'"] as const
@@ -45,15 +45,25 @@ export function preparePracticeCase(solved: KPattern, entry: AlgCase): PracticeC
   }
 }
 
-export async function loadPracticeCases() {
+export async function loadPracticeCases(set: AlgSetId): Promise<PracticeCase[]> {
+  const entries = casesOfSet(set)
+  if (!entries.length) return []
+  if (!isLegacySet(entries[0].puzzle, set)) {
+    // Generated entries have a setup only if it was verified with the shipped algorithms.
+    // Keep the puzzle's original notation, including Square-1 tuple turns.
+    return entries.flatMap((entry) => entry.setup?.trim() && entry.algs[0]
+      ? [{ entry, setup: entry.setup, solution: entry.algs[0] }]
+      : [])
+  }
   const solved = (await cube3x3x3.kpuzzle()).defaultPattern()
-  return new Map(ALG_SETS.map(({ id }) => [id, casesOfSet(id).flatMap((entry) => {
+  return entries.flatMap((entry) => {
     const result = preparePracticeCase(solved, entry)
     return result ? [result] : []
-  })]))
+  })
 }
 
 export function practiceRound(item: PracticeCase, aufIndex: number) {
+  if (!isLegacySet(item.entry.puzzle, item.entry.set)) return { setup: item.setup, solution: item.solution }
   const auf = new Alg(aufMoves[aufIndex])
   return {
     setup: new Alg(item.setup).concat(auf).toString(),

@@ -79,7 +79,7 @@ export default function AcademyRoadmapPage() {
           <div><h3>{stage.title}</h3><p>{stage.goal}</p>
             {'lessons' in stage && lessonRows(stage.lessons)}
             {'catalog' in stage && <div className="lore-inline-nav">
-              <Link to={catalogHref(stage.catalog)}>Tra công thức {stage.title}</Link>
+              <Link to={catalogHref('3x3', stage.catalog)}>Tra công thức {stage.title}</Link>
               <Link to={trainerHref(stage.catalog)}>Luyện bộ {stage.title}</Link>
             </div>}
           </div>

@@ -4,11 +4,11 @@ import { ChevronRightIcon } from '@rubik/shared/components/layout/icons'
 import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
 import { Button } from '@rubik/shared/components/ui/button'
 import { Input } from '@rubik/shared/components/ui/input'
-import { casesOfSet, groupsOfSet, isAlgSetId, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { casesOfSet, groupsOfSet, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
 import type { AlgSetId, LearnStatus } from '@rubik/shared/lib/types'
 import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
 import { LearnWorkspace } from '../LearnNav'
-import { FORMULA_LANDING } from '../learnNavigation'
+import { FORMULA_LANDING, isLegacySet } from '../learnNavigation'
 import { AlgText, FORMULA_STATUS_LABEL, useAlgProgressMap } from '../shared'
 
 const STATUS_FILTERS = [
@@ -36,7 +36,7 @@ const CaseCard = memo(function CaseCard({ entry, index, status, custom }: { entr
 
 export default function AlgSetPage({ initialSet }: { initialSet?: string } = {}) {
   const { set = initialSet } = useParams()
-  if (!set || !isAlgSetId(set)) return <Navigate to={FORMULA_LANDING} replace />
+  if (!set || !isLegacySet('3x3', set)) return <Navigate to={FORMULA_LANDING} replace />
   return <AlgSetContent key={set} setId={set} />
 }
 

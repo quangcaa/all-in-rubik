@@ -25,7 +25,10 @@ const click = async (element: HTMLElement) => { await act(async () => element.cl
 const url = () => host.querySelector('output')!.textContent!
 const input = () => host.querySelector<HTMLInputElement>('#global-search-q')!
 const results = () => [...host.querySelectorAll<HTMLAnchorElement>('.catalog-search-results a')]
-const chip = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('.catalog-groups button')].find((button) => button.textContent?.startsWith(`${label} `))!
+const filter = (index: number) => host.querySelectorAll<HTMLSelectElement>('.catalog-selects select')[index]
+const select = async (index: number, value: string) => {
+  await act(async () => { filter(index).value = value; filter(index).dispatchEvent(new Event('change', { bubbles: true })) })
+}
 const enter = async (value: string) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value)
@@ -50,24 +53,25 @@ it('opens search from global navigation, then searches real sequences across all
   expect(url()).toBe('/search')
   expect(document.activeElement).toBe(host.querySelector('main h1'))
   expect(host.querySelector('header nav a[aria-current="page"]')?.textContent).toBe('Tìm kiếm')
-  expect(results()).toHaveLength(119)
-  expect([chip('F2L').textContent, chip('OLL').textContent, chip('PLL').textContent]).toEqual(['F2L 41', 'OLL 57', 'PLL 21'])
+  expect(results()).toHaveLength(48)
+  await select(0, '3x3')
   input().focus()
   await enter('R  U R′')
   expect(document.activeElement).toBe(input())
-  expect(results().length).toBeLessThan(119)
-  const paths = results().map((link) => link.getAttribute('href')!)
-  for (const set of ['f2l', 'oll', 'pll']) expect(paths.some((path) => path.startsWith(`/a/3x3/${set}/`))).toBe(true)
+  for (const set of ['f2l', 'oll', 'pll']) {
+    await select(1, set)
+    expect(results().length).toBeGreaterThan(0)
+    expect(results().every((link) => link.getAttribute('href')?.startsWith(`/a/3x3/${set}/`))).toBe(true)
+  }
   expect(fetchCatalog).not.toHaveBeenCalled()
   expect(new URL(url(), 'https://example.test').searchParams.get('q')).toBe('R  U R′')
 })
 
 it('restores a copied URL with filters and navigates to the catalog case and back', async () => {
   await mount('/search?q=R+U+R%27')
-  const pll = chip('PLL')
-  pll.focus()
-  await click(pll)
-  expect(document.activeElement).toBe(pll)
+  filter(1).focus()
+  await select(1, 'pll')
+  expect(document.activeElement).toBe(filter(1))
   const copied = url()
   const paths = results().map((link) => link.getAttribute('href'))
   expect(copied).toBe('/search?q=R+U+R%27&set=pll')
@@ -75,7 +79,7 @@ it('restores a copied URL with filters and navigates to the catalog case and bac
   expect(paths.every((path) => path?.startsWith('/a/3x3/pll/'))).toBe(true)
   await act(async () => root.render(null))
   await mount(copied)
-  expect(chip('PLL').getAttribute('aria-pressed')).toBe('true')
+  expect(filter(1).value).toBe('pll')
   expect(input().value).toBe("R U R'")
   expect(results().map((link) => link.getAttribute('href'))).toEqual(paths)
   const target = results().find((link) => link.getAttribute('href') === '/a/3x3/pll/pll-t')!
@@ -93,19 +97,41 @@ it('distinguishes no results from an empty query and recovers from an empty set 
   await mount('/search?q=pll-t&set=oll')
   expect(results()).toHaveLength(0)
   expect(host.querySelector('main [role="status"]')?.textContent).toBe('Không tìm thấy ca phù hợp.')
-  expect(chip('PLL').textContent).toBe('PLL 1')
-  await click(chip('PLL'))
+  await select(1, 'pll')
   expect(results().map((link) => link.getAttribute('href'))).toEqual(['/a/3x3/pll/pll-t'])
   await enter('unmatched phrase')
   expect(results()).toHaveLength(0)
   await click(host.querySelector<HTMLButtonElement>('.catalog-empty button')!)
   expect(url()).toBe('/search')
   expect(document.activeElement).toBe(input())
-  expect(results()).toHaveLength(119)
+  expect(results()).toHaveLength(48)
 })
 
-it('treats whitespace as no query and ignores unsupported sets rather than showing an empty page', async () => {
-  await mount('/search?q=+++&set=cross')
-  expect(chip('Tất cả').getAttribute('aria-pressed')).toBe('true')
-  expect(results()).toHaveLength(119)
+it('treats whitespace as no query and ignores a set that belongs to another puzzle', async () => {
+  await mount('/search?q=+++&puzzle=sq1&set=pll')
+  expect(filter(1).value).toBe('')
+  expect(results()).toHaveLength(48)
+  expect(results().every((link) => link.getAttribute('href')?.startsWith('/a/sq1/'))).toBe(true)
+  expect(filter(1).querySelector('[value="pll"]')).toBeNull()
+  const first = results()[0].getAttribute('href')
+  await click(host.querySelectorAll<HTMLButtonElement>('.catalog-pagination button')[1])
+  expect(url()).toContain('page=2')
+  expect(results()[0].getAttribute('href')).not.toBe(first)
+  await select(1, 'sq1cs')
+  expect(url()).not.toContain('page=')
+  await select(0, '2x2')
+  expect(url()).not.toContain('set=')
+  expect(results().every((link) => link.getAttribute('href')?.startsWith('/a/2x2/'))).toBe(true)
+})
+
+it('links directly to a non-3×3 case from live homepage search', async () => {
+  await mount('/')
+  const homeInput = host.querySelector<HTMLInputElement>('.sc-home-search input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(homeInput, 'sq1cs-kite-kite')
+    homeInput.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const match = host.querySelector<HTMLAnchorElement>('.sc-home-results a')!
+  expect(match.getAttribute('href')).toBe('/a/sq1/sq1cs/sq1cs-kite-kite')
+  expect(fetchCatalog).not.toHaveBeenCalled()
 })

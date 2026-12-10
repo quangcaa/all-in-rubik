@@ -2,15 +2,17 @@ import type { AlgCase } from '@rubik/shared/data/algs/types'
 
 export const CUSTOM_GROUP = 'trainer-custom'
 const CATALOG_KEY = 'air-trainer-catalog'
-export type TrainerCatalog = { view: 'grid' | 'list'; favorites: string[]; custom: AlgCase[] }
+type StoredCustomCase = Omit<AlgCase, 'puzzle'> & { puzzle?: '3x3' }
+export type TrainerCatalog = { view: 'grid' | 'list'; favorites: string[]; custom: StoredCustomCase[] }
 export const EMPTY_TRAINER_CATALOG: TrainerCatalog = { view: 'grid', favorites: [], custom: [] }
 
 const nonempty = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 
-function validCase(value: unknown): value is AlgCase {
+function validCase(value: unknown): value is StoredCustomCase {
   if (!value || typeof value !== 'object') return false
   const entry = value as Partial<AlgCase>
   return nonempty(entry.id) && entry.id.startsWith(`${CUSTOM_GROUP}-`) && entry.group === CUSTOM_GROUP
+    && (entry.puzzle === undefined || entry.puzzle === '3x3')
     && entry.set === 'oll' && nonempty(entry.name) && Array.isArray(entry.algs) && entry.algs.length > 0
     && entry.algs.every(nonempty) && (entry.setup === undefined || typeof entry.setup === 'string')
     && (entry.stickering === undefined || entry.stickering === 'full')

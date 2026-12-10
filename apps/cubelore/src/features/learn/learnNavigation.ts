@@ -1,5 +1,5 @@
 import { BEGINNER_STEPS } from '@rubik/shared/data/beginner'
-import type { AlgSetId } from '@rubik/shared/lib/types'
+import type { AlgSetId, PuzzleId } from '@rubik/shared/data/algs'
 
 export const CFOP_GROUPS = [
   { id: 'f2l', label: 'F2L' },
@@ -7,8 +7,9 @@ export const CFOP_GROUPS = [
   { id: 'pll', label: 'PLL' },
 ] as const
 export const FORMULA_LANDING = '/learn/f2l'
-export const catalogHref = (set: AlgSetId, caseId?: string) => `/a/3x3/${set}${caseId ? `/${encodeURIComponent(caseId)}` : ''}`
-export const CATALOG_LANDING = catalogHref('f2l')
+export const puzzleHref = (puzzle: PuzzleId) => `/a/${puzzle}`
+export const catalogHref = (puzzle: PuzzleId, set: AlgSetId, caseId?: string) => `${puzzleHref(puzzle)}/${set}${caseId ? `/${encodeURIComponent(caseId)}` : ''}`
+export const isLegacySet = (puzzle: PuzzleId, set: AlgSetId) => puzzle === '3x3' && CFOP_GROUPS.some(({ id }) => id === set)
 export const beginnerHref = (id: string) => `/learn/beginner#${id}`
 
 export function beginnerStepId(search: string, hash: string) {

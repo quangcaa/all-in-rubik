@@ -7,8 +7,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TrainerPage from './TrainerPage'
 import { saveAlgProgress } from './algProgress'
-import { db, writeTrainerCatalog } from '../../db/db'
-import { casesOfSet } from '@rubik/shared/data/algs'
+import { db, readTrainerCatalog, writeTrainerCatalog } from '../../db/db'
+import { OLL_CASES } from '@rubik/shared/data/algs/oll'
+
+vi.mock('@rubik/shared/data/algs', () => { throw new Error('CubeLap Trainer must not load the CubeLore catalog') })
 
 const mocks = vi.hoisted(() => ({
   add: vi.fn(async (_result: unknown) => 'saved'),
@@ -17,7 +19,10 @@ const mocks = vi.hoisted(() => ({
   enabled: false,
 }))
 vi.mock('../../db/db', async (importOriginal) => ({ ...await importOriginal<typeof import('../../db/db')>(), uid: () => 'attempt-id' }))
-vi.mock('@rubik/shared/formula/FormulaDiagram', () => ({ FormulaDiagram: () => null }))
+vi.mock('@rubik/shared/formula/FormulaDiagram', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@rubik/shared/formula/FormulaDiagram')>(),
+  FormulaDiagram: () => null,
+}))
 vi.mock('../../store/settings', () => ({ useSettings: () => ({ holdTime: 300, precision: 2 }) }))
 vi.mock('@rubik/shared/components/Modal', () => ({ useModalCount: () => false, Modal: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div> }))
 vi.mock('../timer/TimerDisplay', () => ({ TimerDisplay: () => null }))
@@ -29,7 +34,7 @@ vi.mock('../timer/useTimer', () => ({ useTimer: (opts: { enabled: boolean; onFin
 
 let root: Root
 let container: HTMLDivElement
-const focus = casesOfSet('oll')[0]!
+const focus = OLL_CASES[0]!
 const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
 const labeled = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
 const click = async (target: HTMLElement) => { await act(async () => target.click()) }
@@ -118,7 +123,7 @@ describe('Trainer catalog and sessions', () => {
   })
 
   it('reports set-level progress and only includes learning cases in Train Learning', async () => {
-    const learned = casesOfSet('oll')[1]!
+    const learned = OLL_CASES[1]!
     await db.algProgress.put({ caseId: learned.id, chosenAlg: 0, status: 'learned' })
     await render('/trainer')
     await waitForView(() => expect(container.querySelector('.trainer-progress')?.getAttribute('aria-label')).toContain('1 learned, 0 learning'))
@@ -129,6 +134,13 @@ describe('Trainer catalog and sessions', () => {
     await click(trainItem('Train Learning'))
     expect(container.querySelector('[aria-label="Current case"] h2')?.textContent).toBe(focus.name)
     expect(button('Next case').disabled).toBe(true)
+  })
+
+  it.each(['ortegaoll-sune', 'advancedf2l-af2l-1'])('does not start its CFOP session for the expanded catalog case %s', async (id) => {
+    await render(`/trainer?case=${id}`)
+    expect(container.querySelector('[aria-label="Training cases"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Current case"]')).toBeNull()
+    expect(mocks.enabled).toBe(false)
   })
 
   it('creates a custom case with an inverse setup and saves timed attempts under its own id', async () => {
@@ -142,6 +154,7 @@ describe('Trainer catalog and sessions', () => {
     })
     await click(button('Save case'))
     await waitForView(() => expect(labeled('Train Custom practice')).not.toBeNull())
+    expect((await readTrainerCatalog()).custom[0]?.puzzle).toBe('3x3')
     await click(labeled('Train Custom practice'))
     expect(container.querySelector('[aria-label="Current case"]')?.textContent).toContain("U' R'")
     expect(container.querySelector('[aria-label="Algorithm"] a')).toBeNull()

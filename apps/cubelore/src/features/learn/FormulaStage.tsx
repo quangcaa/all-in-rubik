@@ -17,12 +17,12 @@ export function autoplayDelay(move: string) {
 
 export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: StageProps) {
   const sequence = run ?? state.alg
-  const { moves, invalid } = useMemo(() => {
-    if (!sequence) return { moves: [], invalid: false }
+  const { steps, invalid } = useMemo(() => {
+    if (!sequence) return { steps: [], invalid: false }
     try {
-      return { moves: formulaMoves(sequence), invalid: false }
+      return { steps: formulaMoves(sequence), invalid: false }
     } catch {
-      return { moves: [], invalid: true }
+      return { steps: [], invalid: true }
     }
   }, [sequence])
   const formulaKey = `${state.setup ?? ''}|${state.alg ?? ''}|${sequence ?? ''}|${state.stickering ?? ''}`
@@ -30,7 +30,7 @@ export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: Stag
   // Reset in render, not an effect, so a new formula never paints with the previous progress.
   if (current.key !== formulaKey) setCurrent({ key: formulaKey, step: 0, running: false, failed: false })
   const { step, running, failed } = current.key === formulaKey ? current : { step: 0, running: false, failed: false }
-  const total = moves.length
+  const total = steps.length
   const firstTick = useRef(false)
 
   useEffect(() => {
@@ -39,11 +39,11 @@ export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: Stag
       setCurrent((value) => ({ ...value, running: false }))
       return
     }
-    const delay = firstTick.current ? 0 : autoplayDelay(moves[step - 1])
+    const delay = firstTick.current ? 0 : autoplayDelay(steps[step - 1])
     firstTick.current = false
     const timer = window.setTimeout(() => setCurrent((value) => ({ ...value, step: Math.min(total, value.step + 1) })), delay)
     return () => window.clearTimeout(timer)
-  }, [running, step, total, moves])
+  }, [running, step, total, steps])
 
   const goTo = (next: number) => setCurrent((value) => ({ ...value, step: Math.max(0, Math.min(total, next)), running: false, failed: false }))
   const toggleRun = () => setCurrent((value) => {
@@ -53,7 +53,7 @@ export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: Stag
   })
   const fail = () => setCurrent((value) => (value.key === formulaKey ? { ...value, running: false, failed: true } : value))
 
-  const played = moves.slice(0, step).join(' ')
+  const played = steps.slice(0, step).join(' ')
   const view = { ...state, played }
   const status = invalid
     ? 'Không đọc được công thức này'
@@ -63,7 +63,7 @@ export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: Stag
         ? `Trạng thái đầu · ${total} nước`
         : step === total
           ? `Hoàn tất ${total}/${total}`
-          : `Bước ${step}/${total} · ${moves[step - 1]}`
+          : `Bước ${step}/${total} · ${steps[step - 1]}`
 
   return (
     <div className="formula-stage" data-running={running || undefined}>
@@ -74,13 +74,13 @@ export function FormulaStage({ label, lastLayer, run, colorMap, ...state }: Stag
       {(total > 0 || invalid) && (
         <div className="formula-player" role="group" aria-label={`Chạy ${label}`}>
           <ol className="formula-track" aria-label="Các nước">
-            {moves.map((move, index) => (
+            {steps.map((notation, index) => (
               <li
                 key={index}
                 data-state={index < step - 1 ? 'done' : index === step - 1 ? (failed ? 'failed' : 'current') : 'next'}
                 aria-current={index === step - 1 ? 'step' : undefined}
               >
-                {move}
+                {notation}
               </li>
             ))}
           </ol>

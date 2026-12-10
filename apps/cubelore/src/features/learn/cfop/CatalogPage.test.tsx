@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { casesOfSet, groupsOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { casesOfSet, groupsOfSet, setsOfPuzzle, type AlgCase } from '@rubik/shared/data/algs'
 import type { AlgProgress } from '@rubik/shared/lib/types'
 import App from '../../../App'
 
@@ -57,7 +57,8 @@ it('opens the catalog from the home URL and browses all three sets offline', asy
   await mount('/')
   expect(host.querySelector('output')?.textContent).toBe('/')
   expect(api).not.toHaveBeenCalled()
-  await click(link('/a/3x3/f2l', host.querySelector('.sc-tiles')!))
+  await click(link('/a/3x3', host.querySelector('.sc-tiles')!))
+  await click(link('/a/3x3/f2l', host.querySelector('.sc-set-tiles')!))
   expect(host.querySelector('output')?.textContent).toBe('/a/3x3/f2l')
   expect(host.querySelector('nav[aria-label="Điều hướng CubeLore"] a[aria-current="page"]')?.textContent).toBe('Tra công thức')
   expect(cards()).toHaveLength(casesOfSet('f2l').length)
@@ -74,7 +75,7 @@ it('opens the catalog from the home URL and browses all three sets offline', asy
 })
 
 it('opens an uppercase API-only deep link as a dedicated case and keeps quick preview in the catalog', async () => {
-  const entry: AlgCase = { id: 'oll-api', set: 'oll', name: 'API test case', group: 'api-group', setup: "R'", recognition: 'Dấu hiệu thử', algs: ['R', 'R2', 'U', 'U2', 'F', 'F2'] }
+  const entry: AlgCase = { id: 'oll-api', puzzle: '3x3', set: 'oll', name: 'API test case', group: 'api-group', setup: "R'", recognition: 'Dấu hiệu thử', algs: ['R', 'R2', 'U', 'U2', 'F', 'F2'] }
   api.mockResolvedValueOnce(response([entry]))
   await mount('/a/3x3/OLL/OLL-API')
   expect(cards()).toHaveLength(0)
@@ -103,6 +104,67 @@ it('opens an uppercase API-only deep link as a dedicated case and keeps quick pr
   expect(card.querySelector('.formula-track')?.textContent).toBe('F2')
   await click(button('Thu gọn', card))
   expect(card.querySelector('.formula-stage')).toBeNull()
+})
+
+it('lists only Square-1 sets and uses Square-1 breadcrumbs, related links and case navigation offline', async () => {
+  await mount('/')
+  await click(link('/a/sq1', host.querySelector('.sc-tiles')!))
+  expect([...host.querySelectorAll('.sc-set-tiles a')].map((item) => item.getAttribute('href')))
+    .toEqual(setsOfPuzzle('sq1').map(({ id }) => `/a/sq1/${id}`))
+  expect(host.querySelector('.sc-set-tiles [role="img"]')).toBeNull()
+  expect(api).not.toHaveBeenCalled()
+  await click(link('/a/sq1/sq1cs'))
+  expect(api).toHaveBeenCalledWith('/api/v1/catalog/sq1/sq1cs', { signal: expect.any(AbortSignal) })
+  expect(host.querySelector('.catalog-about')?.textContent).toContain('Chọn một ca để xem thiết lập')
+  await click(button('Bộ liên quan'))
+  expect([...host.querySelectorAll('#catalog-tool-related a')].every((item) => item.getAttribute('href')?.startsWith('/a/sq1'))).toBe(true)
+  await click(link('/a/sq1/sq1cs/sq1cs-kite-kite'))
+  expect(link('/a/sq1', host.querySelector('.sc-breadcrumb')!)).not.toBeNull()
+  expect(link('/a/sq1/sq1cs', host.querySelector('.sc-breadcrumb')!)).not.toBeNull()
+  expect(host.querySelector('.formula-track')?.textContent).toBe('/')
+  await vi.waitFor(() => expect(host.querySelector('.formula-stage .formula-diagram svg')).not.toBeNull())
+  await click(host.querySelector<HTMLButtonElement>('button[aria-label="Bước sau"]')!)
+  expect(host.querySelector('.formula-player-status')?.textContent).toBe('Hoàn tất 1/1')
+  const next = host.querySelector<HTMLAnchorElement>('.lore-case-neighbors a')!
+  expect(next.getAttribute('href')).toBe('/a/sq1/sq1cs/sq1cs-left-fist-right-fist')
+  await click(next)
+  expect(link('/a/sq1/sq1cs/sq1cs-kite-kite', host.querySelector('.lore-case-neighbors')!)).not.toBeNull()
+})
+
+it('rejects a set under a different puzzle without fetching the catalog', async () => {
+  await mount('/a/sq1/oll')
+  expect(host.querySelector('output')?.textContent).toBe('/a/sq1')
+  expect(api).not.toHaveBeenCalled()
+})
+
+it('paginates the list and renders only explicitly verified setup previews for new sets', async () => {
+  const entry: AlgCase = { id: 'verified', puzzle: 'sq1', set: 'sq1cs', name: 'Solved shape', group: 'solved', setup: '', algs: ['(1, 0) /'] }
+  const print = vi.fn()
+  vi.stubGlobal('print', print)
+  const unverified = { ...entry, id: 'unverified', name: 'Unverified shape', setup: undefined }
+  api.mockResolvedValueOnce(response([entry, unverified, ...Array.from({ length: 60 }, (_, i) => ({ ...unverified, id: `fixture-${i}` }))]))
+  await mount('/a/sq1/sq1cs')
+  expect(cards()).toHaveLength(60)
+  expect(button('Xem nhanh', cards()[0])).toBeTruthy()
+  expect(cards()[1].querySelector('.catalog-no-thumbnail')).not.toBeNull()
+  expect(button('Xem nhanh', cards()[1])).toBeUndefined()
+  await click(button('Xem nhanh', cards()[0]))
+  expect(cards()[0].querySelector('.catalog-movecount')?.textContent).toBe('STM 2ETM 2')
+  expect(host.querySelector('.catalog-list-count')?.textContent).toContain('Trang 1/2 · trường hợp 1–60 trong 62 kết quả')
+  await click(button('Trang sau'))
+  expect(cards()).toHaveLength(2)
+  expect(host.querySelector('.catalog-list-count')?.textContent).toContain('Trang 2/2 · trường hợp 61–62 trong 62 kết quả')
+  await click(button('In trang hiện tại'))
+  expect(print).toHaveBeenCalledOnce()
+  expect(cards()).toHaveLength(2)
+  await click(button('Trang trước'))
+  await click(link('/a/sq1/sq1cs/unverified'))
+  expect(host.querySelector('.formula-stage')).toBeNull()
+  expect(host.querySelector('.lore-case-formulas code')?.textContent).toBe('(1, 0) /')
+  await click(link('/a/sq1/sq1cs/verified'))
+  expect(host.querySelector('.formula-stage')).not.toBeNull()
+  expect(host.querySelector('.catalog-movecount')?.textContent).toBe('STM 2ETM 2')
+  expect(host.querySelector('.catalog-setup')?.textContent).toContain('Đã giải')
 })
 
 it('marks cases learned or bookmarked from the list and shows STM/ETM for the active formula', async () => {
@@ -205,7 +267,7 @@ it('prints, changes cross color across sets, and keeps links to legacy case prog
   vi.stubGlobal('print', print)
   const entry = casesOfSet('pll')[0]
   await mount('/a/3x3/f2l')
-  await click(button('In'))
+  await click(button('In trang hiện tại'))
   expect(print).toHaveBeenCalledOnce()
   await click(button('Màu cross'))
   await click(button('Lam'))

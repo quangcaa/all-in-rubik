@@ -9,7 +9,8 @@ import { Modal, useModalCount } from '@rubik/shared/components/Modal'
 import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@rubik/shared/components/ui/dropdown-menu'
 import { Input } from '@rubik/shared/components/ui/input'
-import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { casesOfSet, getCase, getGroupName, groupsOfSet, stickeringOfSet } from '@rubik/shared/data/algs/legacy'
+import type { AlgCase } from '@rubik/shared/data/algs/types'
 import { db, readTrainerCatalog, uid, updateTrainerCatalog } from '../../db/db'
 import { formatTime } from '@rubik/shared/lib/format'
 import type { AlgProgress, AlgSetId, LearnStatus } from '@rubik/shared/lib/types'
@@ -23,7 +24,8 @@ import { useTimer } from '../timer/useTimer'
 import { pickWeighted, statsByCase, type CaseStat } from './trainerLogic'
 import { CUSTOM_GROUP, EMPTY_TRAINER_CATALOG, type TrainerCatalog } from './catalog'
 
-const SET_IDS: AlgSetId[] = ['f2l', 'oll', 'pll']
+const SET_IDS = ['f2l', 'oll', 'pll'] as const
+const isTrainerSet = (set: AlgSetId): set is typeof SET_IDS[number] => SET_IDS.some((id) => id === set)
 const STATUS_OPTIONS = [
   { value: 'unknown', label: 'Not started' },
   { value: 'learning', label: 'Learning' },
@@ -43,7 +45,8 @@ function CaseDiagram({ entry }: { entry: AlgCase }) {
 
 export default function TrainerPage() {
   const [params, setParams] = useSearchParams()
-  const focusCase = getCase(params.get('case') ?? '')
+  const linkedCase = getCase(params.get('case') ?? '')
+  const focusCase = linkedCase?.puzzle === '3x3' && isTrainerSet(linkedCase.set) ? linkedCase : undefined
   const [setId, setSetId] = useState<AlgSetId | 'custom'>(focusCase?.set ?? 'oll')
   const [group, setGroup] = useState('all')
   const [status, setStatus] = useState('all')
@@ -56,7 +59,8 @@ export default function TrainerPage() {
       return null
     }
   }, [])
-  const { view: layout, favorites: favoriteIds, custom } = catalog ?? EMPTY_TRAINER_CATALOG
+  const { view: layout, favorites: favoriteIds, custom: storedCustom } = catalog ?? EMPTY_TRAINER_CATALOG
+  const custom = useMemo(() => storedCustom.map((entry): AlgCase => ({ ...entry, puzzle: '3x3' })), [storedCustom])
   const [editing, setEditing] = useState<AlgCase | 'new' | null>(null)
   const [session, setSession] = useState<AlgCase[] | null>(null)
   const progress = useAlgProgressMap()
@@ -205,7 +209,7 @@ export default function TrainerPage() {
   )
 }
 
-function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClose: () => void; onSave: (entry: AlgCase) => Promise<boolean> }) {
+function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClose: () => void; onSave: (entry: AlgCase & { puzzle: '3x3' }) => Promise<boolean> }) {
   const [name, setName] = useState(entry?.name ?? '')
   const [solution, setSolution] = useState(entry?.algs[0] ?? '')
   const [error, setError] = useState('')
@@ -228,7 +232,7 @@ function CustomTrainerForm({ entry, onClose, onSave }: { entry?: AlgCase; onClos
       setSaving(false)
       return
     }
-    if (!await onSave({ id: entry?.id ?? `trainer-custom-${uid()}`, set: 'oll', group: CUSTOM_GROUP, name: name.trim(), algs: [solution.trim()], setup, stickering: 'full' })) {
+    if (!await onSave({ id: entry?.id ?? `trainer-custom-${uid()}`, set: 'oll', puzzle: '3x3', group: CUSTOM_GROUP, name: name.trim(), algs: [solution.trim()], setup, stickering: 'full' })) {
       setError('Could not save this case on this device.')
       setSaving(false)
     }

@@ -26,7 +26,7 @@ export interface Solve {
   moveTimes?: number[]
 }
 
-export type AlgSetId = 'f2l' | 'oll' | 'pll'
+export type AlgSetId = string
 export type LearnStatus = 'unknown' | 'learning' | 'learned'
 
 export interface AlgProgress {

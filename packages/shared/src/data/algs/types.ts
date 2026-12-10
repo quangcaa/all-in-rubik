@@ -1,4 +1,16 @@
+import type { PuzzleID } from 'cubing/twisty'
 import type { AlgSetId } from '../../lib/types'
+
+export type PuzzleId = '3x3' | '2x2' | '4x4' | '5x5' | '6x6' | 'sq1' | 'megaminx' | 'pyraminx' | 'skewb'
+
+export interface PuzzleInfo {
+  id: PuzzleId
+  label: string
+  cubingId: PuzzleID
+  llSVG: boolean
+  stickeringMask: boolean
+  no3D: boolean
+}
 
 /** Nhóm case trong một bộ công thức (vd: nhóm OLL "Dot", "T", "Fish"…) */
 export interface AlgGroup {
@@ -10,6 +22,7 @@ export interface AlgGroup {
 export interface AlgCase {
   id: string
   set: AlgSetId
+  puzzle: PuzzleId
   name: string
   /** id của AlgGroup */
   group: string
@@ -37,6 +50,7 @@ export interface AlgCase {
 /** Thông tin một bộ công thức */
 export interface AlgSetInfo {
   id: AlgSetId
+  puzzle: PuzzleId
   name: string
   shortName: string
   description: string

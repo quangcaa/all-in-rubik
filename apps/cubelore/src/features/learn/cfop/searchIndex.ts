@@ -1,4 +1,4 @@
-import { ALG_SETS, casesOfSet, groupsOfSet } from '@rubik/shared/data/algs'
+import { ALG_SETS, casesOfSet, getPuzzle, groupsOfSet } from '@rubik/shared/data/algs'
 
 export const normalizeSequence = (text: string) => text.trim().replace(/\s+/g, ' ').replace(/[’′]/g, "'")
 const normalizeLabel = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
@@ -7,8 +7,9 @@ export const searchIndex = ALG_SETS.flatMap((set) => {
   const groups = new Map(groupsOfSet(set.id).map(({ id, name }) => [id, name]))
   return casesOfSet(set.id).map((entry) => {
     const group = groups.get(entry.group) ?? entry.group
-    const labels = [entry.id, entry.name, entry.group, group].map(normalizeLabel)
-    return { entry, group, labels }
+    const puzzle = getPuzzle(entry.puzzle)
+    const labels = [entry.id, entry.name, entry.group, group, set.name, entry.puzzle, puzzle?.label ?? ''].map(normalizeLabel)
+    return { entry, group, labels, set, sequences: entry.algs.map(normalizeSequence) }
   })
 })
 
@@ -16,10 +17,10 @@ export const searchIndex = ALG_SETS.flatMap((set) => {
 export function searchCases(value: string) {
   const query = normalizeSequence(value)
   const labelQuery = normalizeLabel(query)
-  return searchIndex.flatMap(({ entry, group, labels }) => {
+  return searchIndex.flatMap(({ entry, group, labels, set, sequences }) => {
     const variant = !query || (labelQuery && labels.some((text) => text.includes(labelQuery)))
       ? 0
-      : entry.algs.findIndex((alg) => normalizeSequence(alg).includes(query))
-    return variant < 0 ? [] : [{ entry, group, variant }]
+      : sequences.findIndex((alg) => alg.includes(query))
+    return variant < 0 ? [] : [{ entry, group, set, variant }]
   })
 }

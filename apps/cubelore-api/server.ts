@@ -2,7 +2,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import type { AlgCase } from '@rubik/shared/data/algs/types.ts'
 import { openCatalog } from './catalog.ts'
 
-const catalogRoute = /^\/api\/v1\/catalog\/3x3\/([^/]+)(?:\/([^/]+))?\/?$/
+const catalogRoute = /^\/api\/v1\/catalog\/([^/]+)\/([^/]+)(?:\/([^/]+))?\/?$/
 
 type CatalogResponse = { cases: AlgCase[] } | { case: AlgCase } | { error: string }
 
@@ -10,14 +10,15 @@ function findCatalogEntry(catalog: ReturnType<typeof openCatalog>, path: string)
   const match = catalogRoute.exec(path)
   if (!match) return
 
-  const [, setSegment, caseSegment] = match
+  const [, puzzleSegment, setSegment, caseSegment] = match
   try {
+    const puzzle = decodeURIComponent(puzzleSegment).toLowerCase()
     const set = decodeURIComponent(setSegment).toLowerCase()
     if (caseSegment === undefined) {
-      const cases = catalog.listCases(set)
+      const cases = catalog.listCases(puzzle, set)
       if (cases) return { cases }
     } else {
-      const algCase = catalog.findCase(set, decodeURIComponent(caseSegment))
+      const algCase = catalog.findCase(puzzle, set, decodeURIComponent(caseSegment))
       if (algCase) return { case: algCase }
     }
   } catch (error) {

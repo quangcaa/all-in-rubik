@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ALG_SETS, casesOfSet, getCase, groupsOfSet, isAlgSetId } from '@rubik/shared/data/algs'
+import { ALG_SETS, PUZZLES, casesOfSet, getCase, getPuzzle, groupsOfSet, setsOfPuzzle, type AlgSetId } from '@rubik/shared/data/algs'
 import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
 import { AlgText } from '@rubik/shared/formula/AlgText'
-import type { AlgSetId } from '@rubik/shared/lib/types'
 import { db, uid } from '../../db/db'
-import { formatPracticeTime, practiceRule, summarizeAttempts, type PracticeAttempt } from './practice'
+import { catalogHref, isLegacySet } from '../learn/learnNavigation'
+import { formatPracticeTime, practiceRule, summarizeAttempts, trainerHref, type PracticeAttempt } from './practice'
 import { aufMoves, loadPracticeCases, practiceRound, type PracticeCase } from './setups'
 import { usePracticeAttempts } from './usePracticeAttempts'
 import './practice.css'
@@ -18,21 +18,22 @@ export default function TrainerPage() {
   const { search, key } = useLocation()
   const query = new URLSearchParams(search)
   const requested = query.get('set')?.toLowerCase()
+  const requestedPuzzle = query.get('puzzle')?.toLowerCase()
+  const explicitPuzzle = requestedPuzzle === undefined ? undefined : getPuzzle(requestedPuzzle)
   const caseId = query.get('case')?.toLowerCase()
   const entry = caseId === undefined ? undefined : getCase(caseId)
-  const set = requested === undefined ? entry?.set ?? 'f2l' : isAlgSetId(requested) ? requested : undefined
-  const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof loadPracticeCases>>>()
-  const [loadError, setLoadError] = useState(false)
-  const linkError = !set ? 'Bộ công thức trong liên kết không được hỗ trợ.'
-    : caseId !== undefined && !entry ? 'Không tìm thấy ca trong liên kết.'
-      : entry && entry.set !== set ? `Ca trong liên kết không thuộc bộ ${set.toUpperCase()}.`
-        : entry && catalog && !catalog.get(set)?.some(({ entry: item }) => item.id === entry.id) ? 'Ca từ liên kết chưa có thiết lập luyện hợp lệ.'
-          : undefined
-  useEffect(() => {
-    let active = true
-    void loadPracticeCases().then((cases) => { if (active) setCatalog(cases) }).catch(() => { if (active) setLoadError(true) })
-    return () => { active = false }
-  }, [])
+  const set = requested === undefined
+    ? entry ? ALG_SETS.find(({ id }) => id === entry.set) : setsOfPuzzle(explicitPuzzle?.id ?? '3x3')[0]
+    : ALG_SETS.find(({ id }) => id === requested)
+  const puzzleMismatch = explicitPuzzle && set && explicitPuzzle.id !== set.puzzle
+  const linkError = requestedPuzzle !== undefined && !explicitPuzzle ? 'Loại khối trong liên kết không được hỗ trợ.'
+    : !set ? 'Bộ công thức trong liên kết không được hỗ trợ.'
+      : puzzleMismatch ? `Bộ ${set.shortName} không thuộc khối ${explicitPuzzle.label}.`
+        : caseId !== undefined && !entry ? 'Không tìm thấy ca trong liên kết.'
+          : entry && entry.set !== set.id ? `Ca trong liên kết không thuộc bộ ${set.shortName}.`
+            : undefined
+  const resetHref = set && requested && !puzzleMismatch ? trainerHref(set.id)
+    : explicitPuzzle ? `/t?puzzle=${explicitPuzzle.id}` : '/t'
 
   return <div className="page-scroll lore-scroll"><div className="lore-sheet practice-sheet">
     <nav className="sc-breadcrumb" aria-label="Vị trí">
@@ -41,33 +42,49 @@ export default function TrainerPage() {
     <header className="practice-head">
       <h1 className="lore-title">Luyện công thức</h1>
       <nav className="lore-inline-nav" aria-label="Chế độ luyện và thống kê">
-        <Link to="/t/pllrecog">Nhận diện PLL hai mặt →</Link>
         <Link to="/stats">Thống kê luyện tập →</Link>
       </nav>
     </header>
     {linkError ? <section className="practice-panel">
       <h2>Không thể mở ca luyện từ liên kết</h2>
       <p role="alert">{linkError} Hãy đặt lại liên kết để chọn ca luyện.</p>
-      <Link className="lore-action" to={set && requested ? `/t?set=${set}` : '/t'}>Đặt lại và chọn ca luyện →</Link>
-    </section>
-      : loadError ? <p role="alert">Không thể tải dữ liệu dựng khối. Hãy tải lại trang để thử lại.</p>
-        : catalog && set ? <TrainerWorkspace key={key} catalog={catalog} initialSet={set} initialCase={entry?.id} />
-          : <p role="status">Đang chuẩn bị các ca…</p>}
+      <Link className="lore-action" to={resetHref}>Đặt lại và chọn ca luyện →</Link>
+    </section> : set && <TrainerWorkspace key={key} initialSet={set.id} initialCase={entry?.id} />}
   </div></div>
 }
 
-function TrainerWorkspace({ catalog, initialSet, initialCase }: { catalog: Map<AlgSetId, PracticeCase[]>; initialSet: AlgSetId; initialCase?: string }) {
+function TrainerWorkspace({ initialSet, initialCase }: { initialSet: AlgSetId; initialCase?: string }) {
   const [set, setSet] = useState(initialSet)
+  const [loads, setLoads] = useState<ReadonlyMap<AlgSetId, PracticeCase[] | 'error'>>(() => new Map())
   const [picked, setPicked] = useState<Partial<Record<AlgSetId, Set<string>>>>(() => initialCase ? { [initialSet]: new Set([initialCase]) } : {})
   const [round, setRound] = useState({ caseId: initialCase, auf: 0, serial: 0 })
   const [locked, setLocked] = useState(false)
   const { attempts, error } = usePracticeAttempts()
   const summaries = useMemo(() => summarizeAttempts(attempts ?? []), [attempts])
-  const all = catalog.get(set) ?? []
+  const { puzzle, shortName } = ALG_SETS.find(({ id }) => id === set)!
+  const loaded = loads.get(set)
+  const all = Array.isArray(loaded) ? loaded : []
   const selection = picked[set]
   const queue = selection ? all.filter(({ entry }) => selection.has(entry.id)) : all
   const current = queue.find(({ entry }) => entry.id === round.caseId) ?? queue[0]
-  const unavailable = casesOfSet(set).length - all.length
+  const unavailable = loaded && loaded !== 'error' ? casesOfSet(set).length - all.length : 0
+  const unsupportedCase = initialCase && set === initialSet && selection?.size === 1 && selection.has(initialCase) && !current
+
+  useEffect(() => {
+    if (loaded) return
+    let active = true
+    const store = (result: PracticeCase[] | 'error') => {
+      if (active) setLoads((previous) => new Map(previous).set(set, result))
+    }
+    void loadPracticeCases(set).then(store, () => store('error'))
+    return () => { active = false }
+  }, [set, loaded])
+
+  function changeSet(id: AlgSetId) {
+    if (id === set) return
+    setSet(id)
+    setRound(({ serial }) => ({ caseId: undefined, auf: 0, serial: serial + 1 }))
+  }
 
   function next() {
     const i = current ? queue.indexOf(current) : -1
@@ -82,22 +99,39 @@ function TrainerWorkspace({ catalog, initialSet, initialCase }: { catalog: Map<A
   }
 
   return <>
+    {puzzle === '3x3' && <nav className="lore-inline-nav" aria-label="Chế độ riêng cho 3×3">
+      <Link to="/t/pllrecog">Nhận diện PLL hai mặt →</Link>
+    </nav>}
     <div className="practice-layout">
       <div className="practice-main" aria-label="Phiên luyện tập">
-        {current ? <PracticeTimer key={`${current.entry.id}-${round.serial}`} item={current} auf={round.auf} next={next}
-          summary={summaries.get(current.entry.id)} setLocked={setLocked} />
-          : <section className="practice-panel"><h2>Chưa có ca được chọn</h2><p>Chọn ít nhất một ca để tạo scramble và bắt đầu luyện.</p></section>}
+        {loaded === 'error' ? <p role="alert">Không thể tải dữ liệu dựng khối. Hãy tải lại trang để thử lại.</p>
+          : !loaded ? <p role="status">Đang chuẩn bị các ca…</p>
+            : current ? <PracticeTimer key={`${current.entry.id}-${round.serial}`} item={current} auf={round.auf} next={next}
+              summary={summaries.get(current.entry.id)} setLocked={setLocked} />
+              : unsupportedCase || !all.length ? <section className="practice-panel">
+                <h2>Chưa hỗ trợ luyện {unsupportedCase ? getCase(initialCase)?.name : shortName}</h2>
+                <p role="status">{unsupportedCase ? 'Ca từ liên kết chưa có thiết lập luyện hợp lệ.' : 'Bộ này chưa có ca với thiết lập luyện hợp lệ.'}</p>
+                {unsupportedCase && <Link className="lore-action" to={catalogHref(puzzle, set, initialCase)}>Xem ca trong danh mục →</Link>}
+              </section> : <section className="practice-panel"><h2>Chưa có ca được chọn</h2><p>Chọn ít nhất một ca để tạo scramble và bắt đầu luyện.</p></section>}
         {error && <p role="alert">Không đọc được thống kê đã lưu trên thiết bị này.</p>}
       </div>
       <aside className="practice-panel practice-picker" aria-labelledby="practice-pick-title">
         <h2 id="practice-pick-title">Chọn ca luyện</h2>
         <fieldset disabled={locked}>
-          <legend className="sr-only">Bộ công thức</legend>
-          <div className="practice-sets">{ALG_SETS.map(({ id, shortName }) => <button key={id} type="button" aria-pressed={set === id}
-            onClick={() => { if (id !== set) { setSet(id); setRound(({ serial }) => ({ caseId: undefined, auf: 0, serial: serial + 1 })) } }}>{shortName}</button>)}</div>
+          <legend className="sr-only">Bộ lọc ca luyện</legend>
+          <label htmlFor="practice-puzzle">Loại khối</label>
+          <select id="practice-puzzle" value={puzzle} onChange={(event) => {
+            const nextPuzzle = getPuzzle(event.target.value)
+            const first = nextPuzzle && setsOfPuzzle(nextPuzzle.id)[0]
+            if (first) changeSet(first.id)
+          }}>
+            {PUZZLES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <div className="practice-sets" role="group" aria-label="Bộ công thức">{setsOfPuzzle(puzzle).map(({ id, shortName }) => <button key={id} type="button" aria-pressed={set === id}
+            onClick={() => changeSet(id)}>{shortName}</button>)}</div>
         </fieldset>
-        <fieldset disabled={locked}>
-          <legend className="sr-only">Các ca {set.toUpperCase()}</legend>
+        <fieldset disabled={locked || !all.length}>
+          <legend className="sr-only">Các ca {shortName}</legend>
           <div className="practice-pick-actions"><span>{queue.length}/{all.length} ca</span>
             <button type="button" className="lore-action" disabled={queue.length === all.length} onClick={() => setPicked({ ...picked, [set]: new Set(all.map(({ entry }) => entry.id)) })}>Chọn tất cả</button>
             <button type="button" className="lore-action" disabled={!queue.length} onClick={() => setPicked({ ...picked, [set]: new Set() })}>Bỏ chọn</button>
@@ -115,7 +149,7 @@ function TrainerWorkspace({ catalog, initialSet, initialCase }: { catalog: Map<A
           </div>
         </fieldset>
         {unavailable > 0 && <p>{unavailable} ca không có thiết lập hợp lệ trong dữ liệu đi kèm.</p>}
-        <Link className="lore-action" to={`/a/3x3/${set}`}>Tra bộ {set.toUpperCase()} →</Link>
+        <Link className="lore-action" to={catalogHref(puzzle, set)}>Tra bộ {shortName} →</Link>
       </aside>
     </div>
     <p className="practice-rule">{practiceRule}</p>
@@ -134,11 +168,13 @@ function PracticeTimer({ item, auf, next, summary, setLocked }: { item: Practice
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [error, setError] = useState(false)
+  const [diagramUnavailable, setDiagramUnavailable] = useState(false)
   const timerButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const pending = useRef<PracticeAttempt>(undefined)
   const { entry } = item
+  const legacy = isLegacySet(entry.puzzle, entry.set)
   const { setup, solution } = useMemo(() => practiceRound(item, auf), [item, auf])
   const running = timer.phase === 'running'
   const canTime = timer.phase === 'ready' || running
@@ -242,12 +278,17 @@ function PracticeTimer({ item, auf, next, summary, setLocked }: { item: Practice
 
   return <section className="practice-panel practice-round" aria-labelledby="practice-round-title">
     <div className="practice-round-head"><h2 id="practice-round-title">{entry.name}</h2>
-      <Link className="lore-action" to={`/a/3x3/${entry.set}/${encodeURIComponent(entry.id)}`}>Xem ca trong danh mục →</Link>
+      <Link className="lore-action" to={catalogHref(entry.puzzle, entry.set, entry.id)}>Xem ca trong danh mục →</Link>
     </div>
     <div className="practice-scramble">
-      <div><h3>Scramble</h3><p>Dựng từ khối đã giải: vàng trên, lục trước. {entry.set === 'f2l' ? 'Luyện khe trước phải (FR).' : 'Mặt trước ở dưới hình.'}</p>
+      <div><h3>Scramble</h3><p>{legacy
+        ? `Dựng từ khối đã giải: vàng trên, lục trước. ${entry.set === 'f2l' ? 'Luyện khe trước phải (FR).' : 'Mặt trước ở dưới hình.'}`
+        : `Dựng từ ${getPuzzle(entry.puzzle)?.label} đã giải theo ký hiệu bên dưới.`}</p>
         <AlgText alg={setup} className="practice-moves" /></div>
-      <FormulaDiagram setup={setup} colorMap={colorMap} lastLayer={entry.set !== 'f2l'} label={`Trạng thái khối sau scramble ${entry.name}`} />
+      {diagramUnavailable ? <p role="status">Không có hình minh họa cho trạng thái này. Dùng scramble để dựng trên khối thật.</p>
+        : <FormulaDiagram puzzle={entry.puzzle} setup={setup} colorMap={legacy ? colorMap : undefined}
+          lastLayer={legacy && entry.set !== 'f2l'} label={`Trạng thái khối sau scramble ${entry.name}`}
+          onError={() => setDiagramUnavailable(true)} />}
     </div>
     <div className="practice-timing">
       <p className="practice-time" aria-hidden="true">{formatPracticeTime(timer.phase === 'ready' ? 0 : running ? elapsed : timer.ms)}</p>

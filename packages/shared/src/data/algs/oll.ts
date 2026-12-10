@@ -5,7 +5,7 @@ import type { AlgCase } from './types'
  * Dữ liệu công thức lấy từ jperm.net; mỗi case có `setup` = nghịch đảo công thức
  * đầu tiên nên áp lên cube đã giải sẽ dựng ra đúng trạng thái case.
  */
-export const OLL_CASES: AlgCase[] = [
+const cases: Omit<AlgCase, 'puzzle'>[] = [
   { id: 'oll-1', set: 'oll', name: "OLL 1", group: "dot", algs: ["R U2 R' R' F R F' U2 R' F R F'"], setup: "F R' F' R U2' F R' F' R R U2' R'", stickering: 'OLL' },
   { id: 'oll-2', set: 'oll', name: "OLL 2", group: "dot", algs: ["r U r' U2 r U2 R' U2 R U' r'","y' F R U R' U' F' f R U R' U' f'","y' F R U R' U' S R U R' U' f'"], setup: "r U R' U2' R U2' r' U2' r U' r'", stickering: 'OLL' },
   { id: 'oll-3', set: 'oll', name: "OLL 3", group: "dot", algs: ["r' R2 U R' U r U2 r' U M'","y F U R U' R' F' U F R U R' U' F'","y' f R U R' U' f' U' F R U R' U' F'"], setup: "M U' r U2' r' U' R U' R2' r", stickering: 'OLL' },
@@ -64,6 +64,8 @@ export const OLL_CASES: AlgCase[] = [
   { id: 'oll-56', set: 'oll', name: "OLL 56", group: "i-shape", algs: ["(r' U' r) U' R' U R U' R' U R r' U r","(r U r') U R U' R' U R U' R' (r U' r')","(r U r') U R U' R' U R U' M' U' r'"], setup: "r' U' r R' U' R U R' U' R U (r' U' r)'", stickering: 'OLL' },
   { id: 'oll-57', set: 'oll', name: "OLL 57", group: "corners-oriented", algs: ["R U R' U' M' U R U' r'"], setup: "r U R' U' M U R U' R'", stickering: 'OLL' },
 ]
+
+export const OLL_CASES: AlgCase[] = cases.map((entry) => ({ ...entry, puzzle: '3x3' }))
 
 export const OLL_GROUPS = [
   { id: "dot", name: "Dot", description: "No edge is oriented — zero yellow edges on top." },

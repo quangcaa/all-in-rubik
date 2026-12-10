@@ -93,7 +93,7 @@ it('keeps the start page at / and opens the learning roadmap through the primary
   expect(host.querySelector('.cubelore-brand')?.getAttribute('aria-current')).toBe('page')
   expect(host.querySelector('main h1')?.textContent).toBe('CubeLore')
   const [sets, tools] = host.querySelectorAll('.sc-tiles')
-  expect(sets.querySelector('[href="/a/3x3/f2l"]')?.textContent).toContain('F2L')
+  expect(sets.querySelector('[href="/a/3x3"]')).not.toBeNull()
   const roadmap = tools.querySelector<HTMLElement>('[href="/learn/roadmap"]')!
   roadmap.focus()
   await click(roadmap)
@@ -170,7 +170,7 @@ it('keeps CubeLore settings and its theme separate from the former app', async (
     await mount('/settings')
     const nav = host.querySelector('[aria-label="Điều hướng CubeLore"]')!
     expect([...nav.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-      '/learn/roadmap', '/a/3x3/f2l', '/search', '/t', '/stats', '/data', '/settings',
+      '/learn/roadmap', '/', '/search', '/t', '/stats', '/data', '/settings',
     ])
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Cài đặt')
     expect(host.querySelector('main a[href="/data"]')).not.toBeNull()

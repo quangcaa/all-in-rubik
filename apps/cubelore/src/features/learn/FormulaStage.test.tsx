@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
 import { autoplayDelay, FormulaStage } from './FormulaStage'
-import { formulaMoves } from '@rubik/shared/formula/formulaPattern'
+import { formulaMoves, getFormulaPreview, getFormulaPuzzle } from '@rubik/shared/formula/formulaPattern'
 
 const mocks = vi.hoisted(() => ({ preview: [] as string[], maskFails: false }))
 vi.mock('@rubik/shared/formula/FormulaPreview', () => ({ FormulaPreview: ({ played }: { played?: string }) => { mocks.preview.push(played ?? ''); return null } }))
@@ -42,9 +42,31 @@ describe('formulaMoves', () => {
     expect(formulaMoves("M2 U M U2 M' U M2")).toEqual(['M2', 'U', 'M', 'U2', "M'", 'U', 'M2'])
     expect(() => formulaMoves('R (U')).toThrow()
   })
+
+  it('keeps each Square-1 pair together when expanding groups', () => {
+    expect(formulaMoves('((1, 0) / (0, -3))2')).toEqual(['(1, 0)', '/', '(0, -3)', '(1, 0)', '/', '(0, -3)'])
+  })
 })
 
 describe('step mode', () => {
+  it('runs a Square-1 pair and slash as two steps and reaches the correct final pattern', async () => {
+    const alg = '(1, 0) /'
+    await act(async () => root.render(<FormulaStage puzzle="sq1" setup="" run={alg} label="Square-1" />))
+    expect([...host.querySelectorAll('.formula-track li')].map((li) => li.textContent)).toEqual(['(1, 0)', '/'])
+    expect(status()).toBe('Trạng thái đầu · 2 nước')
+
+    await click(button('Bước sau'))
+    expect(status()).toBe('Bước 1/2 · (1, 0)')
+    expect(mocks.preview.at(-1)).toBe('(1, 0)')
+    await click(button('Bước sau'))
+    expect(status()).toBe('Hoàn tất 2/2')
+    expect(button('Bước sau').disabled).toBe(true)
+
+    const solved = (await getFormulaPuzzle('sq1').loader.kpuzzle()).defaultPattern()
+    const final = await getFormulaPreview({ puzzle: 'sq1', setup: '', played: mocks.preview.at(-1) })
+    expect(solved.applyAlg(final.setup).isIdentical(solved.applyAlg(alg))).toBe(true)
+  })
+
   it('advances one turn per press and updates track, progress, 3D and 2D', async () => {
     await act(async () => root.render(<FormulaStage setup="F" run="R U R' U'" label="Mẫu" />))
     await settle(() => fills(host).length > 0)

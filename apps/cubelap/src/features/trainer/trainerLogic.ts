@@ -1,4 +1,4 @@
-import type { AlgCase } from '@rubik/shared/data/algs'
+import type { AlgCase } from '@rubik/shared/data/algs/types'
 import type { TrainerResult } from '@rubik/shared/lib/types'
 
 export interface CaseStat {

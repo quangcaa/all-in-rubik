@@ -2,12 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { F2L_CASES } from '@rubik/shared/data/algs/f2l.ts'
-import { OLL_CASES } from '@rubik/shared/data/algs/oll.ts'
-import { PLL_CASES } from '@rubik/shared/data/algs/pll.ts'
-import type { AlgCase } from '@rubik/shared/data/algs/types.ts'
+import { ALG_SETS, F2L_CASES, OLL_CASES, PLL_CASES, casesOfSet, type AlgCase } from '@rubik/shared/data/algs'
 
-const puzzleId = '3x3'
 const migrations = [function importInitialCatalog(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE puzzles (
@@ -47,29 +43,47 @@ const migrations = [function importInitialCatalog(db: DatabaseSync) {
     ) STRICT;
   `)
 
-  db.prepare('INSERT INTO puzzles (id) VALUES (?)').run(puzzleId)
-  const insertSet = db.prepare('INSERT INTO catalog_sets (puzzle_id, id, position) VALUES (?, ?, ?)')
+  seedSets(db, [
+    { puzzle: '3x3', id: 'f2l', cases: F2L_CASES },
+    { puzzle: '3x3', id: 'oll', cases: OLL_CASES },
+    { puzzle: '3x3', id: 'pll', cases: PLL_CASES },
+  ])
+}, function importSharedCatalog(db: DatabaseSync) {
+  seedSets(db, ALG_SETS.map(({ puzzle, id }) => ({ puzzle, id, cases: casesOfSet(id) })))
+}]
+
+function seedSets(db: DatabaseSync, sets: { puzzle: string; id: string; cases: readonly AlgCase[] }[]) {
+  const insertPuzzle = db.prepare('INSERT INTO puzzles (id) VALUES (?) ON CONFLICT (id) DO NOTHING')
+  const insertSet = db.prepare(`
+    INSERT INTO catalog_sets (puzzle_id, id, position)
+    VALUES (?, ?, (SELECT coalesce(max(position) + 1, 0) FROM catalog_sets WHERE puzzle_id = ?))
+    ON CONFLICT (puzzle_id, id) DO NOTHING
+  `)
+  const findSet = db.prepare('SELECT key FROM catalog_sets WHERE puzzle_id = ? AND id = ?')
   const insertCase = db.prepare(`
     INSERT INTO catalog_cases (
-      set_key, id, position, name, group_id, setup, corner, edge,
-      corner_ori, edge_ori, stickering, description, recognition
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      set_key, id, name, group_id, setup, corner, edge,
+      corner_ori, edge_ori, stickering, description, recognition, position
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      (SELECT coalesce(max(position) + 1, 0) FROM catalog_cases WHERE set_key = ?))
+    ON CONFLICT (set_key, id) DO NOTHING
   `)
   const insertVariant = db.prepare('INSERT INTO catalog_variants (case_key, position, notation) VALUES (?, ?, ?)')
-  const sets = [['f2l', F2L_CASES], ['oll', OLL_CASES], ['pll', PLL_CASES]] as const
 
-  sets.forEach(([id, cases], setPosition) => {
-    const setKey = insertSet.run(puzzleId, id, setPosition).lastInsertRowid
-    cases.forEach((entry, position) => {
-      const caseKey = insertCase.run(
-        setKey, entry.id, position, entry.name, entry.group, entry.setup ?? null,
+  for (const { puzzle, id, cases } of sets) {
+    insertPuzzle.run(puzzle)
+    const set = insertSet.run(puzzle, id, puzzle)
+    const setKey = set.changes ? set.lastInsertRowid : findSet.get(puzzle, id)!.key as number
+    for (const entry of cases) {
+      const { changes, lastInsertRowid } = insertCase.run(
+        setKey, entry.id, entry.name, entry.group, entry.setup ?? null,
         entry.corner ?? null, entry.edge ?? null, entry.cornerOri ?? null, entry.edgeOri ?? null,
-        entry.stickering ?? null, entry.description ?? null, entry.recognition ?? null,
-      ).lastInsertRowid
-      entry.algs.forEach((notation, index) => insertVariant.run(caseKey, index, notation))
-    })
-  })
-}]
+        entry.stickering ?? null, entry.description ?? null, entry.recognition ?? null, setKey,
+      )
+      if (changes) entry.algs.forEach((notation, index) => insertVariant.run(lastInsertRowid, index, notation))
+    }
+  }
+}
 
 function migrate(db: DatabaseSync) {
   db.exec('BEGIN IMMEDIATE')
@@ -90,7 +104,7 @@ function migrate(db: DatabaseSync) {
 }
 
 const selectCases = `
-  SELECT c.id, s.id AS "set", c.name, c.group_id AS "group",
+  SELECT c.id, s.id AS "set", s.puzzle_id AS puzzle, c.name, c.group_id AS "group",
     (SELECT json_group_array(notation ORDER BY position)
       FROM catalog_variants WHERE case_key = c.key) AS algs,
     c.setup, c.corner, c.edge, c.corner_ori AS cornerOri, c.edge_ori AS edgeOri,
@@ -104,9 +118,9 @@ type CaseRow = {
 }
 
 function toCase(row: CaseRow): AlgCase {
-  const { id, set, name, group, algs, ...optional } = row
+  const { id, set, puzzle, name, group, algs, ...optional } = row
   return {
-    id, set, name, group, algs: JSON.parse(algs),
+    id, set, puzzle, name, group, algs: JSON.parse(algs),
     ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== null)),
   }
 }
@@ -126,11 +140,11 @@ export function openCatalog(databasePath = process.env.CUBELORE_DB_PATH ?? join(
     const detail = db.prepare(`${selectCases} AND c.id = ?`)
     return {
       close: () => db.close(),
-      listCases(set: string) {
-        if (findSet.get(puzzleId, set)) return (list.all(puzzleId, set) as CaseRow[]).map(toCase)
+      listCases(puzzle: string, set: string) {
+        if (findSet.get(puzzle, set)) return (list.all(puzzle, set) as CaseRow[]).map(toCase)
       },
-      findCase(set: string, id: string) {
-        const row = detail.get(puzzleId, set, id) as CaseRow | undefined
+      findCase(puzzle: string, set: string, id: string) {
+        const row = detail.get(puzzle, set, id) as CaseRow | undefined
         if (row) return toCase(row)
       },
     }

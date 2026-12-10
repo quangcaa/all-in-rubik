@@ -5,12 +5,12 @@ import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
 import { Button } from '@rubik/shared/components/ui/button'
 import { Field, FieldLabel } from '@rubik/shared/components/ui/field'
 import { Input } from '@rubik/shared/components/ui/input'
-import { casesOfSet, getCase, getGroupName, isAlgSetId, neighbourCases, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { casesOfSet, getCase, getGroupName, neighbourCases, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
 import type { LearnStatus } from '@rubik/shared/lib/types'
 import { trainerHref } from '../../trainer/practice'
 import { FormulaStage } from '../FormulaStage'
 import { LearnWorkspace } from '../LearnNav'
-import { FORMULA_LANDING } from '../learnNavigation'
+import { FORMULA_LANDING, isLegacySet } from '../learnNavigation'
 import { AlgText, FORMULA_STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
 
 const STATUSES = Object.entries(FORMULA_STATUS_LABEL).map(([value, label]) => ({ value, label }))
@@ -18,8 +18,8 @@ const STATUSES = Object.entries(FORMULA_STATUS_LABEL).map(([value, label]) => ({
 export default function AlgCasePage() {
   const { set, caseId } = useParams()
   const algCase = caseId ? getCase(caseId) : undefined
-  if (!set || !isAlgSetId(set)) return <Navigate to={FORMULA_LANDING} replace />
-  if (!algCase || algCase.set !== set) return <Navigate to={`/learn/${set}`} replace />
+  if (!set || !isLegacySet('3x3', set)) return <Navigate to={FORMULA_LANDING} replace />
+  if (!algCase || algCase.puzzle !== '3x3' || algCase.set !== set) return <Navigate to={`/learn/${set}`} replace />
   return <AlgCaseContent key={algCase.id} algCase={algCase} />
 }
 

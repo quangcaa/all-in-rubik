@@ -4,7 +4,7 @@ import type { AlgCase } from './types'
  * 21 trường hợp PLL (Permutation of Last Layer).
  * `setup` = nghịch đảo công thức đầu tiên.
  */
-export const PLL_CASES: AlgCase[] = [
+const cases: Omit<AlgCase, 'puzzle'>[] = [
   { id: 'pll-h', set: 'pll', name: "PLL H", group: "edges-only", algs: ["M2 U M2 U2 M2 U M2","M2 U' M2 U2 M2 U' M2"], setup: "M2' U' M2' U2' M2' U' M2'", stickering: 'PLL' },
   { id: 'pll-z', set: 'pll', name: "PLL Z", group: "edges-only", algs: ["M' U M2 U M2 U M' U2 M2","y M' U' M2 U' M2 U' M' U2 M2","y M2 U M2 U M' U2 M2 U2 M'","M2 U' M2 U' M' U2 M2 U2 M'"], setup: "M2' U2' M U' M2' U' M2' U' M", stickering: 'PLL' },
   { id: 'pll-ua', set: 'pll', name: "PLL Ua", group: "edges-only", algs: ["M2 U M U2 M' U M2","R U' R U R U R U' R' U' R2","y2 R2 U' R' U' R U R U R U' R"], setup: "M2' U' M U2' M' U' M2'", stickering: 'PLL' },
@@ -27,6 +27,8 @@ export const PLL_CASES: AlgCase[] = [
   { id: 'pll-gc', set: 'pll', name: "PLL Gc", group: "adjacent-corner-swap", algs: ["R2 U' R U' R U R' U R2 (U D') R U' R' D","y2 R2 F2 R U2 R U2 R' F R U R' U' R' F R2","R2 u' R U' R U R' u R2 y R U' R'"], setup: "D' R U R' (U D')' R2' U' R U' R' U R' U R2'", stickering: 'PLL' },
   { id: 'pll-gd', set: 'pll', name: "PLL Gd", group: "adjacent-corner-swap", algs: ["R U R' (U' D) R2 U' R U' R' U R' U R2 D'","R U R' y' R2 u' R U' R' U R' u R2"], setup: "D R2' U' R U' R U R' U R2' (U' D)' R U' R'", stickering: 'PLL' },
 ]
+
+export const PLL_CASES: AlgCase[] = cases.map((entry) => ({ ...entry, puzzle: '3x3' }))
 
 export const PLL_GROUPS = [
   { id: "edges-only", name: "Edges only", description: "All corners are already placed; only the edges need permuting (H, Z, Ua, Ub)." },

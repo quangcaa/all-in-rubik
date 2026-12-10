@@ -5,7 +5,7 @@ import type { AlgCase } from './types'
  * Mỗi case được sinh & kiểm chứng tự động bằng cubing.js:
  * `solved.applyAlg(invert(alg))` cho ra đúng trạng thái case.
  */
-export const F2L_CASES: AlgCase[] = [
+const cases: Omit<AlgCase, 'puzzle'>[] = [
   { id: 'f2l-1', set: 'f2l', name: "F2L 1", group: "pair-in-u", algs: ["R U R'"], setup: "R U' R'", corner: "URF", edge: "UB", cornerOri: 1, edgeOri: 0 },
   { id: 'f2l-2', set: 'f2l', name: "F2L 2", group: "pair-in-u", algs: ["F' U' F"], setup: "F' U F", corner: "URF", edge: "UL", cornerOri: 2, edgeOri: 1 },
   { id: 'f2l-3', set: 'f2l', name: "F2L 3", group: "pair-in-u", algs: ["U R U' R'"], setup: "R U R' U'", corner: "URF", edge: "UR", cornerOri: 2, edgeOri: 0 },
@@ -48,6 +48,8 @@ export const F2L_CASES: AlgCase[] = [
   { id: 'f2l-40', set: 'f2l', name: "F2L 40", group: "both-in-slot", algs: ["R U' R' U' R U R' U2 R U' R'"], setup: "R U R' U2 R U' R' U R U R'", corner: "DFR", edge: "FR", cornerOri: 1, edgeOri: 0 },
   { id: 'f2l-41', set: 'f2l', name: "F2L 41", group: "both-in-slot", algs: ["F' U F U' R U2 R' U2 R U' R'"], setup: "R U R' U2 R U2 R' U F' U' F", corner: "DFR", edge: "FR", cornerOri: 0, edgeOri: 1 },
 ]
+
+export const F2L_CASES: AlgCase[] = cases.map((entry) => ({ ...entry, puzzle: '3x3' }))
 
 export const F2L_GROUPS = [
   { id: 'pair-in-u', name: 'Pair in the U layer', description: 'Both the corner and the edge are still in the U layer. Read the orientation, pair them up, then insert them into the slot.' },
