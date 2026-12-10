@@ -117,8 +117,7 @@ export default function TrainerPage() {
     <div className="trainer-page flex h-full min-h-0 flex-col">
       <header className="timer-page-header trainer-header trainer-catalog-header" aria-label="Training filters and actions">
         <div className="trainer-title-row">
-          <div className="timer-brand-slot" aria-hidden="true" />
-          <h1 className="sr-only">Trainer</h1>
+          <h1 className="text-sm font-semibold">Trainer</h1>
           <button type="button" className="btn-primary ml-auto" onClick={() => setEditing('new')}>Create New <Plus size={16} aria-hidden="true" /></button>
         </div>
         <div className="trainer-toolbar">
@@ -317,8 +316,7 @@ function TrainingSession({ cases, customCases, stats, progress, onClose }: {
     <div className="trainer-page trainer-session flex h-full min-h-0 flex-col">
       <header className="timer-page-header trainer-header" aria-label="Training session actions" inert={active}
         onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
-        <div className="timer-brand-slot" aria-hidden="true" />
-        <div className="trainer-header-set text-sm text-[var(--timer-muted)]">{isCustom ? 'Custom' : current.set.toUpperCase()}</div>
+        <div className="text-sm text-[var(--timer-muted)]">{isCustom ? 'Custom' : current.set.toUpperCase()}</div>
         <div className="trainer-header-actions flex items-center gap-2">
           <button type="button" className="btn-ghost" disabled={locked || cases.length < 2} onClick={advance}>Next case</button>
           <button type="button" className="btn-subtle" disabled={locked} onClick={onClose}>Close</button>

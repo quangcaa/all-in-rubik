@@ -184,10 +184,6 @@ body {
 .icon-action:focus-visible { outline: 2px solid var(--focus-neutral); outline-offset: 2px; }
 .icon-action-danger { --action-hover-fg: #ef4444; }
 
-.app-nav-item { color: var(--action-fg); }
-.app-nav-item:hover { background: var(--item-hover-bg); color: var(--action-hover-fg); }
-.app-nav-item[aria-current=page] { background: var(--item-hover-bg); color: var(--app-accent); }
-
 .no-select {
   user-select: none;
   -webkit-user-select: none;
@@ -271,7 +267,6 @@ twisty-player { width: 100%; height: 100%; }
 }
 select option { background: var(--app-surface); color: var(--app-ink); }
 
-.timer-brand-slot { width: 110px; height: 44px; flex-shrink: 0; }
 .page-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 767px) {
   :root { --app-page-gutter: 16px; --app-page-inset: 8px; }
