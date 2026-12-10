@@ -302,7 +302,6 @@ export default function TimerPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [lastSolve, modalOpen, active, saving, unsaved, settings.confirmBeforeDelete])
 
-  // Timer render lại mỗi frame khi đang chạy; giữ nguyên element của các widget nặng để React bỏ qua chúng
   const { scrambleFontSize, precision, scramblePreview } = settings
   const scrambleWidget = useMemo(() => <div className="p-4"><ScrambleBar focused={manualFocus} scramble={scramble} loading={loading} error={scrambleError} manual={event === 'other'} fontSize={scrambleFontSize} canPrev={index > 0} onPrev={() => { ++reqRef.current; setLoading(false); setScrambleError(null); setIndex((i) => Math.max(0, i - 1)) }} onNext={loadNext} onSetCustom={(s) => { ++reqRef.current; setLoading(false); setScrambleError(null); setHistory(scramble ? [scramble, s] : [s]); setIndex(scramble ? 1 : 0) }} /></div>,
     [manualFocus, scramble, loading, scrambleError, event, scrambleFontSize, index, loadNext])
@@ -315,10 +314,9 @@ export default function TimerPage() {
   return (
     <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
       {manualFocus && <button type="button" className="timer-focus-exit icon-action" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
-      <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header ${active ? 'invisible' : ''}`}>
-        <div className="timer-brand-slot" aria-hidden="true" />
-        <SessionSelector sessions={sessions} session={session} onSelect={setCurrent} />
-        <div className="flex flex-wrap items-center gap-2">
+      <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header timer-controls ${active ? 'invisible' : ''}`}>
+        <div className="timer-session-controls"><SessionSelector sessions={sessions} session={session} onSelect={setCurrent} /></div>
+        <div className="timer-input-controls">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
           <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">

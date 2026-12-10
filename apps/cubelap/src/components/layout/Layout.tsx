@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { NavigationDrawerContext } from './navigationDrawer'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
 import { useFocusMode } from './focusMode'
 import { cubeLoreUrl } from '../../cubeLoreUrl'
@@ -103,9 +103,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const isTimer = location.pathname === '/'
   const isTrainer = /^\/trainer\/?$/i.test(location.pathname)
   const product = !navigationOpen && isTrainer ? 'Trainer' : 'CubeLap'
-  const navigationHidden = isTimer && (focus || manualFocus)
 
-  if (navigationHidden && navigationOpen) setNavigationOpen(false)
+  if (isTimer && navigationOpen) setNavigationOpen(false)
 
   const closeNavigation = useCallback(() => {
     if (timerNavigation.current?.contains(document.activeElement)) {
@@ -134,18 +133,33 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [navigationOpen, closeNavigation])
 
   return (
-    <NavigationDrawerContext.Provider value={{ open: navigationOpen && !navigationHidden, openDrawer: () => setNavigationOpen(true) }}>
-      <div className="timer-shell" data-navigation-open={navigationOpen && !navigationHidden}>
-        <div hidden={navigationHidden} className="timer-shell-brand timer-brand-group" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
-          <button ref={navigationToggle} id="timer-navigation-toggle" type="button" className="timer-platform-brand" onClick={() => setNavigationOpen((open) => !open)} aria-label={navigationOpen ? 'CubeLap — Close navigation' : 'CubeLap — Open navigation'} aria-expanded={navigationOpen && !navigationHidden} aria-controls="timer-navigation">
-            <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
-            <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
-          </button>
-          <span className="timer-product-brand text-sm font-semibold">{product}</span>
-        </div>
-        <aside ref={timerNavigation} id="timer-navigation" aria-label="CubeLap navigation" aria-hidden={!navigationOpen || navigationHidden} inert={!navigationOpen || navigationHidden} className="timer-navigation" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
-          <SidebarBody onNavigate={() => { if (window.matchMedia?.('(max-width: 767px)').matches) closeNavigation() }} />
-        </aside>
+    <NavigationDrawerContext.Provider value={{ open: navigationOpen, openDrawer: () => { if (!isTimer) setNavigationOpen(true) } }}>
+      <div className={isTimer ? 'timer-shell app-shell--timer' : 'timer-shell'} data-navigation-open={navigationOpen}>
+        {isTimer ? (
+          <header hidden={focus || manualFocus} className="timer-site-nav">
+            <div className="timer-site-brand">
+              <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
+              <span>CubeLap</span>
+            </div>
+            <nav aria-label="Main navigation" className="timer-site-links" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+              <Link to="/stats"><ChartIcon /><span>Statistics</span></Link>
+              <Link to="/settings"><SettingsIcon /><span>Settings</span></Link>
+            </nav>
+          </header>
+        ) : (
+          <>
+            <div className="timer-shell-brand timer-brand-group" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
+              <button ref={navigationToggle} id="timer-navigation-toggle" type="button" className="timer-platform-brand" onClick={() => setNavigationOpen((open) => !open)} aria-label={navigationOpen ? 'CubeLap — Close navigation' : 'CubeLap — Open navigation'} aria-expanded={navigationOpen} aria-controls="timer-navigation">
+                <img src="/brand/icon-192.png" alt="" width="192" height="192" className="h-8 w-8" />
+                <svg className="timer-platform-brand-chevron" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6-6 6 6 6" /></svg>
+              </button>
+              <span className="timer-product-brand text-sm font-semibold">{product}</span>
+            </div>
+            <aside ref={timerNavigation} id="timer-navigation" aria-label="CubeLap navigation" aria-hidden={!navigationOpen} inert={!navigationOpen} className="timer-navigation" onKeyDown={onNavigationKeyDown} onKeyUp={(event) => event.stopPropagation()}>
+              <SidebarBody onNavigate={() => { if (window.matchMedia?.('(max-width: 767px)').matches) closeNavigation() }} />
+            </aside>
+          </>
+        )}
         <main className={`timer-shell-main${isTimer ? '' : ' timer-shell-main-page'}`}>{children}</main>
       </div>
     </NavigationDrawerContext.Provider>
