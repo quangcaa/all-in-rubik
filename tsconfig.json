@@ -1,12 +1,15 @@
 {
   "files": [],
   "compilerOptions": {
-    "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] },
-    "ignoreDeprecations": "6.0"
+    "paths": {
+      "@/*": ["./packages/shared/src/*"],
+      "@rubik/shared/*": ["./packages/shared/src/*"]
+    }
   },
   "references": [
-    { "path": "./tsconfig.app.json" },
+    { "path": "./apps/cubelap" },
+    { "path": "./apps/cubelore" },
+    { "path": "./packages/shared" },
     { "path": "./tsconfig.node.json" }
   ]
 }

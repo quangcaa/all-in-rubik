@@ -1,0 +1,17 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/roboto-mono'
+import './index.css'
+import App from './App.tsx'
+import { DialogHost } from '@rubik/shared/components/DialogHost'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <App />
+      <DialogHost />
+    </BrowserRouter>
+  </StrictMode>,
+)

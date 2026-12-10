@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.app.json",
+  "include": ["src", "vitest.config.ts"],
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.tmp/shared.tsbuildinfo"
+  }
+}

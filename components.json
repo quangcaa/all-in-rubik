@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/index.css",
+    "css": "packages/shared/src/index.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
@@ -13,11 +13,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "components": "@rubik/shared/components",
+    "utils": "@rubik/shared/lib/utils",
+    "ui": "@rubik/shared/components/ui",
+    "lib": "@rubik/shared/lib",
+    "hooks": "@rubik/shared/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",
