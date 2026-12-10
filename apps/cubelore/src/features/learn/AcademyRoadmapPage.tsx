@@ -46,8 +46,10 @@ export default function AcademyRoadmapPage() {
 
   return <div ref={scroller} className="page-scroll lore-scroll">
     <div className="lore-sheet lore-roadmap">
+      <nav className="sc-breadcrumb" aria-label="Vị trí">
+        <Link to="/">Trang chủ</Link><span aria-hidden>/</span><span aria-current="page">Lộ trình</span>
+      </nav>
       <header className="lore-roadmap-head">
-        <p className="lore-kicker">Sổ tay Rubik 3×3</p>
         <h1 className="lore-title">Lộ trình học giải</h1>
         <p>Chưa giải được khối? Bắt đầu với Beginner. Đã giải được? Chuyển sang CFOP và tập riêng từng giai đoạn.</p>
         <nav aria-label="Mục lục lộ trình" className="lore-inline-nav">

@@ -8,9 +8,11 @@ import type { AlgProgress } from '@rubik/shared/lib/types'
 import App from '../../../App'
 
 const progress = vi.hoisted(() => new Map<string, AlgProgress>())
+const save = vi.hoisted(() => vi.fn())
 vi.mock('../shared', async (importOriginal) => ({
   ...await importOriginal<typeof import('../shared')>(),
   useAlgProgressMap: () => progress,
+  saveAlgProgress: save,
 }))
 vi.mock('@rubik/shared/formula/FormulaPreview', () => ({ FormulaPreview: () => null }))
 
@@ -42,6 +44,7 @@ beforeEach(async () => {
   api = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'))
   vi.stubGlobal('fetch', api)
   progress.clear()
+  save.mockReset()
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -54,7 +57,7 @@ it('opens the catalog from the home URL and browses all three sets offline', asy
   await mount('/')
   expect(host.querySelector('output')?.textContent).toBe('/')
   expect(api).not.toHaveBeenCalled()
-  await click(link('/a/3x3/f2l', host.querySelector('.lore-entry-grid')!))
+  await click(link('/a/3x3/f2l', host.querySelector('.sc-tiles')!))
   expect(host.querySelector('output')?.textContent).toBe('/a/3x3/f2l')
   expect(host.querySelector('nav[aria-label="Điều hướng CubeLore"] a[aria-current="page"]')?.textContent).toBe('Tra công thức')
   expect(cards()).toHaveLength(casesOfSet('f2l').length)
@@ -100,6 +103,28 @@ it('opens an uppercase API-only deep link as a dedicated case and keeps quick pr
   expect(card.querySelector('.formula-track')?.textContent).toBe('F2')
   await click(button('Thu gọn', card))
   expect(card.querySelector('.formula-stage')).toBeNull()
+})
+
+it('marks cases learned or bookmarked from the list and shows STM/ETM for the active formula', async () => {
+  const [first, second] = casesOfSet('pll')
+  progress.set(second.id, { caseId: second.id, chosenAlg: 0, status: 'learned', bookmarked: true })
+  await mount('/a/3x3/pll')
+  const mark = (kind: string, card: HTMLElement) => card.querySelector<HTMLButtonElement>(`.catalog-mark[data-kind="${kind}"]`)!
+  expect(mark('learned', cards()[0]).getAttribute('aria-pressed')).toBe('false')
+  expect(mark('learned', cards()[1]).getAttribute('aria-pressed')).toBe('true')
+  expect(mark('bookmark', cards()[1]).getAttribute('aria-pressed')).toBe('true')
+  await click(mark('learned', cards()[0]))
+  expect(save).toHaveBeenLastCalledWith(first.id, { status: 'learned' })
+  await click(mark('bookmark', cards()[0]))
+  expect(save).toHaveBeenLastCalledWith(first.id, { bookmarked: true })
+  await click(mark('learned', cards()[1]))
+  expect(save).toHaveBeenLastCalledWith(second.id, { status: 'unknown' })
+  await click(mark('bookmark', cards()[1]))
+  expect(save).toHaveBeenLastCalledWith(second.id, { bookmarked: false })
+  await click(button('Xem nhanh', cards()[0]))
+  const moves = first.algs[0].replace(/[()[\]]/g, ' ').split(/\s+/).filter(Boolean)
+  const stm = moves.filter((move) => !/^[xyz]/.test(move)).length
+  expect(cards()[0].querySelector('.catalog-movecount')?.textContent).toBe(`STM ${stm}ETM ${moves.length}`)
 })
 
 it('waits for a missing deep-linked case to settle, then offers a return to its set', async () => {

@@ -57,8 +57,11 @@ export default function SearchPage() {
 
   return <div className="page-scroll catalog-scroll lore-scroll" lang="vi">
     <div className="catalog-shell formula-page catalog-global-search">
+      <nav className="sc-breadcrumb" aria-label="Vị trí">
+        <Link to="/">Trang chủ</Link><span aria-hidden>/</span><span aria-current="page">Tìm kiếm</span>
+      </nav>
       <header className="catalog-heading">
-        <div><p className="catalog-kicker">Danh mục công thức · 3×3</p><h1>Tìm công thức</h1></div>
+        <h1>Tìm công thức</h1>
         <p className="catalog-total">{index.length} ca · F2L, OLL và PLL</p>
       </header>
       <div role="search" aria-label="Tìm công thức 3×3">

@@ -36,6 +36,8 @@ export interface AlgProgress {
   chosenAlg: number
   /** Công thức tự nhập (ưu tiên hơn chosenAlg nếu có) */
   customAlg?: string
+  /** Ca được đánh dấu sao trong danh mục */
+  bookmarked?: boolean
 }
 
 export interface TrainerResult {

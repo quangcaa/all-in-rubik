@@ -15,7 +15,10 @@ export default function StatsPage() {
   const count = visible.reduce((total, { summary }) => total + summary.count, 0)
 
   return <div className="page-scroll lore-scroll"><div className="lore-sheet practice-sheet">
-    <header className="practice-head"><div><p className="lore-kicker">CFOP · 3×3</p><h1 className="lore-title">Thống kê luyện tập</h1></div>
+    <nav className="sc-breadcrumb" aria-label="Vị trí">
+      <Link to="/">Trang chủ</Link><span aria-hidden>/</span><Link to="/t">Luyện tập</Link><span aria-hidden>/</span><span aria-current="page">Thống kê</span>
+    </nav>
+    <header className="practice-head"><h1 className="lore-title">Thống kê luyện tập</h1>
       <Link className="lore-action lore-primary" to="/t">Luyện công thức →</Link></header>
     <p className="practice-rule">{practiceRule}</p>
     {error ? <p role="alert">Không đọc được lượt luyện đã lưu trên thiết bị này.</p> : !attempts ? <p role="status">Đang tải lượt luyện…</p> :

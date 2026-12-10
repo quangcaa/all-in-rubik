@@ -30,8 +30,11 @@ export default function PllRecognitionPage() {
   }, [])
 
   return <div className="page-scroll lore-scroll"><div className="lore-sheet practice-sheet">
+    <nav className="sc-breadcrumb" aria-label="Vị trí">
+      <Link to="/">Trang chủ</Link><span aria-hidden>/</span><Link to="/t">Luyện tập</Link><span aria-hidden>/</span><span aria-current="page">Nhận diện PLL</span>
+    </nav>
     <header className="practice-head">
-      <div><p className="lore-kicker">CFOP · 3×3</p><h1 className="lore-title">Nhận diện PLL hai mặt</h1></div>
+      <h1 className="lore-title">Nhận diện PLL hai mặt</h1>
       <nav className="lore-inline-nav" aria-label="Luyện tập và tra cứu">
         <Link to="/t">Luyện công thức</Link><Link to="/a/3x3/pll">Danh mục PLL</Link>
       </nav>
@@ -44,12 +47,35 @@ export default function PllRecognitionPage() {
 
 type Result = 'correct' | 'incorrect' | 'revealed'
 
+const opposite: Record<string, string> = { lục: 'lam', lam: 'lục', đỏ: 'cam', cam: 'đỏ' }
+
+function sideHint([left, middle, right]: TwoSideView[number]) {
+  if (left === middle && middle === right) return 'khối 3 ô'
+  if (left === right) return 'đèn pha'
+  if (left === middle || middle === right) return 'khối 2 ô'
+  if (opposite[left] === right) return 'hai góc màu đối'
+  return 'không có khối'
+}
+
+function Elapsed({ since, until }: { since: number; until?: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (until) return
+    const timer = window.setInterval(() => setNow(Date.now()), 100)
+    return () => window.clearInterval(timer)
+  }, [until])
+  return <p className="pll-recognition-timer" aria-live="off">{(((until ?? now) - since) / 1000).toFixed(2)} s</p>
+}
+
 function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
   const [picked, setPicked] = useState(() => new Set(cases.map(({ id }) => id)))
   const [round, setRound] = useState(() => nextRecognitionRound(cases))
   const [{ result, counts }, setFeedback] = useState({
     result: undefined as Result | undefined, counts: { correct: 0, incorrect: 0, revealed: 0 },
   })
+  const [showHints, setShowHints] = useState(false)
+  const [showTimer, setShowTimer] = useState(false)
+  const [timing, setTiming] = useState<{ since: number; until?: number; times: number[] }>(() => ({ since: Date.now(), times: [] }))
   const question = useRef<HTMLHeadingElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const pool = cases.filter(({ id }) => picked.has(id))
@@ -59,11 +85,15 @@ function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
     if (round && selection.has(round.item.id)) return
     setRound(nextRecognitionRound(cases.filter(({ id }) => selection.has(id))))
     setFeedback((current) => ({ ...current, result: undefined }))
+    setTiming((current) => ({ times: current.times, since: Date.now() }))
   }
 
   function finish(answer?: string) {
-    if (!round) return
+    if (!round || result) return
     const outcome = !answer ? 'revealed' : answer === round.item.id ? 'correct' : 'incorrect'
+    const until = Date.now()
+    setTiming((current) => current.until ? current
+      : { ...current, until, times: outcome === 'correct' ? [...current.times, until - current.since] : current.times })
     setFeedback((current) => current.result ? current : ({
       result: outcome, counts: { ...current.counts, [outcome]: current.counts[outcome] + 1 },
     }))
@@ -75,7 +105,9 @@ function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
     <section className="practice-panel practice-round" aria-labelledby="pll-question">
       <h2 id="pll-question" ref={question} tabIndex={-1}>{round ? 'Đây là ca PLL nào?' : 'Chưa có ca được chọn'}</h2>
       {round ? <>
+        {showTimer && <Elapsed since={timing.since} until={result ? timing.until : undefined} />}
         <TwoSideDiagram view={round.view} />
+        {showHints && <p className="pll-recognition-hint">Gợi ý: mặt trái {sideHint(round.view[0])}, mặt phải {sideHint(round.view[1])}.</p>}
         <fieldset className="pll-recognition-answers practice-sets" disabled={!!result}>
           <legend className="sr-only">Chọn đáp án</legend>
           {pool.map(({ id, name }) => <button key={id} type="button" onClick={() => finish(id)}>{name}</button>)}
@@ -86,6 +118,7 @@ function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
           <button type="button" className="lore-action" disabled={!result} ref={nextButton} onClick={() => {
             setRound(nextRecognitionRound(pool, round))
             setFeedback((current) => ({ ...current, result: undefined }))
+            setTiming((current) => ({ times: current.times, since: Date.now() }))
             question.current?.focus()
           }}>Ca tiếp theo →</button>
         </div>
@@ -95,6 +128,9 @@ function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
         <div><dt>Sai</dt><dd>{counts.incorrect}</dd></div>
         <div><dt>Đã mở đáp án</dt><dd>{counts.revealed}</dd></div>
       </dl>
+      {showTimer && timing.times.length > 0 && <p className="pll-recognition-average">
+        Trung bình khi đúng: {(timing.times.reduce((sum, time) => sum + time, 0) / timing.times.length / 1000).toFixed(2)} s
+      </p>}
     </section>
     <aside className="practice-panel practice-picker" aria-labelledby="pll-pick-title">
       <h2 id="pll-pick-title">Chọn ca luyện</h2>
@@ -112,6 +148,11 @@ function RecognitionWorkspace({ cases }: { cases: RecognitionCase[] }) {
             updateSelection(selection)
           }} />{name}
         </label>)}</div>
+      </fieldset>
+      <fieldset className="pll-recognition-toggles">
+        <legend>Tùy chọn</legend>
+        <label><input type="checkbox" role="switch" checked={showHints} onChange={(event) => setShowHints(event.target.checked)} />Hiện gợi ý</label>
+        <label><input type="checkbox" role="switch" checked={showTimer} onChange={(event) => setShowTimer(event.target.checked)} />Hiện thời gian</label>
       </fieldset>
     </aside>
   </div>

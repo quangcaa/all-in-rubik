@@ -80,6 +80,25 @@ it('supports none, individual and all cases, and changes the visible view even w
   expect(host.querySelectorAll('input:checked')).toHaveLength(21)
 })
 
+it('toggles hints and a recognition timer that stops on answer', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  await mount('/t/pllrecog')
+  await vi.waitFor(() => expect(image()).toBeTruthy())
+  expect(host.querySelector('.sc-breadcrumb [aria-current="page"]')?.textContent).toBe('Nhận diện PLL')
+  expect(host.querySelector('.lore-kicker')).toBeNull()
+  const toggle = (name: string) => [...host.querySelectorAll<HTMLInputElement>('input[role="switch"]')].find((item) => item.parentElement?.textContent === name)!
+  expect(host.querySelector('.pll-recognition-hint, .pll-recognition-timer')).toBeNull()
+  await click(toggle('Hiện gợi ý'))
+  expect(host.querySelector('.pll-recognition-hint')?.textContent).toMatch(/^Gợi ý: mặt trái .+, mặt phải .+\.$/)
+  await click(toggle('Hiện thời gian'))
+  expect(host.querySelector('.pll-recognition-timer')?.textContent).toMatch(/^\d+\.\d{2} s$/)
+  await click(button('PLL H'))
+  const stopped = host.querySelector('.pll-recognition-timer')?.textContent
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 150)))
+  expect(host.querySelector('.pll-recognition-timer')?.textContent).toBe(stopped)
+  expect(host.querySelector('.pll-recognition-average')?.textContent).toMatch(/^Trung bình khi đúng: \d+\.\d{2} s$/)
+})
+
 it('links from the PLL catalog while keeping its algorithm practice link', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
   await mount('/a/3x3/pll')

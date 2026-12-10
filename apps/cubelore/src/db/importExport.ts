@@ -28,15 +28,16 @@ function validateFormulaProgress(raw: unknown): AlgProgress[] {
   const ids = new Set<string>()
   return raw.map((row: unknown) => {
     if (!isRecord(row)) throw new Error('Bản ghi tiến độ công thức không hợp lệ.')
-    const { caseId, status, chosenAlg, customAlg } = row
+    const { caseId, status, chosenAlg, customAlg, bookmarked } = row
     if (typeof caseId !== 'string' || !caseId.trim() || ids.has(caseId)
       || (status !== 'unknown' && status !== 'learning' && status !== 'learned')
       || typeof chosenAlg !== 'number' || !Number.isSafeInteger(chosenAlg) || chosenAlg < 0
-      || (customAlg !== undefined && typeof customAlg !== 'string')) {
+      || (customAlg !== undefined && typeof customAlg !== 'string')
+      || (bookmarked !== undefined && typeof bookmarked !== 'boolean')) {
       throw new Error('Bản ghi tiến độ công thức không hợp lệ.')
     }
     ids.add(caseId)
-    return { caseId, status, chosenAlg, ...(customAlg === undefined ? {} : { customAlg }) }
+    return { caseId, status, chosenAlg, ...(customAlg === undefined ? {} : { customAlg }), ...(bookmarked ? { bookmarked } : {}) }
   })
 }
 

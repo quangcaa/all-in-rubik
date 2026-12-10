@@ -1,14 +1,15 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Filter, Layers, Palette, Printer, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Filter, GraduationCap, Layers, Palette, Printer, Search, Star } from 'lucide-react'
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 import { Alg } from 'cubing/alg'
 import { ALG_SETS, casesOfSet, getCase, groupsOfSet, isAlgSetId, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
 import { FormulaDiagram, type FormulaColorMap } from '@rubik/shared/formula/FormulaDiagram'
+import { moveCount } from '@rubik/shared/formula/moveCount'
 import type { AlgProgress, AlgSetId } from '@rubik/shared/lib/types'
 import { trainerHref } from '../../trainer/practice'
 import { FormulaStage } from '../FormulaStage'
 import { catalogHref } from '../learnNavigation'
-import { AlgText, FORMULA_STATUS_LABEL, useAlgProgressMap } from '../shared'
+import { AlgText, FORMULA_STATUS_LABEL, saveAlgProgress, useAlgProgressMap } from '../shared'
 import '../learn.css'
 import './catalog.css'
 
@@ -106,36 +107,48 @@ const CatalogCase = memo(function CatalogCase({ entry, group, colorMap, saved, p
     </li>
   )
 
+  const learned = saved?.status === 'learned'
+  const count = previewAlg ? moveCount(previewAlg) : undefined
+
   return (
     <article className="catalog-case" id={`catalog-case-${id}`} aria-labelledby={`catalog-name-${id}`}>
-      <div className="catalog-case-thumb">
-        <FormulaDiagram alg={algs[0]} stickering={stickering} lastLayer={set !== 'f2l'} colorMap={colorMap} label={`Nhận diện ${name}`} />
+      <div className="catalog-case-top">
+        <div className="catalog-case-thumb">
+          <FormulaDiagram alg={algs[0]} stickering={stickering} lastLayer={set !== 'f2l'} colorMap={colorMap} label={`Nhận diện ${name}`} />
+        </div>
+        <div className="catalog-case-title">
+          <h3 id={`catalog-name-${id}`}><Link to={catalogHref(set, id)}>{name}</Link></h3>
+          <p className="catalog-breadcrumb">3×3 <span aria-hidden>–</span> <Link to={catalogHref(set)}>{set.toUpperCase()}</Link> <span aria-hidden>–</span> <span lang="en">{group}</span></p>
+        </div>
+        <p className="catalog-setup"><span>Thiết lập:</span> {setup ? <AlgText alg={setup} /> : <span>Chưa có</span>}</p>
+        <div className="catalog-marks">
+          <button type="button" className="catalog-mark" data-kind="learned" aria-pressed={learned} aria-label={`Đã thuộc ${name}`} title={learned ? 'Đã thuộc' : 'Đánh dấu đã thuộc'}
+            onClick={() => void saveAlgProgress(id, { status: learned ? 'unknown' : 'learned' })}><GraduationCap aria-hidden /></button>
+          <button type="button" className="catalog-mark" data-kind="bookmark" aria-pressed={!!saved?.bookmarked} aria-label={`Đánh dấu ${name}`} title={saved?.bookmarked ? 'Bỏ đánh dấu' : 'Đánh dấu'}
+            onClick={() => void saveAlgProgress(id, { bookmarked: !saved?.bookmarked })}><Star aria-hidden /></button>
+        </div>
       </div>
-      <div className="catalog-case-body">
-        <p className="catalog-breadcrumb"><Link to={catalogHref(set)}>{set.toUpperCase()}</Link><span aria-hidden> / </span><span lang="en">{group}</span></p>
-        <h3 id={`catalog-name-${id}`}><Link to={catalogHref(set, id)}>{name}</Link></h3>
-        <p className="catalog-setup"><span>Thiết lập</span> {setup ? <AlgText alg={setup} /> : <span>Chưa có</span>}</p>
-        <div className="catalog-standard"><span>Công thức chuẩn</span><AlgText alg={algs[0]} className="formula-sequence" /></div>
-        {(custom || (preferred && preferred !== algs[0])) && <p className="catalog-saved">{custom ? 'Công thức riêng' : 'Đang ưu tiên'}: <AlgText alg={custom || preferred!} /></p>}
-        {saved?.status && saved.status !== 'unknown' && <p className="catalog-status">{FORMULA_STATUS_LABEL[saved.status]}</p>}
-        {initialVariants.length > 0 && <ul className="catalog-variants" aria-label={`Biến thể của ${name}`}>{initialVariants.map((alg, i) => variant(alg, i + 1))}{showAll && extraVariants.map((alg, i) => variant(alg, i + 1 + maxPreviewVariants))}</ul>}
-        <div className="catalog-case-actions">
-          <Link to={catalogHref(set, id)}>Mở trang ca <ArrowRight aria-hidden="true" /></Link>
-          {legacy?.set === set && <Link to={trainerHref(set, id)}>Luyện {name}</Link>}
-          <button type="button" aria-expanded={!!previewAlg} aria-controls={detailsId} onClick={() => onPreview(previewAlg ? null : { caseId: id, index: 0 })}>
-            <ChevronDown aria-hidden /> {previewAlg ? 'Thu gọn' : 'Xem nhanh'}
-          </button>
-          {extraVariants.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Ẩn bớt công thức' : `Thêm công thức (${extraVariants.length})`}</button>}
-          {legacy?.set === set && <Link to={`/learn/${set}/${encodeURIComponent(id)}`}>Học & lưu tiến độ</Link>}
-        </div>
-        <div id={detailsId} hidden={!previewAlg} className="catalog-details">
-          {previewAlg && <>
-            {entry.description && <p>{entry.description}</p>}
-            {entry.recognition && <p>{entry.recognition}</p>}
-            {previewIndex !== 0 && <button className="catalog-play-standard" type="button" onClick={() => onPreview({ caseId: id, index: 0 })}>Xem công thức chuẩn</button>}
-            <FormulaStage alg={previewAlg} stickering={stickering} lastLayer={set !== 'f2l'} colorMap={colorMap} label={`${name} · ${previewIndex === 0 ? 'Công thức chuẩn' : `Biến thể ${previewIndex}`}`} />
-          </>}
-        </div>
+      <div className="catalog-standard"><span>Công thức chuẩn</span><AlgText alg={algs[0]} className="formula-sequence" /></div>
+      {(custom || (preferred && preferred !== algs[0])) && <p className="catalog-saved">{custom ? 'Công thức riêng' : 'Đang ưu tiên'}: <AlgText alg={custom || preferred!} /></p>}
+      {saved?.status === 'learning' && <p className="catalog-status">{FORMULA_STATUS_LABEL[saved.status]}</p>}
+      {initialVariants.length > 0 && <ul className="catalog-variants" aria-label={`Biến thể của ${name}`}>{initialVariants.map((alg, i) => variant(alg, i + 1))}{showAll && extraVariants.map((alg, i) => variant(alg, i + 1 + maxPreviewVariants))}</ul>}
+      <div className="catalog-case-actions">
+        {extraVariants.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Ẩn bớt công thức' : `Thêm công thức (${extraVariants.length})`}</button>}
+        {legacy?.set === set && <Link to={trainerHref(set, id)}>Luyện {name}</Link>}
+        {legacy?.set === set && <Link to={`/learn/${set}/${encodeURIComponent(id)}`}>Học & lưu tiến độ</Link>}
+        <button type="button" className="catalog-expand" aria-expanded={!!previewAlg} aria-controls={detailsId} onClick={() => onPreview(previewAlg ? null : { caseId: id, index: 0 })}>
+          {previewAlg ? 'Thu gọn' : 'Xem nhanh'}<ChevronDown aria-hidden />
+        </button>
+      </div>
+      <div id={detailsId} hidden={!previewAlg} className="catalog-details">
+        {previewAlg && <>
+          {count && <p className="catalog-movecount"><span>STM {count.stm}</span><span>ETM {count.etm}</span></p>}
+          {entry.description && <p>{entry.description}</p>}
+          {entry.recognition && <p>{entry.recognition}</p>}
+          {previewIndex !== 0 && <button className="catalog-play-standard" type="button" onClick={() => onPreview({ caseId: id, index: 0 })}>Xem công thức chuẩn</button>}
+          <FormulaStage alg={previewAlg} stickering={stickering} lastLayer={set !== 'f2l'} colorMap={colorMap} label={`${name} · ${previewIndex === 0 ? 'Công thức chuẩn' : `Biến thể ${previewIndex}`}`} />
+          <Link className="catalog-open" to={catalogHref(set, id)}>Mở trang ca <ArrowRight aria-hidden="true" /></Link>
+        </>}
       </div>
     </article>
   )
@@ -177,14 +190,20 @@ function CatalogCaseView({ entry, cases, cross, setCross }: CrossProps & { entry
   const previous = cases[position - 1]
   const next = cases[position + 1]
   const active = Math.min(choice, algs.length - 1)
+  const learned = progress?.status === 'learned'
+  const count = moveCount(algs[active])
 
   return <div className="page-scroll catalog-scroll" data-cross={cross}>
     <div className="lore-sheet lore-case-detail">
-      <nav className="lore-case-nav" aria-label="Quay về bộ công thức">
-        <Link className="lore-action" to={catalogHref(set)}><ArrowLeft aria-hidden="true" /> Về danh mục {set.toUpperCase()}</Link>
+      <nav className="sc-breadcrumb" aria-label="Vị trí">
+        <Link to="/">Trang chủ</Link><span aria-hidden>/</span><Link to="/a/3x3">3×3</Link><span aria-hidden>/</span><Link to={catalogHref(set)}>{set.toUpperCase()}</Link><span aria-hidden>/</span><span aria-current="page">{name}</span>
       </nav>
       <header className="lore-case-head">
-        <div><p className="lore-kicker">{set.toUpperCase()} <span aria-hidden="true">/</span> <span lang="en">{group}</span></p><h1 className="lore-title">{name}</h1></div>
+        <div><h1 className="lore-title">{name}</h1><p className="catalog-breadcrumb">3×3 – {set.toUpperCase()} – <span lang="en">{group}</span></p></div>
+        <div className="catalog-marks">
+          <button type="button" className="catalog-mark" data-kind="learned" aria-pressed={learned} aria-label={`Đã thuộc ${name}`} onClick={() => void saveAlgProgress(id, { status: learned ? 'unknown' : 'learned' })}><GraduationCap aria-hidden /></button>
+          <button type="button" className="catalog-mark" data-kind="bookmark" aria-pressed={!!progress?.bookmarked} aria-label={`Đánh dấu ${name}`} onClick={() => void saveAlgProgress(id, { bookmarked: !progress?.bookmarked })}><Star aria-hidden /></button>
+        </div>
         {hasLegacy && <div className="lore-inline-nav">
           <Link to={`/learn/${set}/${encodeURIComponent(id)}`}>Học &amp; lưu tiến độ</Link>
           <Link className="lore-primary" to={trainerHref(set, id)}>Luyện {name} <ArrowRight className="size-4" aria-hidden="true" /></Link>
@@ -193,12 +212,13 @@ function CatalogCaseView({ entry, cases, cross, setCross }: CrossProps & { entry
       <div className="lore-case-layout">
         <section className="lore-case-player" aria-labelledby="case-player-title">
           <h2 id="case-player-title">Trình phát công thức</h2>
+          <p className="catalog-movecount"><span>STM {count.stm}</span><span>ETM {count.etm}</span></p>
           <FormulaStage alg={algs[active]} stickering={stickering} lastLayer={set !== 'f2l'} colorMap={crossColorMaps[cross]} label={`${name} · ${active === 0 ? 'Công thức chuẩn' : `Biến thể ${active}`}`} />
         </section>
         <section className="lore-case-formulas" aria-labelledby="case-formulas-title">
           <h2 id="case-formulas-title">Chọn công thức</h2>
           {(custom || (preferred && preferred !== algs[0])) && <p className="catalog-saved">{custom ? 'Công thức riêng' : 'Đang ưu tiên'}: <AlgText alg={custom || preferred!} /></p>}
-          {progress?.status && progress.status !== 'unknown' && <p className="catalog-status">{FORMULA_STATUS_LABEL[progress.status]}</p>}
+          {progress?.status === 'learning' && <p className="catalog-status">{FORMULA_STATUS_LABEL[progress.status]}</p>}
           <ul className="lore-formula-list">{algs.map((alg, index) => <li key={index}>
             <button className="catalog-variant lore-formula-choice" type="button" aria-pressed={active === index} onClick={() => setChoice(index)}>
               <span>{index === 0 ? 'Công thức chuẩn' : `Biến thể ${index}`}</span><AlgText alg={alg} className="formula-sequence" />
@@ -270,15 +290,18 @@ function CatalogList({ set, cases, cross, setCross, group, setGroup, query, setQ
   return (
     <div className="page-scroll catalog-scroll" lang="vi" data-cross={cross}>
       <div className="catalog-shell formula-page">
-        <div className="catalog-search" role="search"><Search aria-hidden /><input type="search" ref={search} aria-label="Tìm trong danh mục" placeholder="Tìm ca, nhóm hoặc công thức…" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+        <nav className="sc-breadcrumb" aria-label="Vị trí">
+          <Link to="/">Trang chủ</Link><span aria-hidden>/</span><Link to="/a/3x3">3×3</Link><span aria-hidden>/</span><span aria-current="page">{set.toUpperCase()}</span>
+        </nav>
+        <header className="catalog-heading"><h1>{set.toUpperCase()} <span>{note.title}</span></h1><p className="catalog-total">{cases.length} trường hợp <span>·</span> Đã thuộc {learned}</p></header>
         <nav className="catalog-tabs" aria-label="Bộ công thức 3×3">
           {ALG_SETS.map((item) => <NavLink key={item.id} to={catalogHref(item.id)}>{item.shortName}</NavLink>)}
           <Link to="/learn/beginner">Cơ bản</Link>
         </nav>
-        <header className="catalog-heading"><div><p className="catalog-kicker">Danh mục công thức · 3×3</p><h1>{set.toUpperCase()} <span>{note.title}</span></h1></div><p className="catalog-total">{cases.length} trường hợp <span>·</span> Đã thuộc {learned}</p></header>
-        <Link className="lore-action" to={trainerHref(set)}>Luyện bộ {set.toUpperCase()} <ArrowRight aria-hidden="true" /></Link>
-        {set === 'pll' && <Link className="lore-action" to="/t/pllrecog">Nhận diện PLL hai mặt <ArrowRight aria-hidden="true" /></Link>}
+        <div className="catalog-search" role="search"><Search aria-hidden /><input type="search" ref={search} aria-label="Tìm trong danh mục" placeholder="Tìm ca, nhóm hoặc công thức…" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
         <div className="catalog-toolbar" role="group" aria-label="Công cụ danh mục">
+          <Link className="lore-action lore-primary" to={trainerHref(set)}>Luyện bộ {set.toUpperCase()} <ArrowRight aria-hidden="true" /></Link>
+          {set === 'pll' && <Link className="lore-action" to="/t/pllrecog">Nhận diện PLL hai mặt</Link>}
           <button type="button" onClick={() => window.print()}><Printer aria-hidden />In</button>
           <button type="button" aria-expanded={tool === 'color'} aria-controls="catalog-tool-color" onClick={() => toggleTool('color')}><Palette aria-hidden />Màu cross</button>
           <button type="button" aria-expanded={tool === 'related'} aria-controls="catalog-tool-related" onClick={() => toggleTool('related')}><Layers aria-hidden />Bộ liên quan</button>
@@ -305,7 +328,6 @@ function CatalogList({ set, cases, cross, setCross, group, setGroup, query, setQ
         </div>
         <div className="catalog-layout">
           <aside className="catalog-about" aria-labelledby="catalog-about-title">
-            <p className="catalog-kicker"><BookOpen aria-hidden /> Nhận diện</p>
             <h2 id="catalog-about-title">Về {set.toUpperCase()}</h2>
             <p>{note.description}</p><p>{note.tip}</p>
             <Link to={`/learn/${set}`}>Mở thư viện luyện tập →</Link>

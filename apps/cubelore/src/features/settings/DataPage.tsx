@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { liveQuery } from 'dexie'
+import { Link } from 'react-router-dom'
 import { db } from '../../db/db'
 import { exportProgress, importProgress } from '../../db/importExport'
 
@@ -67,8 +68,10 @@ export default function DataPage() {
   }
 
   return <div className="page-scroll lore-scroll"><div className="lore-sheet lore-data">
+    <nav className="sc-breadcrumb" aria-label="Vị trí">
+      <Link to="/">Trang chủ</Link><span aria-hidden>/</span><span aria-current="page">Dữ liệu</span>
+    </nav>
     <header className="lore-data-head">
-      <p className="lore-kicker">Tiến độ cá nhân</p>
       <h1 className="lore-title">Dữ liệu</h1>
     </header>
     <section className="lore-data-panel" aria-labelledby="local-heading">

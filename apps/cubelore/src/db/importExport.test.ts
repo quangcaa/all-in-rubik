@@ -63,6 +63,13 @@ describe('CubeLore progress backups', () => {
     })
   })
 
+  it('round-trips bookmarks and drops false bookmark flags', async () => {
+    const starred: AlgProgress = { caseId: 'pll-jb', status: 'unknown', chosenAlg: 0, bookmarked: true }
+    const plain = { caseId: 'pll-t', status: 'learning', chosenAlg: 0, bookmarked: false }
+    await importProgress(JSON.stringify({ ...backup, algProgress: [starred, plain] }))
+    expect(await db.algProgress.toArray()).toEqual([starred, { caseId: 'pll-t', status: 'learning', chosenAlg: 0 }])
+  })
+
   it('rolls back writes to other tables when an assessment cannot be saved', async () => {
     const rejectAssessment = (): never => { throw new Error('write failed') }
     db.academyAssessments.hook('creating', rejectAssessment)
@@ -86,6 +93,7 @@ describe('CubeLore progress backups', () => {
     ['negative chosen index', () => JSON.stringify({ ...backup, algProgress: [{ ...formula, chosenAlg: -1 }] })],
     ['fractional chosen index', () => JSON.stringify({ ...backup, algProgress: [{ ...formula, chosenAlg: 1.5 }] })],
     ['non-string custom formula', () => JSON.stringify({ ...backup, algProgress: [{ ...formula, customAlg: [] }] })],
+    ['non-boolean bookmark', () => JSON.stringify({ ...backup, algProgress: [{ ...formula, bookmarked: 'yes' }] })],
     ['duplicate formula key', () => JSON.stringify({ ...backup, algProgress: [formula, formula] })],
     ['invalid Academy progress', () => JSON.stringify({ ...backup, academyProgress: [{ ...lesson, updatedAt: -1 }] })],
     ['invalid practice table', () => JSON.stringify({ ...backup, practiceAttempts: null })],

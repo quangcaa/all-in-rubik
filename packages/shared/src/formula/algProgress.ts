@@ -18,6 +18,7 @@ export function createAlgProgress(db: Dexie & { algProgress: EntityTable<AlgProg
         status: existing?.status ?? 'unknown',
         chosenAlg: existing?.chosenAlg ?? 0,
         customAlg: existing?.customAlg,
+        bookmarked: existing?.bookmarked,
         ...patch,
       })
     })

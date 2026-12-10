@@ -91,10 +91,10 @@ it('keeps the start page at / and opens the learning roadmap through the primary
   await mount('/')
   expect(url()).toBe('/')
   expect(host.querySelector('.cubelore-brand')?.getAttribute('aria-current')).toBe('page')
-  expect(host.querySelector('main h1')?.textContent).toMatch(/Từ lần giải đầu.*đến CFOP/)
-  const actions = host.querySelector('.lore-entry-grid')!
-  expect(actions.querySelector('[href="/a/3x3/f2l"]')?.textContent).toContain('Mở danh mục')
-  const roadmap = actions.querySelector<HTMLElement>('[href="/learn/roadmap"]')!
+  expect(host.querySelector('main h1')?.textContent).toBe('CubeLore')
+  const [sets, tools] = host.querySelectorAll('.sc-tiles')
+  expect(sets.querySelector('[href="/a/3x3/f2l"]')?.textContent).toContain('F2L')
+  const roadmap = tools.querySelector<HTMLElement>('[href="/learn/roadmap"]')!
   roadmap.focus()
   await click(roadmap)
   expect(url()).toBe('/learn/roadmap')
@@ -104,7 +104,7 @@ it('keeps the start page at / and opens the learning roadmap through the primary
   expect(host.querySelector('header nav a[aria-current="page"]')?.textContent).toBe('Học giải')
   await history('Back')
   expect(url()).toBe('/')
-  expect(document.title).toMatch(/Từ lần giải đầu đến CFOP\. \| CubeLore/)
+  expect(document.title).toBe('CubeLore')
   expect(document.activeElement).toBe(host.querySelector('main h1'))
 })
 

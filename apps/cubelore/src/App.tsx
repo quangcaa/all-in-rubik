@@ -1,9 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@rubik/shared/components/ui/button'
-import { formulaRedirect, FORMULA_LANDING, CATALOG_LANDING } from './features/learn/learnNavigation'
-import { ArrowDownRight, ArrowRight } from 'lucide-react'
+import { ALG_SETS, casesOfSet, stickeringOfSet } from '@rubik/shared/data/algs'
+import { FormulaDiagram } from '@rubik/shared/formula/FormulaDiagram'
+import { formulaRedirect, FORMULA_LANDING, CATALOG_LANDING, catalogHref } from './features/learn/learnNavigation'
+import { BookOpen, Eye, Menu, Moon, Search, Sun, Timer, X } from 'lucide-react'
 import { lessonById } from './features/learn/curriculum'
+import { useAlgProgressMap } from './features/learn/shared'
 import type { Theme } from './features/settings/SettingsPage'
 
 const BeginnerPage = lazy(() => import('./features/learn/beginner/BeginnerPage'))
@@ -44,33 +47,68 @@ function LearnLessonRoute() {
   return lessonById(lessonId) && !legacyCross ? <LessonPage /> : <LearnRedirect />
 }
 
+/** Set tiles with learned/total counters, shared by the home page and /a/3x3. */
+function SetTiles() {
+  const progress = useAlgProgressMap()
+  return <ul className="sc-tiles" aria-label="Bộ công thức 3×3">
+    {ALG_SETS.map((set) => {
+      const cases = casesOfSet(set.id)
+      const learned = cases.filter((entry) => progress.get(entry.id)?.status === 'learned').length
+      return <li key={set.id}>
+        <Link className="sc-tile" to={catalogHref(set.id)}>
+          <span className="sc-tile-image">
+            <FormulaDiagram alg={cases[0].algs[0]} stickering={set.id === 'f2l' ? 'LS' : stickeringOfSet(set.id)} lastLayer={set.id !== 'f2l'} label={`Minh họa ${set.shortName}`} />
+          </span>
+          <strong>{set.shortName}</strong>
+          <span className="sc-count" aria-label={`Đã thuộc ${learned} trên ${cases.length}`}>{learned}/{cases.length}</span>
+        </Link>
+      </li>
+    })}
+  </ul>
+}
+
+const tools = [
+  { to: '/t', icon: Timer, title: 'Luyện tập', note: 'Bấm giờ theo ca và bộ' },
+  { to: '/t/pllrecog', icon: Eye, title: 'Nhận diện PLL', note: 'Đoán ca từ hai mặt' },
+  { to: '/learn/roadmap', icon: BookOpen, title: 'Học giải', note: 'Từ Beginner đến CFOP' },
+] as const
+
 function StartPage() {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const q = query.trim()
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search')
+  }
   return <div className="page-scroll lore-scroll">
-    <div className="lore-sheet lore-start">
-      <header className="lore-cover">
-        <div>
-          <p className="lore-kicker">Sổ tay Rubik 3×3</p>
-          <h1 className="lore-title">Từ lần giải đầu<br className="lore-cover-break" /> đến CFOP.</h1>
-          <p>Học từng bước nếu bạn mới bắt đầu. Nếu đã biết giải, vào thẳng bộ công thức bạn cần.</p>
-        </div>
-        <div className="lore-cover-mark" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</div>
+    <div className="lore-sheet">
+      <header className="sc-home-head">
+        <h1 className="lore-title">CubeLore</h1>
+        <p>Danh mục công thức Rubik 3×3</p>
       </header>
-      <div className="lore-entry-grid">
-        <section className="lore-entry lore-entry-learn" aria-labelledby="start-learn">
-          <ArrowDownRight className="lore-entry-icon" aria-hidden="true" />
-          <h2 id="start-learn">Học giải</h2>
-          <p>Giải khối đầu tiên theo Beginner, rồi học cách ghép cặp và xử lý tầng cuối với CFOP.</p>
-          <Link className="lore-action lore-primary" to="/learn/roadmap">Xem lộ trình <ArrowRight aria-hidden="true" /></Link>
-        </section>
-        <section className="lore-entry" aria-labelledby="start-catalog">
-          <h2 id="start-catalog">Tra công thức</h2>
-          <p>Nhận diện ca, so sánh biến thể và xem lại từng nước xoay.</p>
-          <Link className="lore-action" to={CATALOG_LANDING}>Mở danh mục <ArrowRight aria-hidden="true" /></Link>
-          <nav className="lore-inline-nav" aria-label="Tra theo bộ">
-            <Link to={CATALOG_LANDING}>F2L</Link><Link to="/a/3x3/oll">OLL</Link><Link to="/a/3x3/pll">PLL</Link>
-          </nav>
-        </section>
-      </div>
+      <form className="sc-home-search" role="search" onSubmit={submit}>
+        <input type="search" aria-label="Tìm công thức" placeholder="Tìm ca hoặc chuỗi xoay…" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <button type="submit"><Search aria-hidden="true" />Tìm</button>
+      </form>
+      <h2 className="sc-section-title">3×3</h2>
+      <SetTiles />
+      <h2 className="sc-section-title">Công cụ</h2>
+      <ul className="sc-tiles" aria-label="Công cụ">
+        {tools.map(({ to, icon: Icon, title, note }) => <li key={to}>
+          <Link className="sc-tile" to={to}><span className="sc-tile-image"><Icon aria-hidden="true" /></span><strong>{title}</strong><small>{note}</small></Link>
+        </li>)}
+      </ul>
+    </div>
+  </div>
+}
+
+function PuzzlePage() {
+  return <div className="page-scroll lore-scroll">
+    <div className="lore-sheet">
+      <nav className="sc-breadcrumb" aria-label="Vị trí"><Link to="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">3×3</span></nav>
+      <h1 className="lore-title">3×3</h1>
+      <SetTiles />
     </div>
   </div>
 }
@@ -86,7 +124,8 @@ function RouteAnnouncement({ main, previousPath }: { main: RefObject<HTMLElement
       const heading = content.querySelector('h1')
       const label = heading?.innerText.trim()
       if (!heading || !label) return false
-      document.title = `${label.replace(/\s+/g, ' ')} | CubeLore`
+      const page = label.replace(/\s+/g, ' ')
+      document.title = page === 'CubeLore' ? page : `${page} | CubeLore`
       const fragment = hash && document.getElementById(hash.slice(1))
       if (previousPath.current !== pathname && (!fragment || fragment.contains(heading))) {
         heading.tabIndex = -1
@@ -106,14 +145,21 @@ function RouteAnnouncement({ main, previousPath }: { main: RefObject<HTMLElement
   return null
 }
 
+function prefersDark() {
+  return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
+}
+
 export default function App() {
   const [theme, setTheme] = useState(readTheme)
+  const [menu, setMenu] = useState<string | null>(null)
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const path = pathname.toLowerCase().replace(/\/+$/, '')
   const isCatalog = /^\/a\/3x3(?:\/|$)|^\/learn\/(?:f2l|oll|pll)(?:\/|$)/.test(path)
   const isLearning = !isCatalog && (path === '/learn' || path.startsWith('/learn/'))
+  const menuOpen = menu === pathname
+  const dark = theme === 'dark' || theme === 'system' && prefersDark()
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)')
     const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'system' && !!media?.matches)
@@ -133,17 +179,23 @@ export default function App() {
 
   return (
     <div className="cubelore-app flex h-full min-h-0 flex-col">
-      <header className="cubelore-header">
+      <header className="cubelore-header" data-open={menuOpen}>
         <div className="cubelore-header-inner">
           <Link to="/" className="cubelore-brand" aria-current={!path ? 'page' : undefined}>
             <img src="/brand/icon-192.png" alt="" width="28" height="28" />
             CubeLore
           </Link>
-          <nav aria-label="Điều hướng CubeLore">
+          <button type="button" className="cubelore-header-icon cubelore-theme-toggle" aria-label={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'} onClick={() => changeTheme(dark ? 'light' : 'dark')}>
+            {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </button>
+          <button type="button" className="cubelore-header-icon cubelore-menu-toggle" aria-expanded={menuOpen} aria-controls="cubelore-nav" aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'} onClick={() => setMenu(menuOpen ? null : pathname)}>
+            {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          </button>
+          <nav id="cubelore-nav" aria-label="Điều hướng CubeLore">
             <Link to="/learn/roadmap" aria-current={isLearning ? 'page' : undefined}>Học giải</Link>
             <Link to={CATALOG_LANDING} aria-current={isCatalog ? 'page' : undefined}>Tra công thức</Link>
             <Link to="/search" aria-current={path === '/search' ? 'page' : undefined}>Tìm kiếm</Link>
-            <Link to="/t" aria-current={path === '/t' ? 'page' : undefined}>Luyện tập</Link>
+            <Link to="/t" aria-current={path === '/t' || path === '/t/pllrecog' ? 'page' : undefined}>Luyện tập</Link>
             <Link to="/stats" aria-current={path === '/stats' ? 'page' : undefined}>Thống kê</Link>
             <Link to="/data" aria-current={path === '/data' ? 'page' : undefined}>Dữ liệu</Link>
             <Link to="/settings" aria-current={path === '/settings' ? 'page' : undefined}>Cài đặt</Link>
@@ -154,7 +206,7 @@ export default function App() {
         <Suspense fallback={<div className="flex min-h-64 items-center justify-center" role="status">Đang tải…</div>}>
           <Routes>
             <Route path="/" element={<StartPage />} />
-            <Route path="/a/3x3" element={<Navigate to={CATALOG_LANDING} replace />} />
+            <Route path="/a/3x3" element={<PuzzlePage />} />
             <Route path="/a/3x3/:set/:caseId?" element={<CatalogPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/learn" element={<LearnRedirect />} />

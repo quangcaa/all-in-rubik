@@ -35,8 +35,11 @@ export default function TrainerPage() {
   }, [])
 
   return <div className="page-scroll lore-scroll"><div className="lore-sheet practice-sheet">
+    <nav className="sc-breadcrumb" aria-label="Vị trí">
+      <Link to="/">Trang chủ</Link><span aria-hidden>/</span><span aria-current="page">Luyện tập</span>
+    </nav>
     <header className="practice-head">
-      <div><p className="lore-kicker">CFOP · 3×3</p><h1 className="lore-title">Luyện công thức</h1></div>
+      <h1 className="lore-title">Luyện công thức</h1>
       <nav className="lore-inline-nav" aria-label="Chế độ luyện và thống kê">
         <Link to="/t/pllrecog">Nhận diện PLL hai mặt →</Link>
         <Link to="/stats">Thống kê luyện tập →</Link>
@@ -238,7 +241,7 @@ function PracticeTimer({ item, auf, next, summary, setLocked }: { item: Practice
   }
 
   return <section className="practice-panel practice-round" aria-labelledby="practice-round-title">
-    <div className="practice-round-head"><div><p className="lore-kicker">Ca hiện tại</p><h2 id="practice-round-title">{entry.name}</h2></div>
+    <div className="practice-round-head"><h2 id="practice-round-title">{entry.name}</h2>
       <Link className="lore-action" to={`/a/3x3/${entry.set}/${encodeURIComponent(entry.id)}`}>Xem ca trong danh mục →</Link>
     </div>
     <div className="practice-scramble">

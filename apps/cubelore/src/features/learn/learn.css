@@ -1,4 +1,4 @@
-﻿.visual-lesson { min-width: 0; padding: clamp(16px, 3vw, 28px); }
+﻿﻿.visual-lesson { min-width: 0; padding: clamp(16px, 3vw, 28px); }
 .visual-heading p, .visual-explanation dd { color: var(--app-muted); font-size: .875rem; line-height: 1.8; }
 .visual-stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-block: 20px; }
 .visual-cube-column, .visual-explanation { min-width: 0; }
