@@ -136,10 +136,10 @@ const CatalogCase = memo(function CatalogCase({ entry, group, colorMap, saved, p
 
   return (
     <article className="catalog-case" id={`catalog-case-${id}`} aria-labelledby={`catalog-name-${id}`}>
+      <div className="catalog-case-thumb">
+        <CatalogThumbnail entry={entry} colorMap={colorMap} label={`Nhận diện ${name}`} />
+      </div>
       <div className="catalog-case-top">
-        <div className="catalog-case-thumb">
-          <CatalogThumbnail entry={entry} colorMap={colorMap} label={`Nhận diện ${name}`} />
-        </div>
         <div className="catalog-case-title">
           <h3 id={`catalog-name-${id}`}><Link to={catalogHref(puzzle, set, id)}>{name}</Link></h3>
           <p className="catalog-breadcrumb">{getPuzzle(puzzle)?.label} <span aria-hidden>–</span> <span lang="en">{group}</span></p>
@@ -281,7 +281,7 @@ function CatalogContent({ info, routeCaseId, cross, setCross }: CrossProps & { i
   const [status, setStatus] = useState('all')
   const [page, setPage] = useState(1)
   const selected = routeCaseId && cases.find((entry) => entry.id.toLowerCase() === routeCaseId)
-  if (routeCaseId) return selected ? <CatalogCaseView key={selected.id} info={info} entry={selected} cases={cases} cross={cross} setCross={setCross} /> : <div className="page-scroll lore-scroll"><div className="lore-sheet lore-case-detail">
+  if (routeCaseId) return selected ? <CatalogCaseView key={selected.id} info={info} entry={selected} cases={cases} cross={cross} setCross={setCross} /> : <div className="page-scroll catalog-scroll"><div className="lore-sheet lore-case-detail">
     <Link className="lore-action" to={catalogHref(info.puzzle, info.id)}><ArrowLeft aria-hidden="true" /> Về danh mục {info.shortName}</Link>
     {settled ? <h1 className="lore-title">Không tìm thấy ca</h1> : <p role="status">Đang tải ca…</p>}
   </div></div>
@@ -303,6 +303,11 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
   const groups = groupsOfSet(set)
   const labels = new Map(groups.map((item) => [item.id, item.name]))
   const groupCounts = new Map<string, number>(groups.map((item) => [item.id, 0]))
+  const groupSamples = new Map<string, AlgCase>()
+  for (const entry of cases) {
+    if (!groupSamples.has(entry.group) && catalogVisual(entry, entry.algs[0])) groupSamples.set(entry.group, entry)
+  }
+  const colorMap = legacy ? crossColorMaps[cross] : undefined
   const q = query.trim().toLowerCase()
   const matches = cases.filter((entry) => {
     const saved = progress.get(entry.id)
@@ -337,7 +342,13 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
         <nav className="sc-breadcrumb" aria-label="Vị trí">
           <Link to="/">Trang chủ</Link><span aria-hidden>/</span><Link to={puzzleHref(puzzle)}>{puzzleLabel}</Link><span aria-hidden>/</span><span aria-current="page">{shortName}</span>
         </nav>
-        <header className="catalog-heading"><h1>{shortName}{note && <> <span>{note.title}</span></>}</h1><p className="catalog-total">{cases.length} trường hợp <span>·</span> Đã thuộc {learned}</p></header>
+        <header className="catalog-heading">
+          <div><h1 className="lore-title">{shortName}</h1>{note && <p className="catalog-subtitle">{note.title}</p>}<p className="catalog-total">{cases.length} trường hợp <span aria-hidden>·</span> Đã thuộc {learned}</p></div>
+          {legacy && <div className="catalog-set-actions">
+            {set === 'pll' && <Link className="lore-action" to="/t/pllrecog">Nhận diện PLL hai mặt</Link>}
+            <Link className="lore-action lore-primary" to={trainerHref(set)}>Luyện bộ {shortName} <ArrowRight aria-hidden="true" /></Link>
+          </div>}
+        </header>
         <nav className="catalog-tabs" aria-label={`Bộ công thức ${puzzleLabel}`}>
           {sets.length <= setMenuLimit ? setLinks(sets) : <>
             {setLinks(sets.filter((item) => item.id === set || isLegacySet(puzzle, item.id)))}
@@ -345,15 +356,15 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
           </>}
           {legacy && <Link to="/learn/beginner">Cơ bản</Link>}
         </nav>
-        <div className="catalog-search" role="search"><Search aria-hidden /><input type="search" ref={search} aria-label="Tìm trong danh mục" placeholder="Tìm ca, nhóm hoặc công thức…" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); setPreview(null) }} /></div>
-        <div className="catalog-toolbar" role="group" aria-label="Công cụ danh mục">
-          {legacy && <Link className="lore-action lore-primary" to={trainerHref(set)}>Luyện bộ {shortName} <ArrowRight aria-hidden="true" /></Link>}
-          {legacy && set === 'pll' && <Link className="lore-action" to="/t/pllrecog">Nhận diện PLL hai mặt</Link>}
-          <button type="button" onClick={() => window.print()}><Printer aria-hidden />In trang hiện tại</button>
-          {legacy && <button type="button" aria-expanded={tool === 'color'} aria-controls="catalog-tool-color" onClick={() => toggleTool('color')}><Palette aria-hidden />Màu cross</button>}
-          <button type="button" aria-expanded={tool === 'related'} aria-controls="catalog-tool-related" onClick={() => toggleTool('related')}><Layers aria-hidden />Bộ liên quan</button>
-          <button type="button" aria-expanded={tool === 'filter'} aria-controls="catalog-tool-filter" onClick={() => toggleTool('filter')}><Filter aria-hidden />Bộ lọc</button>
-          {isFiltered && <button className="catalog-clear" type="button" onClick={resetFilters}>Xóa bộ lọc</button>}
+        <div className="catalog-controls">
+          <div className="catalog-search" role="search"><Search aria-hidden /><input type="search" ref={search} aria-label="Tìm trong danh mục" placeholder="Tìm ca, nhóm hoặc công thức…" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); setPreview(null) }} /></div>
+          <div className="catalog-toolbar" role="group" aria-label="Công cụ danh mục">
+            <button type="button" aria-expanded={tool === 'filter'} aria-controls="catalog-tool-filter" onClick={() => toggleTool('filter')}><Filter aria-hidden />Bộ lọc</button>
+            {legacy && <button type="button" aria-expanded={tool === 'color'} aria-controls="catalog-tool-color" onClick={() => toggleTool('color')}><Palette aria-hidden />Màu cross</button>}
+            <button type="button" aria-expanded={tool === 'related'} aria-controls="catalog-tool-related" onClick={() => toggleTool('related')}><Layers aria-hidden />Bộ liên quan</button>
+            <button type="button" onClick={() => window.print()}><Printer aria-hidden />In trang hiện tại</button>
+            {isFiltered && <button className="catalog-clear" type="button" onClick={resetFilters}>Xóa bộ lọc</button>}
+          </div>
         </div>
         <div className="catalog-tool-panel" id="catalog-tool-color" hidden={tool !== 'color'}>
           <p className="catalog-muted">Màu mặt đáy trong hình 2D</p>
@@ -381,12 +392,6 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
           {[...groupCounts].map(([id, count]) => <option key={id} value={id}>{labels.get(id) ?? id} ({count})</option>)}
         </select></label></div>}
         <div className="catalog-layout">
-          <aside className="catalog-about" aria-labelledby="catalog-about-title">
-            <h2 id="catalog-about-title">Về {shortName}</h2>
-            <p>{note?.description || info.description || `Bộ ${shortName} dành cho ${puzzleLabel}.`}</p>
-            <p>{note?.tip || 'Chọn một ca để xem thiết lập và các công thức hiện có.'}</p>
-            {legacy && <Link to={`/learn/${set}`}>Mở thư viện luyện tập →</Link>}
-          </aside>
           <div className="catalog-list">
             <p role="status" className="catalog-list-count">{visible.length} / {cases.length} trường hợp
               {totalPages > 1 && <> · Trang {currentPage}/{totalPages} · trường hợp {pageStart + 1}–{pageEnd} trong {visible.length} kết quả</>}
@@ -396,9 +401,13 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
               const entries = visibleGroups.get(id)
               if (!entries?.length) return null
               const label = labels.get(id) ?? id
+              const sample = groupSamples.get(id)
               return <section key={id} className="catalog-section" aria-labelledby={`catalog-group-${id}`}>
-                <header><h2 id={`catalog-group-${id}`} lang="en">{label}</h2><span>{entries.length} ca</span></header>
-                {entries.map((entry) => <CatalogCase key={entry.id} entry={entry} group={label} colorMap={legacy ? crossColorMaps[cross] : undefined} saved={progress.get(entry.id)} previewIndex={preview?.caseId === entry.id ? preview.index : undefined} onPreview={setPreview} />)}
+                <header>
+                  {sample && <span className="catalog-group-thumb"><CatalogThumbnail entry={sample} colorMap={colorMap} label={`Ca mẫu: ${sample.name}`} /></span>}
+                  <h2 id={`catalog-group-${id}`} lang="en">{label}</h2><span className="catalog-group-count">{entries.length} ca</span>
+                </header>
+                {entries.map((entry) => <CatalogCase key={entry.id} entry={entry} group={label} colorMap={colorMap} saved={progress.get(entry.id)} previewIndex={preview?.caseId === entry.id ? preview.index : undefined} onPreview={setPreview} />)}
               </section>
             })}
             {totalPages > 1 && <nav className="catalog-pagination" aria-label="Trang danh mục">
@@ -407,6 +416,12 @@ function CatalogList({ info, cases, cross, setCross, group, setGroup, query, set
               <button type="button" disabled={currentPage === totalPages} onClick={() => { setPage(currentPage + 1); setPreview(null) }}>Trang sau</button>
             </nav>}
           </div>
+          <aside className="catalog-about" aria-labelledby="catalog-about-title">
+            <h2 id="catalog-about-title">Về {shortName}</h2>
+            <p>{note?.description || info.description || `Bộ ${shortName} dành cho ${puzzleLabel}.`}</p>
+            <p>{note?.tip || 'Chọn một ca để xem thiết lập và các công thức hiện có.'}</p>
+            {legacy && <Link to={`/learn/${set}`}>Mở thư viện luyện tập →</Link>}
+          </aside>
         </div>
       </div>
     </div>

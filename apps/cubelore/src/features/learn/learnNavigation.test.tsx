@@ -92,9 +92,8 @@ it('keeps the start page at / and opens the learning roadmap through the primary
   expect(url()).toBe('/')
   expect(host.querySelector('.cubelore-brand')?.getAttribute('aria-current')).toBe('page')
   expect(host.querySelector('main h1')?.textContent).toBe('CubeLore')
-  const [sets, tools] = host.querySelectorAll('.sc-tiles')
-  expect(sets.querySelector('[href="/a/3x3"]')).not.toBeNull()
-  const roadmap = tools.querySelector<HTMLElement>('[href="/learn/roadmap"]')!
+  expect(host.querySelector('.sc-puzzle-families [href="/a/3x3"]')).not.toBeNull()
+  const roadmap = host.querySelector<HTMLElement>('.sc-tools [href="/learn/roadmap"]')!
   roadmap.focus()
   await click(roadmap)
   expect(url()).toBe('/learn/roadmap')
@@ -124,7 +123,8 @@ it('replaces home categories with live search results as the user types', async 
   await type('zzzz')
   expect(host.querySelector('.sc-home-count')?.textContent).toBe('Không tìm thấy ca phù hợp.')
   await type('')
-  expect(host.querySelectorAll('.sc-tiles')).toHaveLength(2)
+  expect(host.querySelectorAll('.sc-home-family')).toHaveLength(2)
+  expect(host.querySelector('.sc-tools')).not.toBeNull()
 })
 
 it.each([

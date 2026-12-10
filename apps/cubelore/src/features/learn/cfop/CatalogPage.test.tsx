@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, useEffect, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { casesOfSet, groupsOfSet, setsOfPuzzle, type AlgCase } from '@rubik/shared/data/algs'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { casesOfSet, groupsOfSet, setsOfPuzzle, stickeringOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { getFormulaMask, getFormulaPuzzle } from '@rubik/shared/formula/formulaPattern'
 import type { AlgProgress } from '@rubik/shared/lib/types'
 import App from '../../../App'
 
@@ -15,6 +16,19 @@ vi.mock('../shared', async (importOriginal) => ({
   saveAlgProgress: save,
 }))
 vi.mock('@rubik/shared/formula/FormulaPreview', () => ({ FormulaPreview: () => null }))
+const diagrams = vi.hoisted(() => ({ real: false, fails: vi.fn<(setup?: string) => boolean>() }))
+vi.mock('@rubik/shared/formula/FormulaDiagram', async (importOriginal) => {
+  const { FormulaDiagram: RealDiagram } = await importOriginal<typeof import('@rubik/shared/formula/FormulaDiagram')>()
+  type DiagramProps = ComponentProps<typeof RealDiagram>
+  function DiagramFixture({ puzzle, setup, alg, stickering, lastLayer, label, onError }: DiagramProps) {
+    const failed = diagrams.fails(setup)
+    useEffect(() => { if (failed) onError?.() }, [failed, onError])
+    return failed ? null : <div className="formula-diagram" role="img" aria-label={label}>
+      <svg data-puzzle={puzzle} data-setup={setup} data-alg={alg} data-stickering={stickering} data-last-layer={lastLayer} />
+    </div>
+  }
+  return { FormulaDiagram: (props: DiagramProps) => diagrams.real ? <RealDiagram {...props} /> : <DiagramFixture {...props} /> }
+})
 
 function Harness() {
   const location = useLocation()
@@ -25,7 +39,7 @@ function Harness() {
 let host: HTMLDivElement
 let root: Root
 let api: ReturnType<typeof vi.fn<typeof fetch>>
-const response = (cases: AlgCase[]) => new Response(JSON.stringify({ cases }))
+const response = (cases: AlgCase[]) => Object.assign(new Response(), { json: async () => ({ cases }) })
 const mount = async (path: string) => { await act(async () => root.render(<MemoryRouter initialEntries={['/previous', path]}><Harness /></MemoryRouter>)) }
 const click = async (element: HTMLElement) => { await act(async () => element.click()) }
 const button = (text: string, parent: ParentNode = host) => [...parent.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)!
@@ -39,39 +53,52 @@ const enter = async (value: string) => {
   })
 }
 
-beforeEach(async () => {
+beforeAll(async () => { await Promise.all([import('./CatalogPage'), import('./AlgCasePage')]) })
+beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   api = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'))
   vi.stubGlobal('fetch', api)
   progress.clear()
   save.mockReset()
+  diagrams.real = false
+  diagrams.fails.mockReset()
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await import('./CatalogPage')
-  await import('./AlgCasePage')
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-it('opens the catalog from the home URL and browses all three sets offline', async () => {
+it('opens the bundled F2L catalog from home while offline', async () => {
   await mount('/')
   expect(host.querySelector('output')?.textContent).toBe('/')
   expect(api).not.toHaveBeenCalled()
   await click(link('/a/3x3', host.querySelector('.sc-tiles')!))
+  expect(host.querySelector('output')?.textContent).toBe('/a/3x3')
+  expect(api).not.toHaveBeenCalled()
   await click(link('/a/3x3/f2l', host.querySelector('.sc-set-tiles')!))
+  expect(api).toHaveBeenCalledWith('/api/v1/catalog/3x3/f2l', { signal: expect.any(AbortSignal) })
   expect(host.querySelector('output')?.textContent).toBe('/a/3x3/f2l')
   expect(host.querySelector('nav[aria-label="Điều hướng CubeLore"] a[aria-current="page"]')?.textContent).toBe('Tra công thức')
   expect(cards()).toHaveLength(casesOfSet('f2l').length)
   expect(cards()[0].querySelector('.catalog-setup code')?.textContent).toBeTruthy()
   expect(link('/t?set=f2l')?.textContent).toContain('Luyện bộ F2L')
   expect(link('/t?set=f2l&case=f2l-1', cards()[0])?.textContent).toBe('Luyện F2L 1')
-  await vi.waitFor(() => expect(cards()[0].querySelector('[role="img"]')).not.toBeNull())
+  const diagram = cards()[0].querySelector('.catalog-case-thumb [role="img"]')!
+  const groupDiagram = host.querySelector('.catalog-section header .catalog-group-thumb [role="img"]')!
+  expect(diagram.getAttribute('aria-label')).toBe('Nhận diện F2L 1')
+  expect(groupDiagram.getAttribute('aria-label')).toBe('Ca mẫu: F2L 1')
+  expect(diagram.querySelector('svg')?.getAttribute('data-alg')).toBe(casesOfSet('f2l')[0].algs[0])
+  expect(groupDiagram.querySelector('svg')?.outerHTML).toBe(diagram.querySelector('svg')?.outerHTML)
+  expect([...host.querySelector('.catalog-layout')!.children].map((column) => column.className)).toEqual(['catalog-list', 'catalog-about'])
   expect(host.querySelector('aside h2')?.textContent).toBe('Về F2L')
-  for (const set of ['oll', 'pll'] as const) {
-    await click(link(`/a/3x3/${set}`, host.querySelector('.catalog-tabs')!))
-    expect(cards()).toHaveLength(casesOfSet(set).length)
-    expect(api).toHaveBeenCalledWith(`/api/v1/catalog/3x3/${set}`, { signal: expect.any(AbortSignal) })
-  }
+})
+
+it.each([['f2l', 'oll'], ['oll', 'pll']] as const)('switches from %s to %s using the catalog tabs while offline', async (from, to) => {
+  await mount(`/a/3x3/${from}`)
+  await click(link(`/a/3x3/${to}`, host.querySelector('.catalog-tabs')!))
+  expect(host.querySelector('output')?.textContent).toBe(`/a/3x3/${to}`)
+  expect(cards()).toHaveLength(casesOfSet(to).length)
+  expect(api).toHaveBeenLastCalledWith(`/api/v1/catalog/3x3/${to}`, { signal: expect.any(AbortSignal) })
 })
 
 it('opens an uppercase API-only deep link as a dedicated case and keeps quick preview in the catalog', async () => {
@@ -108,10 +135,9 @@ it('opens an uppercase API-only deep link as a dedicated case and keeps quick pr
 
 it('lists only Square-1 sets and uses Square-1 breadcrumbs, related links and case navigation offline', async () => {
   await mount('/')
-  await click(link('/a/sq1', host.querySelector('.sc-tiles')!))
-  expect([...host.querySelectorAll('.sc-set-tiles a')].map((item) => item.getAttribute('href')))
-    .toEqual(setsOfPuzzle('sq1').map(({ id }) => `/a/sq1/${id}`))
-  expect(host.querySelector('.sc-set-tiles [role="img"]')).toBeNull()
+  await click(link('/a/sq1', host.querySelector('.sc-puzzle-families')!))
+  expect([...host.querySelectorAll('.sc-set-tiles a')].map((item) => item.getAttribute('href')).sort())
+    .toEqual(setsOfPuzzle('sq1').map(({ id }) => `/a/sq1/${id}`).sort())
   expect(api).not.toHaveBeenCalled()
   await click(link('/a/sq1/sq1cs'))
   expect(api).toHaveBeenCalledWith('/api/v1/catalog/sq1/sq1cs', { signal: expect.any(AbortSignal) })
@@ -122,7 +148,7 @@ it('lists only Square-1 sets and uses Square-1 breadcrumbs, related links and ca
   expect(link('/a/sq1', host.querySelector('.sc-breadcrumb')!)).not.toBeNull()
   expect(link('/a/sq1/sq1cs', host.querySelector('.sc-breadcrumb')!)).not.toBeNull()
   expect(host.querySelector('.formula-track')?.textContent).toBe('/')
-  await vi.waitFor(() => expect(host.querySelector('.formula-stage .formula-diagram svg')).not.toBeNull())
+  expect(host.querySelector('.formula-stage .formula-diagram svg')?.getAttribute('data-puzzle')).toBe('sq1')
   await click(host.querySelector<HTMLButtonElement>('button[aria-label="Bước sau"]')!)
   expect(host.querySelector('.formula-player-status')?.textContent).toBe('Hoàn tất 1/1')
   const next = host.querySelector<HTMLAnchorElement>('.lore-case-neighbors a')!
@@ -146,7 +172,9 @@ it('paginates the list and renders only explicitly verified setup previews for n
   await mount('/a/sq1/sq1cs')
   expect(cards()).toHaveLength(60)
   expect(button('Xem nhanh', cards()[0])).toBeTruthy()
-  expect(cards()[1].querySelector('.catalog-no-thumbnail')).not.toBeNull()
+  const missing = cards()[1].querySelector('.catalog-no-thumbnail[role="img"]')!
+  expect(missing.getAttribute('aria-label')).toBe('Nhận diện Unverified shape: Chưa có hình xác minh')
+  expect(cards()[1].querySelector('.formula-diagram svg')).toBeNull()
   expect(button('Xem nhanh', cards()[1])).toBeUndefined()
   await click(button('Xem nhanh', cards()[0]))
   expect(cards()[0].querySelector('.catalog-movecount')?.textContent).toBe('STM 2ETM 2')
@@ -165,6 +193,16 @@ it('paginates the list and renders only explicitly verified setup previews for n
   expect(host.querySelector('.formula-stage')).not.toBeNull()
   expect(host.querySelector('.catalog-movecount')?.textContent).toBe('STM 2ETM 2')
   expect(host.querySelector('.catalog-setup')?.textContent).toContain('Đã giải')
+})
+
+it('labels failed SVGs as unavailable without hiding the formula', async () => {
+  const entry: AlgCase = { id: 'invalid-setup', puzzle: 'sq1', set: 'sq1cs', name: 'Invalid setup', group: 'fixture', setup: 'R', algs: ['/'] }
+  diagrams.fails.mockImplementation((setup) => setup === entry.setup)
+  api.mockResolvedValueOnce(response([entry]))
+  await mount('/a/sq1/sq1cs')
+  expect(cards()[0].querySelector('.catalog-no-thumbnail')?.getAttribute('aria-label')).toBe('Nhận diện Invalid setup: Chưa có hình xác minh')
+  expect(host.querySelector('.catalog-group-thumb .catalog-no-thumbnail')?.getAttribute('aria-label')).toBe('Ca mẫu: Invalid setup: Chưa có hình xác minh')
+  expect(cards()[0].querySelector('.catalog-standard code')?.textContent).toBe('/')
 })
 
 it('marks cases learned or bookmarked from the list and shows STM/ETM for the active formula', async () => {
@@ -193,11 +231,14 @@ it('waits for a missing deep-linked case to settle, then offers a return to its 
   let complete!: (value: Response) => void
   api.mockReturnValueOnce(new Promise((resolve) => { complete = resolve }))
   await mount('/a/3x3/pll/unknown')
-  expect(host.querySelector('main [role="status"]')?.textContent).toBe('Đang tải ca…')
-  expect(host.querySelector('main h1')).toBeNull()
-  await act(async () => complete(response(casesOfSet('pll'))))
+  try {
+    expect(host.querySelector('main [role="status"]')?.textContent).toBe('Đang tải ca…')
+    expect(host.querySelector('main h1')).toBeNull()
+  } finally {
+    await act(async () => complete(response(casesOfSet('pll'))))
+  }
   expect(host.querySelector('main h1')?.textContent).toBe('Không tìm thấy ca')
-  await vi.waitFor(() => expect(document.title).toBe('Không tìm thấy ca | CubeLore'))
+  expect(document.title).toBe('Không tìm thấy ca | CubeLore')
   await click(link('/a/3x3/pll', host.querySelector('main')!))
   expect(cards()).toHaveLength(casesOfSet('pll').length)
 })
@@ -234,16 +275,19 @@ it('combines group, search and progress filters using the offline data after an 
 
 it('recolors normal and dim stickers in the PLL thumbnail and 2D player', async () => {
   const entry = casesOfSet('pll').find((item) => item.id === 'pll-ua')!
+  const { loader } = getFormulaPuzzle(entry.puzzle)
+  await Promise.all([loader.kpuzzle(), loader.llSVG!(), getFormulaMask(entry.stickering ?? stickeringOfSet(entry.set), entry.puzzle)])
+  diagrams.real = true
   api.mockResolvedValueOnce(response([entry]))
   await mount(`/a/3x3/pll/${entry.id}`)
 
   const fills = (view: string) => [...host.querySelectorAll<SVGElement>(`.lore-case-detail ${view} .formula-diagram svg [style]`)].map((sticker) => sticker.style.fill)
   const views = ['.catalog-case-thumb', '.formula-stage']
-  const baseFills = await vi.waitFor(() => views.map((view) => {
+  const baseFills = views.map((view) => {
     const colors = fills(view)
     expect(colors).toEqual(expect.arrayContaining(['#d6bd55', 'limegreen']))
     return colors
-  }))
+  })
   await click(button('Màu cross'))
   for (const [label, dimTop, normalGreen] of [
     ['Vàng', '#ddd', '#26f'],
@@ -254,11 +298,11 @@ it('recolors normal and dim stickers in the PLL thumbnail and 2D player', async 
     ['Trắng', '#d6bd55', 'limegreen'],
   ]) {
     await click(button(label))
-    await vi.waitFor(() => views.forEach((view, i) => {
+    views.forEach((view, i) => {
       const colors = fills(view)
       expect(colors[baseFills[i].indexOf('#d6bd55')]).toBe(dimTop)
       expect(colors[baseFills[i].indexOf('limegreen')]).toBe(normalGreen)
-    }))
+    })
   }
 })
 
