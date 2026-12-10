@@ -1,6 +1,9 @@
-import type { ComponentProps } from 'react'
+// @vitest-environment happy-dom
+import { act, Profiler, type ComponentProps } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ClockSource } from './clock'
 import { TimerDisplay } from './TimerDisplay'
 
 const defaults: ComponentProps<typeof TimerDisplay> = {
@@ -51,5 +54,93 @@ describe('timer display preferences', () => {
   it('keeps status labels as plain text rather than fractional digits', () => {
     expect(render({ lastResult: { time: 12340, penalty: 'DNF' } })).not.toContain('timer-fraction')
     expect(render({ phase: 'running', runningDisplay: 'hidden' })).not.toContain('timer-fraction')
+  })
+})
+
+describe('timer display clock updates', () => {
+  let root: Root
+  let container: HTMLDivElement
+  let clock: ClockSource
+  const onRender = vi.fn()
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    container = document.createElement('div')
+    root = createRoot(container)
+    clock = new ClockSource()
+    onRender.mockClear()
+  })
+
+  afterEach(async () => {
+    await act(async () => { root.unmount() })
+    vi.unstubAllGlobals()
+  })
+
+  async function mount(props: Partial<typeof defaults>) {
+    await act(async () => {
+      root.render(<Profiler id="timer" onRender={onRender}><TimerDisplay {...defaults} clock={clock} {...props} /></Profiler>)
+    })
+  }
+
+  async function tick(elapsed: number) {
+    await act(async () => { clock.set(elapsed) })
+  }
+
+  it('only subscribes while running with a visible time', async () => {
+    const originalSubscribe = clock.subscribe
+    const unsubscribe = vi.fn()
+    const subscribe = vi.spyOn(clock, 'subscribe').mockImplementation((listener) => {
+      const removeListener = originalSubscribe(listener)
+      return () => { removeListener(); unsubscribe() }
+    })
+
+    await mount({ phase: 'idle' })
+    await tick(1234)
+    expect(subscribe).not.toHaveBeenCalled()
+    expect(onRender).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toBe('14.34+')
+
+    await mount({ phase: 'running', runningDisplay: 'full' })
+    expect(subscribe).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toBe('1.23')
+
+    await mount({ phase: 'running', runningDisplay: 'hidden' })
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    await tick(2345)
+    expect(onRender).toHaveBeenCalledTimes(3)
+    expect(container.textContent).toBe('Solving')
+
+    await mount({ phase: 'running', runningDisplay: 'full' })
+    expect(subscribe).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toBe('2.34')
+
+    await mount({ phase: 'stopped' })
+    expect(unsubscribe).toHaveBeenCalledTimes(2)
+    await tick(3456)
+    expect(onRender).toHaveBeenCalledTimes(5)
+    expect(container.textContent).toBe('14.34+')
+  })
+
+  it('renders only at whole-second boundaries in seconds mode and follows ticks in full mode', async () => {
+    clock.set(998)
+    await mount({ phase: 'running', runningDisplay: 'seconds' })
+    expect(container.textContent).toBe('0')
+
+    await tick(999)
+    expect(onRender).toHaveBeenCalledTimes(1)
+    await tick(1000)
+    expect(onRender).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toBe('1')
+    await tick(1999)
+    expect(onRender).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toBe('1')
+
+    await mount({ phase: 'running', runningDisplay: 'full', precision: 3 })
+    expect(container.textContent).toBe('1.999')
+    await tick(2000)
+    expect(container.textContent).toBe('2.000')
+    await tick(2001)
+    expect(onRender).toHaveBeenCalledTimes(5)
+    expect(container.textContent).toBe('2.001')
   })
 })

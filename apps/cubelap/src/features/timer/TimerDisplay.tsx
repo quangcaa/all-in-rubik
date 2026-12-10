@@ -37,16 +37,19 @@ export function TimerDisplay({
   zeroOutAfterSolve = false,
   timerSize = 100,
 }: Props) {
-  const getLive = clock ? clock.get : () => elapsedProp
-  const live = useSyncExternalStore(clock ? clock.subscribe : noSubscribe, getLive, getLive)
-  const elapsed = clock && phase === 'running' ? live : elapsedProp
+  const liveClock = phase === 'running' && runningDisplay !== 'hidden' ? clock : undefined
+  const getSnapshot = () => {
+    const elapsed = liveClock ? liveClock.get() : elapsedProp
+    return runningDisplay === 'seconds' ? Math.floor(elapsed / 1000) : elapsed
+  }
+  const snapshot = useSyncExternalStore(liveClock?.subscribe ?? noSubscribe, getSnapshot, getSnapshot)
   let text: string
   let color = 'text-slate-900 dark:text-slate-100'
 
   if (phase === 'running') {
     if (runningDisplay === 'hidden') text = 'Solving'
-    else if (runningDisplay === 'seconds') text = String(Math.floor(elapsed / 1000))
-    else text = formatTime(elapsed, precision)
+    else if (runningDisplay === 'seconds') text = String(snapshot)
+    else text = formatTime(snapshot, precision)
   } else if (phase === 'inspecting' || (inInspection && (phase === 'holding' || phase === 'ready'))) {
     const left = Math.ceil(inspectionLeft / 1000)
     text = inspectionState === 'none' ? String(left) : inspectionState
