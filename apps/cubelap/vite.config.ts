@@ -12,6 +12,19 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'cubelap-cubing-worker',
+      apply: 'build',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!/[/\\]cubing[/\\]dist[/\\]lib[/\\]cubing[/\\]chunks[/\\]/.test(id)) return
+        const workerLookup = /import\.meta\.resolve\("\.\/search-worker-entry\.js"\)|new URL\("\.\/search-worker-entry\.js", import\.meta\.url\)|\(await import\("\.\/search-worker-entry\.js"\)\)\.WORKER_ENTRY_FILE_URL/g
+        if (!workerLookup.test(code)) return
+
+        // All cubing.js lookup strategies need the worker build, not the client module graph.
+        return `import cubingWorkerURL from './search-worker-entry.js?worker&url'\n${code.replace(workerLookup, 'cubingWorkerURL')}`
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['brand/*.svg', 'brand/*.png'],
