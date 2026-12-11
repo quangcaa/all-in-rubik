@@ -18,11 +18,10 @@ import { ScramblePreview } from './ScramblePreview'
 import { TimerDisplay } from './TimerDisplay'
 import { SolveList, setPenalty } from './SolveList'
 import { SessionSelector } from './SessionSelector'
-import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
 import { SmartCubeConnect } from '../bluetooth/SmartCubeConnect'
 import { useSmartTimer } from '../bluetooth/useSmartTimer'
 import { TimerWorkspace } from './TimerWorkspace'
-import { INPUT_METHODS } from './input-methods'
+import { InputMethodMenu } from './InputMethodMenu'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
@@ -307,8 +306,7 @@ export default function TimerPage() {
       <SiteHeader hidden={manualFocus} inert={active || saving || !!unsaved} invisible={active}>
         <div className="timer-session-controls"><SessionSelector sessions={sessions} session={session} onSelect={setCurrent} /></div>
         <div className="timer-input-controls">
-          <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
-            options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
+          <InputMethodMenu value={mode} smartCompatible={smartCompatible} onChange={(value) => settings.set('timerInput', value)} />
         </div>
         <div className="timer-site-actions flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
           <TimerActionsMenu />

@@ -148,7 +148,7 @@ function Clock() {
   )
 }
 
-function Badge({ icon: Icon }: { icon: ComponentType<SVGProps<SVGSVGElement>> }) {
+export function Badge({ icon: Icon }: { icon: ComponentType<SVGProps<SVGSVGElement>> }) {
   return (
     <g>
       <circle cx={25} cy={25} r={6.6} style={{ fill: 'var(--app-ink)', stroke: 'var(--app-surface)' }} strokeWidth={1.5} />
