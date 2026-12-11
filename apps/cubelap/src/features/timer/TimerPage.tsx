@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
@@ -215,6 +215,41 @@ export default function TimerPage() {
     onFinish: (t, p) => { void finishAttempt('timer', t, p) },
     onInspectionAlert: settings.inspectionAlerts ? inspectionAlert : undefined,
   })
+  const timerTouch = useRef<{ id: number; x: number; y: number } | null>(null)
+  const cancelTimerTouch = () => {
+    if (!timerTouch.current) return
+    timerTouch.current = null
+    timer.cancelPress()
+  }
+  const touchMoved = (touch: { clientX: number; clientY: number }, start: NonNullable<typeof timerTouch.current>) =>
+    Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10
+  const onTimerTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) {
+      cancelTimerTouch()
+      return
+    }
+    if (!inputReady) return
+    const touch = e.touches[0]
+    timerTouch.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY }
+    timer.press()
+  }
+  const onTimerTouchMove = (e: TouchEvent) => {
+    const start = timerTouch.current
+    if (!start) return
+    const touch = e.touches[0]
+    if (e.touches.length !== 1 || touch.identifier !== start.id || touchMoved(touch, start)) cancelTimerTouch()
+  }
+  const onTimerTouchEnd = (e: TouchEvent) => {
+    const start = timerTouch.current
+    if (!start) return
+    const touch = Array.from(e.changedTouches).find((touch) => touch.identifier === start.id)
+    if (!touch) return
+    if (touchMoved(touch, start)) cancelTimerTouch()
+    else {
+      timerTouch.current = null
+      if (!modalOpen) timer.release()
+    }
+  }
   const smartCompatible = eventInfo(attemptEvent).puzzle === '3x3x3' && attemptEvent !== '333fm' && attemptEvent !== '333mbf'
   const smart = useSmartTimer({
     scramble: mode === 'smartcube' && attempt ? attempt.scramble : scramble,
@@ -331,7 +366,7 @@ export default function TimerPage() {
       <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
         scramble: scrambleWidget,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
-          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={(e) => { if (!inputReady) return; e.preventDefault(); timer.press() }} onTouchEnd={(e) => { if (modalOpen) return; e.preventDefault(); timer.release() }} onTouchCancel={(e) => { e.preventDefault(); timer.cancel() }}>
+          {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={onTimerTouchStart} onTouchMove={onTimerTouchMove} onTouchEnd={onTimerTouchEnd} onTouchCancel={cancelTimerTouch}>
             <TimerDisplay containerSized phase={timer.phase} elapsed={timer.elapsed} clock={timer.clock} inspectionLeft={timer.inspectionLeft} inspectionState={timer.inspectionState} precision={settings.precision} runningDisplay={settings.runningDisplay} lastResult={displaySolve ? { time: displaySolve.time, penalty: displaySolve.penalty } : null} inInspection={timer.inInspection} zeroOutAfterSolve={settings.zeroOutAfterSolve} timerSize={settings.timerSize} />
             {lastSolve && !active && <div className="timer-last-penalties" role="group" aria-label="Latest solve penalty" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onTouchCancel={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
               {(['+2', 'DNF'] as const).map((penalty) => <button key={penalty} type="button" className={penalty === '+2' ? 'penalty-plus-two' : 'penalty-dnf'} aria-pressed={lastSolve.penalty === penalty} onClick={() => setPenalty(lastSolve.id, lastSolve.penalty === penalty ? 'none' : penalty)}>{penalty}</button>)}

@@ -16,8 +16,10 @@ function Harness({ options }: { options: Partial<TimerOptions> }) {
 async function mount(options: Partial<TimerOptions> = {}) {
   await act(async () => { root.render(<Harness options={options} />) })
 }
-async function key(type: 'keydown' | 'keyup', code: string, target: EventTarget = window) {
-  await act(async () => { target.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true })) })
+async function key(type: 'keydown' | 'keyup', code: string, target: EventTarget = window, repeat = false) {
+  const event = new KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true, repeat })
+  await act(async () => { target.dispatchEvent(event) })
+  return event.defaultPrevented
 }
 async function start() {
   await key('keydown', 'Space')
@@ -61,6 +63,30 @@ describe('keyboard timer preferences', () => {
     await key('keydown', 'Escape')
     expect(timer.phase).toBe(escapeAction === 'cancel' ? 'idle' : 'running')
     expect(finish).not.toHaveBeenCalled()
+  })
+  it('leaves Space and repeated Space to a focused native button without starting inspection', async () => {
+    const onAttemptStart = vi.fn()
+    await mount({ inspection: true, onAttemptStart })
+    const button = container.appendChild(document.createElement('button'))
+    button.focus()
+    expect(await key('keydown', 'Space', button)).toBe(false)
+    expect(await key('keydown', 'Space', button, true)).toBe(false)
+    expect(await key('keyup', 'Space', button)).toBe(false)
+    expect(timer.phase).toBe('idle')
+    expect(onAttemptStart).not.toHaveBeenCalled()
+  })
+  it.each(['any', 'space'] as const)('still stops globally from a focused native button in %s mode', async (stopKey) => {
+    await mount({ stopKey })
+    await start()
+    const button = container.appendChild(document.createElement('button'))
+    button.focus()
+    now += 1234
+    const stopCode = stopKey === 'space' ? 'Space' : 'KeyA'
+    expect(await key('keydown', stopCode, button)).toBe(true)
+    expect(timer.phase).toBe('stopped')
+    expect(await key('keyup', stopCode, button)).toBe(true)
+    expect(timer.phase).toBe('idle')
+    expect(finish).toHaveBeenCalledExactlyOnceWith(1234, 'none')
   })
   it('does not consume typing or disabled controls', async () => {
     await mount()

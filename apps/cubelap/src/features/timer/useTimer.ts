@@ -196,6 +196,16 @@ export function useTimer(opts: TimerOptions) {
     go('idle')
   }, [go, clock])
 
+  const cancelPress = () => {
+    const p = phaseRef.current
+    if (p === 'stopped') release()
+    if (p !== 'holding' && p !== 'ready') return
+    if (inspectStartRef.current) {
+      clearHold()
+      go('inspecting')
+    } else cancel()
+  }
+
   useEffect(() => {
     if (opts.enabled) return cancel
   }, [opts.enabled, cancel])
@@ -215,7 +225,10 @@ export function useTimer(opts: TimerOptions) {
       const el = e.target as HTMLElement | null
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
     }
+    const isButtonSpace = (e: KeyboardEvent) => e.code === 'Space' && e.target instanceof Element && !!e.target.closest('button')
+    let spacePressed = false
     const down = (e: KeyboardEvent) => {
+      if (phaseRef.current !== 'running' && isButtonSpace(e)) return
       if (isTyping(e) || e.repeat && phaseRef.current !== 'running') {
         if (e.code === 'Space' && !isTyping(e)) e.preventDefault()
         return
@@ -234,12 +247,16 @@ export function useTimer(opts: TimerOptions) {
       }
       if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault()
+        spacePressed = true
         press()
       }
     }
     const up = (e: KeyboardEvent) => {
+      const wasPressed = spacePressed
+      if (e.code === 'Space') spacePressed = false
       if (isTyping(e)) return
       const p = phaseRef.current
+      if (isButtonSpace(e) && p !== 'stopped' && !(wasPressed && (p === 'holding' || p === 'ready'))) return
       if (e.code === 'Space' || p === 'stopped') {
         e.preventDefault()
         release()
@@ -264,5 +281,5 @@ export function useTimer(opts: TimerOptions) {
   // Đọc ref lúc render là an toàn ở đây: mọi thay đổi inspectStartRef đều đi kèm đổi phase
   const inInspection = phase === 'inspecting' || ((phase === 'holding' || phase === 'ready') && inspectStartRef.current !== 0)
 
-  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel, getPhase: () => phaseRef.current }
+  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel, cancelPress, getPhase: () => phaseRef.current }
 }
