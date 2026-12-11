@@ -1,11 +1,6 @@
 import { useRef, useState } from 'react'
 import { downloadJson, exportAll, exportSessionCsTimer, importFile, solvesToCsv } from '../../db/importExport'
 import { confirmDialog } from '@rubik/shared/components/dialogs'
-import StatsDashboard from './StatsDashboard'
-
-export default function StatsPage() {
-  return <StatsDashboard />
-}
 
 function download(text: string, filename: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }))

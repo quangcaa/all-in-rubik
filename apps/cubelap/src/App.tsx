@@ -7,7 +7,6 @@ import { useSettings } from './store/settings'
 
 // Tách bundle theo trang: cubing.js (3D, scramble worker) chỉ tải khi cần
 const TimerPage = lazy(() => import('./features/timer/TimerPage'))
-const StatsPage = lazy(() => import('./features/stats/StatsPage'))
 const TrainerPage = lazy(() => import('./features/trainer/TrainerPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 
@@ -65,7 +64,6 @@ export default function App() {
       >
         <Routes>
           <Route path="/" element={<TimerPage />} />
-          <Route path="/stats" element={<StatsPage />} />
           <Route path="/learn/*" element={<LearnRedirect />} />
           <Route path="/trainer" element={<TrainerPage />} />
           <Route path="/settings" element={<SettingsPage />} />

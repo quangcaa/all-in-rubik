@@ -77,6 +77,20 @@ it('does not reload a legacy route when the CubeLore override points back to Cub
   }
 })
 
+it('shows the not-found page for the former CubeLap statistics route', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => { root.render(<MemoryRouter initialEntries={['/stats']}><App /></MemoryRouter>) })
+    expect(container.textContent).toContain('404')
+    expect(container.querySelector('h1')?.textContent).toBe('Page not found.')
+    expect(container.querySelector('a[href="/"]')?.textContent).toBe('Open timer')
+  } finally {
+    await act(async () => root.unmount())
+  }
+})
+
 it('links to CubeLore production instead of accepting a non-HTTP override', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubEnv('DEV', false)

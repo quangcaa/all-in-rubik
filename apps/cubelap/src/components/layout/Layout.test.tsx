@@ -43,13 +43,13 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const primaryLinks = [['Statistics', '/stats'], ['Settings', '/settings']]
+const primaryLinks = [['Settings', '/settings']]
 
 describe('CubeLap compact navigation', () => {
   it.each([
     ['/?source=timer', null],
     ['/settings', '/settings'],
-    ['/stats', '/stats'],
+    ['/stats', null],
     ['/trainer?case=pll-aa', null],
     ['/learn/oll/oll-01?mode=review#repeat', null],
     ['/unknown', null],
@@ -74,7 +74,7 @@ describe('CubeLap compact navigation', () => {
     await renderRoute('/')
     const originalShell = shell()
     const originalHeader = header()
-    for (const path of ['/stats', '/settings']) {
+    for (const path of ['/settings']) {
       const link = links().find((entry) => entry.getAttribute('href') === path)!
       link.focus()
       await navigateTo(path)
@@ -87,7 +87,7 @@ describe('CubeLap compact navigation', () => {
     await navigateTo('/')
     expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/')
     expect(header()).toBe(originalHeader)
-    expect(links()).toHaveLength(2)
+    expect(links()).toHaveLength(1)
   })
 
   it.each(['focus', 'manualFocus'] as const)('scopes %s to the Timer and restores its header afterward', async (field) => {

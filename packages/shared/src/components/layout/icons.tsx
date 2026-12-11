@@ -28,15 +28,6 @@ export function TimerIcon(props: IconProps) {
   )
 }
 
-export function ChartIcon(props: IconProps) {
-  return (
-    <Base {...props}>
-      <path d="M4 20V4M4 20h16" />
-      <path d="M8 16v-4M12 16V7M16 16v-6" />
-    </Base>
-  )
-}
-
 export function BookIcon(props: IconProps) {
   return (
     <Base {...props}>

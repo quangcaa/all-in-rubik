@@ -11,7 +11,7 @@ import SettingsPage from './SettingsPage'
 vi.mock('../timer/useCurrentSession', () => ({ useCurrentSession: () => ({ sessions: [{ id: 'practice', name: 'Practice', event: '333' }], session: { id: 'practice', name: 'Practice', event: '333' }, solves: [], times: [], setCurrent: vi.fn() }) }))
 vi.mock('../timer/scramble', () => ({ nextScramble: async () => "R U R' F2" }))
 vi.mock('../timer/ScramblePreview', () => ({ ScramblePreview: () => null }))
-vi.mock('../stats/StatsPage', () => ({ DataTools: () => null }))
+vi.mock('./DataTools', () => ({ DataTools: () => null }))
 
 let container: HTMLDivElement
 let root: Root

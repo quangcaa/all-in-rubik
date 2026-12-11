@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { useCurrentSession } from '../timer/useCurrentSession'
-import { DataTools } from '../stats/StatsPage'
+import { DataTools } from './DataTools'
 import { DEFAULT_SETTINGS, exportPreferences, parsePreferences, useSettings, type ScramblePreview, type TimerInput } from '../../store/settings'
 import { downloadJson, exportCubeLoreProgress } from '../../db/importExport'
 import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'

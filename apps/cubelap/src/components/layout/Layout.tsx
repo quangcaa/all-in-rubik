@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useFocusMode } from './focusMode'
-import { ChartIcon, SettingsIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
+import { SettingsIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
 
 export function Layout({ children }: { children: ReactNode }) {
   const focus = useFocusMode((s) => s.focus)
@@ -17,7 +17,6 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Main navigation" className="timer-site-links" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
           {!isTimer && <NavLink to="/" end><TimerIcon /><span>Timer</span></NavLink>}
-          <NavLink to="/stats"><ChartIcon /><span>Statistics</span></NavLink>
           <NavLink to="/settings"><SettingsIcon /><span>Settings</span></NavLink>
         </nav>
       </header>

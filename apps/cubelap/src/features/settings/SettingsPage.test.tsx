@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
-import { downloadJson, exportCubeLoreProgress, exportSessionCsTimer } from '../../db/importExport'
+import { downloadJson, exportAll, exportCubeLoreProgress, exportSessionCsTimer } from '../../db/importExport'
 import SettingsPage from './SettingsPage'
 
 vi.mock('../../db/importExport', () => ({
@@ -13,7 +13,6 @@ vi.mock('../../db/importExport', () => ({
   exportSessionCsTimer: vi.fn(async () => ({ session1: [] })),
 }))
 vi.mock('../timer/useCurrentSession', () => ({ useCurrentSession: () => ({ session: { id: 'practice', name: 'Practice' } }) }))
-vi.mock('../stats/StatsDashboard', () => ({ default: () => null }))
 vi.mock('../timer/TimerDisplay', () => ({ TimerDisplay: ({ timerSize }: { timerSize: number }) => <span data-testid="timer-preview">{timerSize}</span> }))
 
 let container: HTMLDivElement
@@ -211,8 +210,13 @@ describe('Settings controls', () => {
     expect(container.textContent).toContain('Even in replace mode, CubeLap ignores Academy data')
     expect(container.textContent).toContain('previously exported All in Rubik v4 backup')
     expect(container.textContent).toContain('not synced between devices')
+    expect(button('Export session (CSV)').disabled).toBe(false)
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Import mode"]')?.value).toBe('merge')
+    expect(container.textContent).toContain('Import file (CubeLap, legacy All in Rubik, or csTimer)')
     await click(button('Back up CubeLap (JSON)'))
+    expect(exportAll).toHaveBeenCalledOnce()
     expect(downloadJson).toHaveBeenCalledWith({ app: 'cubelap', version: 1 }, expect.stringMatching(/^cubelap-backup-\d{4}-\d{2}-\d{2}\.json$/))
+    expect(useSettings.getState().currentSessionId).toBe('practice')
     await click(button('Export session to csTimer'))
     expect(exportSessionCsTimer).toHaveBeenCalledWith('practice')
     expect(downloadJson).toHaveBeenCalledWith({ session1: [] }, expect.stringMatching(/^cstimer-Practice-\d{4}-\d{2}-\d{2}\.txt$/))
