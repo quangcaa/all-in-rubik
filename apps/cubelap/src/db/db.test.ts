@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session, Solve } from '@rubik/shared/lib/types'
-import { changeSessionEvent, db, updateSessionSolves } from './db'
+import { changeSessionEvent } from './db'
 
 const state = vi.hoisted(() => ({
   sessions: new Map<string, Session>(),
@@ -76,58 +76,7 @@ beforeEach(() => {
   state.transaction.mockClear()
 })
 
-describe('session solve operations', () => {
-  it('moves only selected solves while preserving metadata and destination solves', async () => {
-    const result = await updateSessionSolves(source.id, { kind: 'move', destinationId: target.id, solveIds: [first.id, first.id] })
-    expect(result).toEqual(target)
-    expect(state.transaction).toHaveBeenCalledExactlyOnceWith('rw', db.sessions, db.solves)
-    expect([...state.solves.values()]).toEqual([{ ...first, sessionId: target.id }, second, existing])
-    expect(state.sessions.get(source.id)).toEqual(source)
-  })
-
-  it('splits into a named session of the same event, leaving other solves in place', async () => {
-    const result = await updateSessionSolves(source.id, { kind: 'split', name: '  Focus  ', solveIds: [second.id] })
-    expect(result).toMatchObject({ name: 'Focus', event: source.event, order: 4 })
-    expect(state.sessions.get(result.id)).toEqual(result)
-    expect([...state.solves.values()]).toEqual([first, { ...second, sessionId: result.id }, existing])
-  })
-
-  it('moves all source solves and removes the source only for a confirmed merge', async () => {
-    await updateSessionSolves(source.id, { kind: 'merge', destinationId: target.id, confirmed: true })
-    expect(state.sessions.has(source.id)).toBe(false)
-    expect([...state.solves.values()]).toEqual([{ ...first, sessionId: target.id }, { ...second, sessionId: target.id }, existing])
-  })
-
-  it.each([source.id, other.id, 'missing'])('rejects an invalid destination: %s', async (destinationId) => {
-    await expect(updateSessionSolves(source.id, { kind: 'move', solveIds: [first.id], destinationId })).rejects.toThrow('same event')
-    expect([...state.solves.values()]).toEqual([first, second, existing])
-  })
-
-  it.each([existing.id, 'missing'])('rejects stale selections as a whole: %s', async (id) => {
-    await expect(updateSessionSolves(source.id, { kind: 'move', solveIds: [first.id, id], destinationId: target.id })).rejects.toThrow('no longer belong')
-    expect([...state.solves.values()]).toEqual([first, second, existing])
-  })
-
-  it('rejects a split that would empty the source', async () => {
-    await expect(updateSessionSolves(source.id, { kind: 'split', name: 'Focus', solveIds: [first.id, second.id] })).rejects.toThrow('Leave at least one')
-    expect([...state.sessions.values()]).toEqual([source, target, other])
-    expect([...state.solves.values()]).toEqual([first, second, existing])
-  })
-
-  it('bubbles a failed split write so the transaction can roll back the new session', async () => {
-    state.failPut = true
-    await expect(updateSessionSolves(source.id, { kind: 'split', name: 'Focus', solveIds: [first.id] })).rejects.toThrow('write failed')
-    expect([...state.sessions.values()]).toEqual([source, target, other])
-    expect([...state.solves.values()]).toEqual([first, second, existing])
-  })
-
-  it('bubbles a failed merge deletion so the transaction can roll back the moves', async () => {
-    state.failDelete = true
-    await expect(updateSessionSolves(source.id, { kind: 'merge', destinationId: target.id, confirmed: true })).rejects.toThrow('delete failed')
-    expect([...state.sessions.values()]).toEqual([source, target, other])
-    expect([...state.solves.values()]).toEqual([first, second, existing])
-  })
-
+describe('session operations', () => {
   it('allows a new event only when the session has no solves', async () => {
     await expect(changeSessionEvent(source.id, '222')).rejects.toThrow('without mixing solves')
     await changeSessionEvent(other.id, '333')

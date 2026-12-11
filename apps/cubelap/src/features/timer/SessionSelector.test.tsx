@@ -2,8 +2,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { act, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
+import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Menu from '@rubik/shared/components/ui/dropdown-menu'
@@ -35,11 +34,6 @@ vi.mock('@rubik/shared/components/ui/dropdown-menu', () => {
   }
 })
 
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
-vi.mock('../../db/db', () => ({ updateSessionSolves: vi.fn() }))
-
-import { updateSessionSolves } from '../../db/db'
-import { useSettings } from '../../store/settings'
 import { SessionSelector } from './SessionSelector'
 
 const sessions: Session[] = [
@@ -63,10 +57,9 @@ describe('Session menu', () => {
     expect(captured.radios[0].title).toBe(sessions[0].name)
     expect(captured.trigger?.title).toBe(sessions[0].name)
     expect(markup).toContain('Sessions')
-    expect(markup).toContain('Actions')
-    expect(markup).toContain('New session')
-    expect(markup).toContain('Rename session')
-    expect(markup).toContain('Delete session')
+    expect(captured.actionGroup?.['aria-label']).toBe('Session actions')
+    expect(captured.actions.map((item) => item['aria-label'])).toEqual(['New session', 'Rename session', 'Delete session'])
+    expect(captured.actions.map((item) => item.title)).toEqual(['New session', 'Rename session', 'Delete session'])
     expect(markup).not.toContain('…')
     expect(markup).not.toContain('+ New')
     captured.radioGroup?.onValueChange?.('action:create')
@@ -82,67 +75,23 @@ describe('Session menu', () => {
     { selected: null, list: sessions, renameDisabled: true, deleteDisabled: true },
   ])('disables only unavailable actions with $list.length sessions and selected=$selected', ({ selected, list, renameDisabled, deleteDisabled }) => {
     renderToStaticMarkup(<SessionSelector sessions={list} session={selected} onSelect={vi.fn()} />)
-    expect(captured.actions[0].disabled).toBeUndefined()
+    expect(captured.actions[0].disabled).toBe(false)
     expect(captured.actions[1].disabled).toBe(renameDisabled)
     expect(captured.actions[2].disabled).toBe(deleteDisabled)
     expect(captured.actions[2].variant).toBe('destructive')
-  })
-
-  it('offers move and merge only when another session has the same event', () => {
-    renderToStaticMarkup(<SessionSelector sessions={sessions} session={sessions[0]} onSelect={vi.fn()} />)
-    expect(captured.actions.slice(3).map((item) => item.disabled)).toEqual([true, false, true])
-    captured.actions = []
-    const sameEvent = [...sessions, { ...sessions[0], id: 'same-event' }]
-    renderToStaticMarkup(<SessionSelector sessions={sameEvent} session={sameEvent[0]} onSelect={vi.fn()} />)
-    expect(captured.actions.slice(3).map((item) => item.disabled)).toEqual([false, false, false])
-  })
-
-  it.each([true, false])('requires merge confirmation and changes only the still-active source (active=%s)', async (stillActive) => {
-    const originalId = useSettings.getState().currentSessionId
-    const target = { ...sessions[0], id: 'same-event', name: 'Destination' }
-    const onSelect = vi.fn()
-    vi.mocked(updateSessionSolves).mockReset().mockResolvedValue(target)
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const host = document.body.appendChild(document.createElement('div'))
-    const root = createRoot(host)
-    try {
-      useSettings.setState({ currentSessionId: sessions[0].id })
-      await act(async () => root.render(<SessionSelector sessions={[...sessions, target]} session={sessions[0]} onSelect={onSelect} />))
-      await act(async () => captured.actions[5].onSelect?.(new Event('select')))
-      const dialog = document.querySelector('[role="dialog"]')!
-      const destination = dialog.querySelector('select')!
-      const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!
-      expect([...destination.options].map((option) => option.value)).toEqual(['', target.id])
-      expect(submit.disabled).toBe(true)
-      await act(async () => { destination.value = target.id; destination.dispatchEvent(new Event('change', { bubbles: true })) })
-      expect(submit.disabled).toBe(true)
-      expect(updateSessionSolves).not.toHaveBeenCalled()
-      await act(async () => dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
-      expect(submit.disabled).toBe(false)
-      if (!stillActive) useSettings.setState({ currentSessionId: sessions[1].id })
-      await act(async () => submit.click())
-      expect(updateSessionSolves).toHaveBeenCalledExactlyOnceWith(sessions[0].id, { kind: 'merge', destinationId: target.id, confirmed: true })
-      expect(onSelect.mock.calls).toEqual(stillActive ? [[target.id]] : [])
-    } finally {
-      await act(async () => root.unmount())
-      host.remove()
-      useSettings.setState({ currentSessionId: originalId })
-      vi.unstubAllGlobals()
-    }
   })
 
   it.each([2, 30])('caps the entire %i-session menu with one scroll area including actions', (count) => {
     const list = Array.from({ length: count }, (_, index) => ({ ...sessions[0], id: `session-${index}` }))
     const markup = renderToStaticMarkup(<SessionSelector sessions={list} session={list[0]} onSelect={vi.fn()} />)
     expect(captured.radioGroup?.className).toBeUndefined()
-    expect(captured.actionGroup?.className).toBeUndefined()
+    expect(captured.actionGroup?.className).toBe('menu-toolbar')
     expect(captured.content?.className).toContain('flex-col overflow-hidden p-0')
     expect(captured.content?.style?.overflow).toBe('hidden')
     expect(captured.content?.style?.overflowY).toBeUndefined()
     expect(markup.match(/data-slot="session-menu-viewport"/g)).toHaveLength(1)
     expect(markup).toContain('overflow-y-auto overscroll-contain p-1 [scrollbar-width:none] [&amp;::-webkit-scrollbar]:hidden')
-    expect(markup.indexOf('data-slot="session-menu-viewport"')).toBeLessThan(markup.indexOf('Actions'))
-    expect(markup.indexOf('Delete session')).toBeLessThan(markup.indexOf('Sessions'))
+    expect(markup.indexOf('data-slot="session-menu-viewport"')).toBeLessThan(markup.indexOf('Sessions'))
     expect(markup.indexOf('Sessions')).toBeLessThan(markup.lastIndexOf('A long session name'))
     expect(markup).not.toContain('aria-label="Scroll up"')
     expect(markup).not.toContain('aria-label="Scroll down"')
@@ -159,11 +108,13 @@ describe('Session menu', () => {
     for (const item of captured.radios) {
       expect(item.className).toBeUndefined()
     }
-    for (const item of [...captured.radios, ...captured.actions, ...captured.labels]) {
+    for (const item of [...captured.radios, ...captured.labels]) {
       expect(item.className ?? '').not.toMatch(/min-h-8|text-\[|truncate/)
     }
-    expect(captured.labels.map((label) => label.className)).toEqual([undefined, undefined])
-    expect(captured.actions.map((item) => item.className)).toEqual([undefined, undefined, 'text-destructive/80', undefined, undefined, undefined])
+    expect(captured.labels.map((label) => label.className)).toEqual(['min-w-0 flex-1'])
+    expect(captured.actions.map((item) => item.className)).toEqual(Array(3).fill('menu-toolbar-action'))
+    expect(captured.actions.map((item) => (item as Record<string, unknown>)['data-action'])).toEqual(['create', 'rename', 'delete'])
+    expect(captured.actions.map((item) => item.variant)).toEqual(['default', 'default', 'destructive'])
   })
 
   it('keeps source spacing contracts aligned across Session, Navbar and Tools menus', () => {

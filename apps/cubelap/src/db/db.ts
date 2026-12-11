@@ -88,51 +88,6 @@ export function changeSessionEvent(id: string, event: EventId) {
   })
 }
 
-export type SessionOperation =
-  | { kind: 'move'; destinationId: string; solveIds: string[] }
-  | { kind: 'split'; name: string; solveIds: string[] }
-  | { kind: 'merge'; destinationId: string; confirmed: true }
-
-export function updateSessionSolves(sourceId: string, operation: SessionOperation): Promise<Session> {
-  return db.transaction('rw', db.sessions, db.solves, async () => {
-    const source = await db.sessions.get(sourceId)
-    if (!source) throw new Error('The source session no longer exists.')
-    let destination: Session
-    let solves: Solve[]
-    if (operation.kind === 'merge') {
-      if (!operation.confirmed) throw new Error('Confirm the merge first.')
-      solves = await solvesOfSession(sourceId)
-    } else {
-      const ids = [...new Set(operation.solveIds)]
-      if (!ids.length) throw new Error('Select at least one solve.')
-      const selected = await db.solves.bulkGet(ids)
-      if (!selected.every((solve): solve is Solve => solve?.sessionId === sourceId)) {
-        throw new Error('Some selected solves no longer belong to this session. Reopen the dialog and try again.')
-      }
-      solves = selected
-    }
-
-    if (operation.kind === 'split') {
-      const name = operation.name.trim()
-      if (!name || name.length > 30) throw new Error('Enter a session name of 1–30 characters.')
-      if (solves.length >= await db.solves.where('sessionId').equals(sourceId).count()) {
-        throw new Error('Leave at least one solve in the original session to split it.')
-      }
-      destination = await createSession(name, source.event)
-    } else {
-      const existing = await db.sessions.get(operation.destinationId)
-      if (!existing || existing.id === sourceId || existing.event !== source.event) {
-        throw new Error('Choose another session for the same event.')
-      }
-      destination = existing
-    }
-
-    await db.solves.bulkPut(solves.map((solve) => ({ ...solve, sessionId: destination.id })))
-    if (operation.kind === 'merge') await db.sessions.delete(sourceId)
-    return destination
-  })
-}
-
 export function solvesOfSession(sessionId: string) {
   return db.solves.where('[sessionId+createdAt]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).toArray()
 }
