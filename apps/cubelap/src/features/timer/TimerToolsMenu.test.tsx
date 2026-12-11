@@ -55,7 +55,7 @@ vi.mock('../bluetooth/smartCube', async (importOriginal) => ({
 let root: Root
 let container: HTMLDivElement
 const button = (label: string) => [...document.querySelectorAll('button')].find((node) => node.textContent?.trim() === label)
-const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent === label)
+const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => (node.getAttribute('aria-label') ?? node.textContent) === label)
 const currentScramble = () => container.querySelector('.scramble-display p')?.textContent?.trim().replace(/\s+/g, ' ')
 const key = (target: EventTarget, type: string, value: string, code: string) => target.dispatchEvent(new KeyboardEvent(type, { key: value, code, bubbles: true, cancelable: true }))
 const headerLocked = () => container.querySelector('header')!.hasAttribute('inert')

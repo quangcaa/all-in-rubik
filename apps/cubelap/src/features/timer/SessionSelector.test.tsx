@@ -139,7 +139,7 @@ describe('Session menu', () => {
     expect(navbar).toContain('[&_[data-position=popper]]:p-1')
     expect(navbar).not.toContain('!pr-9')
     expect(classesFor(menu, 'dropdown-menu-content')).toContain('p-1')
-    expect(tools.slice(tools.indexOf('<DropdownMenuContent'), tools.indexOf('<DropdownMenuGroup>'))).not.toContain('className=')
+    expect(tools.slice(tools.indexOf('<DropdownMenuContent'), tools.indexOf('<DropdownMenuGroup'))).not.toContain('className=')
     const selectableSlots = [
       classesFor(select, 'select-item'),
       classesFor(menu, 'dropdown-menu-radio-item'),

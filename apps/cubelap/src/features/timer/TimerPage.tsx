@@ -26,7 +26,6 @@ import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
-import { FullscreenIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
 
 import { inspectionAlert } from './inspection-audio'
 
@@ -55,24 +54,6 @@ export default function TimerPage() {
   const modalOpen = useModalCount((s) => s.count > 0)
   const manualFocus = useFocusMode((s) => s.manualFocus)
   const setManualFocus = useFocusMode((s) => s.setManualFocus)
-  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
-  const [fullscreenError, setFullscreenError] = useState<string | null>(null)
-  useEffect(() => {
-    const change = () => {
-      setFullscreen(!!document.fullscreenElement)
-      setFullscreenError(null)
-    }
-    document.addEventListener('fullscreenchange', change)
-    return () => document.removeEventListener('fullscreenchange', change)
-  }, [])
-  const exitFullscreen = async () => {
-    setFullscreenError(null)
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-    } catch {
-      setFullscreenError('Could not exit full screen. Please try again.')
-    }
-  }
   // Scramble history for the current event so "Prev" works
   const [history, setHistory] = useState<string[]>([])
   const [index, setIndex] = useState(-1)
@@ -255,7 +236,6 @@ export default function TimerPage() {
     onFinish: (r) => { void finishAttempt('smartcube', r.time, 'none', { moves: r.moves, moveTimes: r.moveTimes }) },
   })
   const hardwareMode = mode === 'stackmat' || mode === 'smarttimer'
-  const inspectionIndicatorVisible = inspectionEnabled && (mode === 'timer' || hardwareMode)
   const hardware = useHardwareTimer({
     mode, inspection: settings.inspection && allowsInspection(event), inspectionDuration: settings.inspectionDuration,
     enabled: hardwareMode && inputReady,
@@ -331,11 +311,8 @@ export default function TimerPage() {
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
         </div>
         <div className="timer-site-actions flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
-          <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
-          <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
           <TimerActionsMenu />
         </div>
-        {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
       </SiteHeader>
       <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} event={event} widgets={{
         scramble: scrambleWidget,
