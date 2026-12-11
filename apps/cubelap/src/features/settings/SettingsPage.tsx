@@ -1,4 +1,5 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react'
+import { DatabaseIcon, KeyboardIcon, LayoutGridIcon, PaletteIcon, RotateCcwIcon, SearchIcon, TimerIcon, XIcon } from 'lucide-react'
 import { useCurrentSession } from '../timer/useCurrentSession'
 import { DataTools } from './DataTools'
 import { DEFAULT_SETTINGS, exportPreferences, parsePreferences, useSettings, type ScramblePreview, type TimerInput } from '../../store/settings'
@@ -17,8 +18,11 @@ const SearchContext = createContext('')
 const CATEGORIES = ['Timer', 'Appearance', 'Behavior', 'Modules', 'Data', 'Reset'] as const
 const PREVIEW_SCRAMBLE = "R U R' F2 D L2 U' B2 R2 D' F U2 L' B R' D2"
 
-export default function SettingsPage() {
+const CATEGORY_ICONS = { Timer: TimerIcon, Appearance: PaletteIcon, Behavior: KeyboardIcon, Modules: LayoutGridIcon, Data: DatabaseIcon, Reset: RotateCcwIcon } as const
+
+export default function SettingsPage({ title = <h1>Settings</h1>, onClose }: { title?: ReactNode; onClose?: () => void }) {
   const settings = useSettings()
+  const contentRef = useRef<HTMLDivElement>(null)
   const { set, reset } = settings
   const { session, solves } = useCurrentSession()
   const [search, setSearch] = useState('')
@@ -31,13 +35,22 @@ export default function SettingsPage() {
 
   return (
     <div className="settings-page">
-      <header className="settings-header"><h1>Settings</h1><p>Saved automatically on this device.</p></header>
-      <Input type="search" aria-label="Search settings" placeholder="Search settings across categories…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <header className="settings-header">
+        {title}
+        <div className="settings-search">
+          <SearchIcon aria-hidden="true" />
+          <Input type="search" aria-label="Search settings" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        {onClose && <Button type="button" variant="icon-action" size="icon-sm" className="settings-close" aria-label="Close settings" onClick={onClose}><XIcon /></Button>}
+      </header>
       <SearchContext value={search.trim().toLowerCase()}><div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings categories">
-          {CATEGORIES.map((name) => <Button variant="ghost" type="button" key={name} aria-current={category === name ? 'page' : undefined} onClick={() => { setCategory(name); setSearch(''); setConfirmReset(false) }}>{name}</Button>)}
+          {CATEGORIES.map((name) => {
+            const Icon = CATEGORY_ICONS[name]
+            return <Button variant="ghost" type="button" key={name} aria-current={category === name && !search.trim() ? 'page' : undefined} onClick={() => { setCategory(name); setSearch(''); setConfirmReset(false); contentRef.current?.scrollTo?.({ top: 0 }) }}><Icon aria-hidden="true" />{name}</Button>
+          })}
         </nav>
-        <FieldGroup className={`settings-content${search.trim() ? ' settings-search-results' : ''}`}>
+        <FieldGroup ref={contentRef} className={`settings-content${search.trim() ? ' settings-search-results' : ''}`}>
           {search.trim() && <p className="settings-search-empty" role="status">No matching settings.</p>}
           {(category === 'Timer' || search.trim()) && <section className="settings-section" aria-labelledby="settings-timer-title">
             <h2 id="settings-timer-title">Timer</h2>
@@ -122,6 +135,7 @@ export default function SettingsPage() {
           </section>}
         </FieldGroup>
       </div></SearchContext>
+      <p className="settings-footer">Saved automatically on this device.</p>
     </div>
   )
 }

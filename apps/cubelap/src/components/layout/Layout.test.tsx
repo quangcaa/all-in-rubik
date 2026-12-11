@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout, SiteHeader } from './Layout'
+import { useSettingsDialog } from '../../store/settingsDialog'
 
 let host: HTMLDivElement
 let root: Root
@@ -43,12 +44,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const primaryLinks = [['Settings', '/settings']]
+const primaryLinks: string[][] = []
+const settingsButton = () => header().querySelector<HTMLButtonElement>('nav button[aria-label="Settings"]')
 
 describe('CubeLap compact navigation', () => {
   it.each([
     ['/?source=timer', null],
-    ['/settings', '/settings'],
     ['/stats', null],
     ['/trainer?case=pll-aa', null],
     ['/learn/oll/oll-01?mode=review#repeat', null],
@@ -70,21 +71,22 @@ describe('CubeLap compact navigation', () => {
     expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe(path)
   })
 
-  it('preserves the app shell and renders one header when navigating between Timer and Settings', async () => {
+  it('opens Settings as an overlay without leaving the current page', async () => {
     await renderRoute('/trainer')
     const originalShell = shell()
-    await navigateTo('/settings')
-    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/settings')
+    await act(async () => { settingsButton()!.click() })
+    expect(useSettingsDialog.getState().open).toBe(true)
+    useSettingsDialog.setState({ open: false })
+    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/trainer')
     expect(shell()).toBe(originalShell)
     expect(host.querySelectorAll('header')).toHaveLength(1)
-    expect(activeLinks().map((link) => link.getAttribute('href'))).toEqual(['/settings'])
     await navigateTo('/')
     expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/')
     expect(host.querySelectorAll('header')).toHaveLength(1)
     expect(links()).toHaveLength(0)
   })
 
-  it.each(['/settings', '/trainer'])('isolates keyboard shortcuts at %s without canceling native link actions', async (path) => {
+  it.each(['/stats', '/trainer'])('isolates keyboard shortcuts at %s without canceling native link actions', async (path) => {
     await renderRoute(path)
     const listener = vi.fn()
     window.addEventListener('keydown', listener)

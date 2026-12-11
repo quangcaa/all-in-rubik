@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useFocusMode } from '../../components/layout/focusMode'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
+import { useSettingsDialog } from '../../store/settingsDialog'
 import type { KPattern } from 'cubing/kpuzzle'
 import type { EventId } from '@rubik/shared/lib/events'
 import type { Solve } from '@rubik/shared/lib/types'
@@ -104,10 +105,11 @@ it('opens Settings from the rightmost Timer menu with the keyboard', async () =>
   await act(async () => { key(trigger, 'keydown', 'Enter', 'Enter') })
   expect(trigger.getAttribute('aria-expanded')).toBe('true')
   const settings = item('Settings')!
-  expect(settings.getAttribute('href')).toBe('/settings')
+  expect(settings.getAttribute('href')).toBeNull()
   await act(async () => { key(settings, 'keydown', 'Enter', 'Enter') })
-  expect(container.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/settings')
+  expect(useSettingsDialog.getState().open).toBe(true)
   expect(document.querySelector('[role="menu"][aria-label="Timer actions"]')).toBeNull()
+  useSettingsDialog.setState({ open: false })
 })
 
 const touch = (target: Element, type: string, x = 30, y = 30) => {

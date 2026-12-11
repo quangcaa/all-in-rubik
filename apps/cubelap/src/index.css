@@ -462,17 +462,17 @@ body:has(.timer-page-focus) { overflow: hidden; }
   color: var(--app-ink);
 }
 .timer-site-nav[hidden] { display: none; }
-.timer-site-brand, .timer-site-links, .timer-site-links a { display: flex; align-items: center; gap: 6px; }
+.timer-site-brand, .timer-site-links, .timer-site-links :is(a, button) { display: flex; align-items: center; gap: 6px; }
 .timer-site-brand { font-size: 14px; font-weight: 700; }
 .timer-site-brand img { width: 26px; height: 26px; }
-.timer-site-links a { min-height: 36px; padding-inline: 8px; color: var(--app-muted); font-size: 12px; }
-.timer-site-links a:hover { background: var(--app-bg); color: var(--app-ink); }
+.timer-site-links :is(a, button) { min-height: 36px; padding-inline: 8px; color: var(--app-muted); font-size: 12px; background: none; border: 0; cursor: pointer; }
+.timer-site-links :is(a, button):hover { background: var(--app-bg); color: var(--app-ink); }
 .timer-site-links a[aria-current=page] { background: var(--app-bg); color: var(--app-accent); }
-.timer-site-links a:focus-visible { outline: 2px solid var(--focus-neutral); outline-offset: -2px; }
+.timer-site-links :is(a, button):focus-visible { outline: 2px solid var(--focus-neutral); outline-offset: -2px; }
 .timer-site-links svg { width: 15px; height: 15px; flex-shrink: 0; }
 @media (max-width: 360px) {
   .timer-site-links { gap: 2px; }
-  .timer-site-links a { padding-inline: 5px; }
+  .timer-site-links :is(a, button) { padding-inline: 5px; }
 }
 .timer-site-nav--controls {
   position: relative;
@@ -530,7 +530,7 @@ body:has(.timer-page-focus) { overflow: hidden; }
 }
 @media (pointer: coarse) {
   .timer-site-nav { min-height: 46px; }
-  .timer-site-links a { min-height: 44px; }
+  .timer-site-links :is(a, button) { min-height: 44px; }
 }
 @media (max-height: 500px) {
   .app-shell--timer .cube-desk .cube-desk-panels { flex-basis: 30dvh; }

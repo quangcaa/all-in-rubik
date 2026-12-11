@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { SettingsIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
+import { openSettings } from '../../store/settingsDialog'
 
 export function SiteHeader({ children, hidden, inert, invisible }: {
   children?: ReactNode
@@ -17,7 +18,7 @@ export function SiteHeader({ children, hidden, inert, invisible }: {
       {children}
       {!children && <nav aria-label="Main navigation" className="timer-site-links" onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
         <NavLink to="/" end><TimerIcon /><span>Timer</span></NavLink>
-        <NavLink to="/settings" aria-label="Settings"><SettingsIcon /><span>Settings</span></NavLink>
+        <button type="button" aria-label="Settings" onClick={openSettings}><SettingsIcon /><span>Settings</span></button>
       </nav>}
     </header>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
+import { openSettings } from '../../store/settingsDialog'
 import { useFocusMode } from '../../components/layout/focusMode'
 import { ChevronDownIcon, FullscreenIcon, SettingsIcon, TargetIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
 import { Button } from '@rubik/shared/components/ui/button'
@@ -35,7 +35,7 @@ export function TimerActionsMenu() {
           <DropdownMenuCheckboxItem checked={inspection} onCheckedChange={(checked) => set('inspection', checked)}><TimerIcon />Inspection</DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Settings</Link></DropdownMenuItem>
+        <DropdownMenuItem onSelect={openSettings}><SettingsIcon />Settings</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
     {error && <span className="timer-actions-error" role="status">{error}</span>}

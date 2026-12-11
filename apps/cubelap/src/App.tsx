@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
+import { SettingsDialog } from './features/settings/SettingsDialog'
+import { openSettings } from './store/settingsDialog'
 import { Button } from '@rubik/shared/components/ui/button'
 import { cubeLoreUrl } from './cubeLoreUrl'
 import { useSettings } from './store/settings'
@@ -8,7 +10,11 @@ import { useSettings } from './store/settings'
 // Tách bundle theo trang: cubing.js (3D, scramble worker) chỉ tải khi cần
 const TimerPage = lazy(() => import('./features/timer/TimerPage'))
 const TrainerPage = lazy(() => import('./features/trainer/TrainerPage'))
-const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
+
+function SettingsRedirect() {
+  useEffect(() => { openSettings() }, [])
+  return <Navigate to="/" replace />
+}
 
 function LearnRedirect() {
   const { pathname, search, hash } = useLocation()
@@ -66,7 +72,7 @@ export default function App() {
           <Route path="/" element={<TimerPage />} />
           <Route path="/learn/*" element={<LearnRedirect />} />
           <Route path="/trainer" element={<TrainerPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings" element={<SettingsRedirect />} />
           <Route path="*" element={
             <section className="mx-auto flex min-h-80 max-w-lg flex-col items-center justify-center gap-4 text-center">
               <p className="eyebrow">404</p>
@@ -80,6 +86,7 @@ export default function App() {
           } />
         </Routes>
       </Suspense>
+      <SettingsDialog />
     </Layout>
   )
 }
