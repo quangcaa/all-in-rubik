@@ -8,14 +8,11 @@ import { mean, trimCount, trimmedAverage } from '../stats/averages'
 export function AverageDetailModal({
   title,
   solves,
-  value,
   precision,
   onClose,
 }: {
   title: string
   solves: Solve[]
-  /** Giá trị đã tính sẵn (mo3); nếu không có thì tính trimmed average */
-  value?: number
   precision: 2 | 3
   onClose: () => void
 }) {
@@ -25,7 +22,7 @@ export function AverageDetailModal({
   const times = solves.map(effectiveTime)
   const n = solves.length
   const k = n === 3 ? 0 : trimCount(n)
-  const avg = value ?? (n === 3 ? mean(times) : trimmedAverage(times))
+  const avg = n === 3 ? mean(times) : trimmedAverage(times)
 
   // Xác định chỉ số bị bỏ: k nhỏ nhất và k lớn nhất (theo thứ tự ổn định)
   const order = times.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t || a.i - b.i)

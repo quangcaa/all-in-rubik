@@ -72,15 +72,13 @@ interface ModulesProps {
   disabled: boolean
   widgets: Record<'history' | 'preview', ReactNode>
   solves?: Solve[]
-  times?: number[]
   event?: EventId
 }
 
 const NO_SOLVES: Solve[] = []
-const NO_TIMES: number[] = []
 
-export const TimerModules = memo(function TimerModules({ disabled, widgets, solves = NO_SOLVES, times = NO_TIMES, event = '333' }: ModulesProps) {
-  const settings = useSettings(useShallow((s) => ({ timerModules: s.timerModules, averages: s.averages, precision: s.precision, set: s.set })))
+export const TimerModules = memo(function TimerModules({ disabled, widgets, solves = NO_SOLVES, event = '333' }: ModulesProps) {
+  const settings = useSettings(useShallow((s) => ({ timerModules: s.timerModules, precision: s.precision, set: s.set })))
   const [customizeSlot, setCustomizeSlot] = useState<number | null>(null)
   const [selectedSlot, setSelectedSlot] = useState(0)
   const id = useId()
@@ -100,14 +98,14 @@ export const TimerModules = memo(function TimerModules({ disabled, widgets, solv
       </button>)}
     </div>
     {settings.timerModules.map((type, slot) => <section key={slot} id={`${id}-panel-${slot}`} data-mobile-selected={selectedSlot === slot} className={`timer-module-slot cube-desk-${slot === 0 ? 'solves' : slot === 1 ? 'stats' : 'preview'}`} aria-label={`Module ${slot + 1}: ${MODULE_OPTIONS.find((option) => option.value === type)?.label}`}>
-    <div id={`${id}-tools-${slot}`} className="timer-module-toolbar" onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
+    <div className="timer-module-toolbar" onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
       {type === 'stats' && <button type="button" className="icon-action" disabled={disabled} aria-label="Customize Stats" title="Customize Stats" onClick={() => setCustomizeSlot(slot)}><SlidersHorizontalIcon size={16} aria-hidden="true" /></button>}
       <NavbarDropdown label={`Module ${slot + 1}`} value={type} options={[...MODULE_OPTIONS]} disabled={disabled} onChange={(value) => settings.set('timerModules', settings.timerModules.map((current, i) => i === slot ? value as TimerModule : current))} />
     </div>
     <div className={`timer-module-body module-type-${type}${type === 'solves' ? ' cube-desk-solves' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape') e.preventDefault(); e.stopPropagation() }} onKeyUp={(e) => e.stopPropagation()}>
       {type === 'solves' && widgets.history}
       {type === 'scramble' && <div className="module-scramble-preview">{widgets.preview}</div>}
-      {type === 'stats' && <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} event={event} customize={customizeSlot === slot && !disabled} onCustomizeClose={() => setCustomizeSlot(null)} />}
+      {type === 'stats' && <StatsPanel solves={solves} precision={settings.precision} event={event} customize={customizeSlot === slot && !disabled} onCustomizeClose={() => setCustomizeSlot(null)} />}
       {type === 'last-solve' && <LastSolveModule solves={solves} precision={settings.precision} event={event} />}
       {CHART_TYPES.includes(type) && (solves.length
         ? <Suspense fallback={<div className="module-chart module-chart-modern" aria-busy="true" />}><ChartModule type={type} solves={solves} precision={settings.precision} /></Suspense>

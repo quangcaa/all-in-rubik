@@ -27,13 +27,6 @@ export function mean(times: number[]): number {
   return times.reduce((a, b) => a + b, 0) / times.length
 }
 
-/** Trung bình của n lần giải cuối. Chưa đủ n lần → NaN. */
-export function currentAverage(times: number[], n: number): number {
-  if (times.length < n) return NaN
-  const last = times.slice(-n)
-  return n === 3 ? mean(last) : trimmedAverage(last)
-}
-
 /**
  * Tất cả aoN trượt: kết quả[i] là trung bình của times[i-n+1..i], NaN nếu chưa đủ.
  * Dùng mảng sắp xếp + chèn/xoá nhị phân: O(len × n) thay vì O(len × n log n).
@@ -91,29 +84,6 @@ function removeSorted(arr: Float64Array, size: number, v: number): number {
   return size - 1
 }
 
-export interface AverageStat {
-  n: number
-  current: number
-  best: number
-  /** Chỉ số (trong mảng times) của lần giải cuối thuộc best average */
-  bestIndex: number
-}
-
-export function averageStat(times: number[], n: number): AverageStat {
-  const roll = rollingAverages(times, n)
-  let best = NaN
-  let bestIndex = -1
-  for (let i = 0; i < roll.length; i++) {
-    const v = roll[i]
-    if (Number.isNaN(v)) continue
-    if (Number.isNaN(best) || v < best) {
-      best = v
-      bestIndex = i
-    }
-  }
-  return { n, current: roll.length ? roll[roll.length - 1] : NaN, best, bestIndex }
-}
-
 export interface SessionSummary {
   count: number
   solved: number
@@ -143,17 +113,4 @@ export function sessionSummary(times: number[]): SessionSummary {
     mean: m,
     stdDev: Math.sqrt(variance),
   }
-}
-
-/** Danh sách chỉ số các lần lập PB single (theo thứ tự thời gian). */
-export function pbHistory(times: number[]): number[] {
-  const result: number[] = []
-  let best = Infinity
-  times.forEach((t, i) => {
-    if (t < best) {
-      best = t
-      result.push(i)
-    }
-  })
-  return result
 }

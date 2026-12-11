@@ -92,8 +92,6 @@ function StatsBlockEditor({ block, index, canRemove, onUpdate, onRemove }: {
 
 interface Props {
   solves: Solve[]
-  times: number[]
-  averages: number[]
   precision: 2 | 3
   event?: EventId
   customize?: boolean

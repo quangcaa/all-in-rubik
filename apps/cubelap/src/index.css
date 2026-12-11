@@ -98,17 +98,11 @@
 .solve-table td button:disabled { cursor: default; }
 .solve-table .solve-pb { color: var(--app-accent); }
 .dark .solve-table .solve-pb { color: var(--app-accent); }
-.solve-pb-label { display: inline-block; margin-left: 4px; font-family: var(--font-sans); font-size: 0.5625rem; font-weight: 500; }
 .solve-note-marker { margin-left: 2px; color: var(--timer-accent); }
 .solve-empty { padding: 48px 16px; text-align: center; font-size: 0.75rem; }
 .solve-empty strong { font-weight: 500; }
 .solve-empty p { color: var(--timer-muted); line-height: 1.6; margin-top: 8px; }
 .solve-empty button { color: var(--timer-accent); min-height: 44px; margin-top: 8px; }
-.solve-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--timer-border); color: var(--timer-muted); padding: 8px 4px 0; font-size: 0.6875rem; }
-.solve-pagination > div { display: flex; gap: 4px; }
-.solve-pagination button { min-height: 36px; padding: 4px 8px; border-radius: 0; }
-.solve-pagination button:hover:not(:disabled) { background: var(--timer-bg); color: var(--timer-ink); }
-.solve-pagination button:disabled { opacity: 0.4; }
 /* Screenshot-matched CubeDesk composition with shared theme colors. */
 .timer-page, .dark .timer-page {
   --timer-bg: var(--app-bg);
@@ -298,10 +292,8 @@
 .cube-desk-panels { display: grid; grid-template-columns: 1fr 1fr 1fr; height: clamp(200px, 24vh, 280px); margin: 0 8px 8px; border: 1px solid var(--timer-border); border-radius: 0; overflow: hidden; }
 .cube-desk-panels > section { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
 .cube-desk-panels > section + section { border-left: 1px solid var(--timer-border); }
-.cube-desk-stats { background: var(--timer-surface); }
 .cube-desk-preview > div { padding: 8px; }
 .cube-desk-preview twisty-player { color-scheme: inherit; }
-.cube-desk-solves .solve-pb-label { display: none; }
 .timer-fraction { font-size: 0.72em; }
 .cube-desk-clock .timer-digits { white-space: nowrap; }
 .cube-desk-scramble .scramble-text-action,
@@ -331,8 +323,6 @@
 .cube-desk-solves .solve-table .solve-time-value { font-weight: 550; }
 .cube-desk-solves .solve-row-latest td { background: var(--timer-bg); }
 .cube-desk-solves .solve-table tr:hover td { background: color-mix(in srgb, var(--timer-accent) 6%, var(--timer-surface)); }
-.cube-desk-solves .solve-pagination { border: 0; padding: 0; font-size: 0.75rem; }
-.cube-desk-solves .solve-pagination button { min-height: 24px; }
 .cube-desk-solves .solve-empty { padding: var(--history-inset); }
 .cube-desk-solves .solve-empty p,
 .cube-desk-solves .solve-empty button { margin-top: var(--history-inset); }
@@ -340,7 +330,7 @@
 .cube-stat-cell { min-width: 0; padding: 8px 4px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; background: var(--timer-surface); color: var(--timer-ink); text-align: center; }
 .cube-stat-label { font-size: 0.6875rem; line-height: 1.2; color: var(--timer-muted); }
 .cube-stat-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(0.6875rem, 1.4vw, 1rem); font-weight: 600; font-variant-numeric: tabular-nums; }
-.cube-stat-pb .cube-stat-value, button.cube-stat-cell:hover:not(:disabled) .cube-stat-value { color: var(--app-accent); }
+button.cube-stat-cell:hover:not(:disabled) .cube-stat-value { color: var(--app-accent); }
 button.cube-stat-cell:disabled { cursor: default; }
 button.cube-stat-cell:focus-visible { outline-offset: -2px; }
 .cube-desk-active .cube-desk-scramble, .cube-desk-active .cube-desk-panels { visibility: hidden; }

@@ -8,15 +8,13 @@ interface Props {
   focused?: boolean
   busy?: boolean
   solves?: Solve[]
-  times?: number[]
   event?: EventId
   widgets: Record<'timer' | 'scramble' | 'preview' | 'history', ReactNode>
 }
 
 const NO_SOLVES: Solve[] = []
-const NO_TIMES: number[] = []
 
-export function TimerWorkspace({ active, focused = false, busy = false, solves = NO_SOLVES, times = NO_TIMES, event = '333', widgets }: Props) {
+export function TimerWorkspace({ active, focused = false, busy = false, solves = NO_SOLVES, event = '333', widgets }: Props) {
   const { history, preview } = widgets
   // Object ổn định để TimerModules (memo) không render lại theo từng frame của đồng hồ
   const panelWidgets = useMemo(() => ({ history, preview }), [history, preview])
@@ -29,7 +27,7 @@ export function TimerWorkspace({ active, focused = false, busy = false, solves =
         </div>
       </div>
       <div className="cube-desk-panels" inert={active || focused || busy}>
-        <TimerModules disabled={active || focused || busy} widgets={panelWidgets} solves={solves} times={times} event={event} />
+        <TimerModules disabled={active || focused || busy} widgets={panelWidgets} solves={solves} event={event} />
       </div>
     </div>
   )

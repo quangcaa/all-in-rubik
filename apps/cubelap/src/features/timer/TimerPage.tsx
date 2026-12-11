@@ -348,7 +348,7 @@ export default function TimerPage() {
         </div>
         {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
       </SiteHeader>
-      <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
+      <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} event={event} widgets={{
         scramble: scrambleWidget,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">
           {mode === 'timer' && <div className="no-select flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-4 py-4" onTouchStart={onTimerTouchStart} onTouchMove={onTimerTouchMove} onTouchEnd={onTimerTouchEnd} onTouchCancel={cancelTimerTouch}>

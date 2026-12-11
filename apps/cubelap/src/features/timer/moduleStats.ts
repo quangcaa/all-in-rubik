@@ -4,7 +4,7 @@ import type { StatsBlock } from '../../store/timerModules'
 import { rollingAverages, sessionSummary, trimmedAverage, mean } from '../stats/averages'
 
 const byCreated = (a: Solve, b: Solve) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
-export function chronological(solves: Solve[]) {
+function chronological(solves: Solve[]) {
   for (let i = 1; i < solves.length; i++) {
     if (byCreated(solves[i - 1], solves[i]) > 0) return [...solves].sort(byCreated)
   }

@@ -332,7 +332,7 @@ describe('selectable timer modules', () => {
   it('renders seven default metrics in four rows with current and PB averages paired without changing settings', () => {
     const blocks = useSettings.getState().statsBlocks.map((block) => ({ ...block }))
     const solves: Solve[] = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, sessionId: 'session', time: 10000 + i * 1000, penalty: 'none', scramble: 'R U', createdAt: i }))
-    const markup = renderToStaticMarkup(<StatsPanel solves={solves} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={solves} precision={2} />)
     expect(markup).toContain('class="module-stats-grid" role="group" aria-label="Session statistics" aria-busy="false"')
     expect(markup).not.toContain('<table')
     expect(markup).not.toContain('ao12')
@@ -362,7 +362,7 @@ describe('selectable timer modules', () => {
       { ...DEFAULT_SETTINGS.statsBlocks[6], averageCount: 12 },
     ]
     useSettings.setState({ statsBlocks: blocks })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(9)
     expect(markup).toContain('>ao12</span>')
     expect(markup).toContain('>ao12 pb</span>')
@@ -395,7 +395,7 @@ describe('selectable timer modules', () => {
       { ...average, sortBy: 'worst' as const },
     ]
     useSettings.setState({ statsBlocks: blocks })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual([
       'avg', 'avg', 'ao5 · event', 'ao5 pb · event', 'ao5 pb · event', 'ao5 worst · event',
       'ao5', 'ao5 pb', 'ao5 worst', 'ao12',
@@ -403,7 +403,7 @@ describe('selectable timer modules', () => {
     expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(blocks.length)
     expect(useSettings.getState().statsBlocks).toEqual(blocks)
     expect(useSettings.getState().statsBlocks).toBe(blocks)
-    const preview = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const preview = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     expect([...preview.matchAll(/aria-label="Block (\d+):/g)].map((match) => Number(match[1]))).toEqual([2, 7, 4, 6, 9, 1, 8, 3, 10, 5])
     expect(preview).toContain('aria-pressed="true" aria-label="Block 1: worst event ao5"')
     expect(preview).toMatch(/<h3[^>]*>Block 1<\/h3>/)
@@ -414,7 +414,7 @@ describe('selectable timer modules', () => {
     expect(useSettings.getState().statsBlocks).toEqual(blocks)
   })
   it('renders the focused editor with shadcn controls, accessible swatches and honest autosave status', () => {
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     expect(markup).toContain('aria-label="Stats preview"')
     expect(markup).toContain('class="module-stat-count">7/16</span>')
     expect(markup).toContain('Changes save automatically on this device')
@@ -435,7 +435,7 @@ describe('selectable timer modules', () => {
   })
   it.each([1, 16])('enforces editor add and remove boundaries for %i blocks in SSR', (length) => {
     useSettings.setState({ statsBlocks: Array.from({ length }, () => ({ ...DEFAULT_SETTINGS.statsBlocks[0] })) })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     const add = markup.match(/<button\b[^>]*>[^]*?Add block<\/button>/g)?.at(-1)?.split('<button').at(-1) ?? ''
     const remove = markup.slice(markup.indexOf('module-stat-remove')).split('</button>')[0]
     expect(add.includes('disabled=""')).toBe(length === 16)
@@ -445,7 +445,7 @@ describe('selectable timer modules', () => {
   })
   it('renders rolling count values, every preset and event scope without native dropdowns', () => {
     useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], session: false, averageCount: 250, color: 'text' }] })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     expect(markup).toContain('Rolling average</span>')
     expect(markup).toMatch(/<input[^>]*type="number"[^>]*min="3"[^>]*max="10000"[^>]*aria-invalid="false"[^>]*aria-describedby="[^"]+-count-help"[^>]*value="250"/)
     const presets = markup.slice(markup.indexOf('aria-label="Average presets"'), markup.indexOf('<label', markup.indexOf('aria-label="Average presets"')))
@@ -461,13 +461,13 @@ describe('selectable timer modules', () => {
   })
   it('explains mean accurately and disables the irrelevant overall-average result', () => {
     useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[2]] })
-    const mean = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const mean = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     expect(mean).toContain('Mean (non-DNF)</span>')
     expect(mean).toContain('Arithmetic mean of all non-DNF solves, displayed as avg.')
     expect(mean.match(/role="combobox"/g)).toHaveLength(1)
     expect(mean).not.toContain('Number of solves')
     useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], averageCount: 0 }] })
-    const overall = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} customize />)
+    const overall = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} customize />)
     expect(overall).toMatch(/<input[^>]*type="checkbox"[^>]*checked=""/)
     expect(overall.match(/<button[^>]*role="combobox"[^>]*disabled=""/g)).toHaveLength(1)
     expect(overall).toContain('Overall average always uses the current result.')
@@ -485,7 +485,7 @@ describe('selectable timer modules', () => {
   it('separates event scope, shows loading and preserves all 16 duplicate configured cells', () => {
     const single = DEFAULT_SETTINGS.statsBlocks[0]
     useSettings.setState({ statsBlocks: [single, { ...single, session: false }, ...Array.from({ length: 13 }, () => ({ ...single, color: 'blue' as const })), DEFAULT_SETTINGS.statsBlocks[1]] })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual(['pb', 'pb · event', ...Array(13).fill('pb'), 'worst'])
     expect(markup.match(/aria-label="best session single"/g)).toHaveLength(14)
     expect(markup).toContain('aria-label="best event single" disabled=""')
@@ -506,7 +506,7 @@ describe('selectable timer modules', () => {
     blocks[4] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
     blocks[7] = { ...DEFAULT_SETTINGS.statsBlocks[0] }
     useSettings.setState({ statsBlocks: blocks })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     const cells = markup.match(/<button\b[^>]*>/g) ?? []
     expect(cells).toHaveLength(9)
     expect(cells.filter((cell) => cell.includes('data-featured="true"'))).toEqual([cells[3]])
@@ -519,21 +519,21 @@ describe('selectable timer modules', () => {
   it('does not feature a sole PB or a layout without best singles', () => {
     for (const blocks of [[DEFAULT_SETTINGS.statsBlocks[0]], DEFAULT_SETTINGS.statsBlocks.slice(1)]) {
       useSettings.setState({ statsBlocks: blocks })
-      const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+      const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
       expect(markup).not.toContain('data-featured')
       expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(blocks.length)
     }
   })
   it('uses short worst-average labels while preserving their full accessible names', () => {
     useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[4], sortBy: 'worst' }] })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     expect(markup).toContain('class="cube-stat-label">ao5 worst</span>')
     expect(markup).toContain('aria-label="worst session ao5"')
   })
   it('preserves a configured mean color even though its cell is disabled', () => {
     useSettings.setState({ statsBlocks: [{ ...DEFAULT_SETTINGS.statsBlocks[2], color: 'blue' }] })
     const solve: Solve = { id: 'mean', sessionId: 'session', time: 12345, penalty: 'none', scramble: 'R U', createdAt: 1 }
-    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={3} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} precision={3} />)
     expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session Mean"[^>]*disabled=""/)
     expect(markup).toContain('<span class="cube-stat-value" style="color:#2563eb">12.345</span>')
   })
@@ -542,7 +542,7 @@ describe('selectable timer modules', () => {
       { ...DEFAULT_SETTINGS.statsBlocks[2], sortBy: 'worst' },
       { ...DEFAULT_SETTINGS.statsBlocks[3], averageCount: 0, sortBy: 'best' },
     ] })
-    const markup = renderToStaticMarkup(<StatsPanel solves={[]} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[]} precision={2} />)
     expect([...markup.matchAll(/class="cube-stat-label">([^<]+)<\/span>/g)].map((match) => match[1])).toEqual(['avg', 'avg'])
     expect(markup).toContain('aria-label="worst session Mean"')
     expect(markup).toContain('aria-label="best session Overall average"')
@@ -551,7 +551,7 @@ describe('selectable timer modules', () => {
   it('distinguishes missing values from a configured DNF average', () => {
     useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[3], DEFAULT_SETTINGS.statsBlocks[4]] })
     const solves: Solve[] = Array.from({ length: 3 }, (_, i) => ({ id: `${i}`, sessionId: 'session', time: 12345, penalty: 'DNF', scramble: 'R U', createdAt: i }))
-    const markup = renderToStaticMarkup(<StatsPanel solves={solves} times={[]} averages={[]} precision={2} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={solves} precision={2} />)
     expect(markup).toMatch(/data-state="ready"[^>]*aria-label="current session mo3"(?![^>]*disabled)[^>]*><span[^>]*>mo3<\/span><span[^>]*>DNF<\/span><\/button>/)
     expect(markup).toMatch(/data-state="missing"[^>]*aria-label="current session ao5"[^>]*disabled=""[^>]*><span[^>]*>ao5<\/span><span[^>]*>—<\/span><\/button>/)
     expect(markup.match(/class="cube-stat-cell"/g)).toHaveLength(2)
@@ -564,14 +564,14 @@ describe('selectable timer modules', () => {
   ])('formats single times with $penalty at precision $precision', ({ penalty, precision, expected }) => {
     useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[0]] })
     const solve: Solve = { id: '1', sessionId: 'session', time: 12345, penalty, scramble: 'R U', createdAt: 1 }
-    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={precision} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} precision={precision} />)
     expect(markup).toContain(`>${expected}</span></button>`)
     expect(markup).not.toContain('disabled=""')
   })
   it('preserves the missing PB state when all singles are DNF', () => {
     useSettings.setState({ statsBlocks: [DEFAULT_SETTINGS.statsBlocks[0]] })
     const solve: Solve = { id: 'dnf', sessionId: 'session', time: 12345, penalty: 'DNF', scramble: 'R U', createdAt: 1 }
-    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} times={[]} averages={[]} precision={3} />)
+    const markup = renderToStaticMarkup(<StatsPanel solves={[solve]} precision={3} />)
     expect(markup).toContain('data-state="missing" aria-label="best session single" disabled=""')
     expect(markup).toContain('class="cube-stat-value">—</span>')
   })

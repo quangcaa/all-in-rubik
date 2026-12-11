@@ -20,7 +20,7 @@ const PREVIEW_SCRAMBLE = "R U R' F2 D L2 U' B2 R2 D' F U2 L' B R' D2"
 export default function SettingsPage() {
   const settings = useSettings()
   const { set, reset } = settings
-  const { session, solves, times } = useCurrentSession()
+  const { session, solves } = useCurrentSession()
   const [search, setSearch] = useState('')
   const [customizeStats, setCustomizeStats] = useState(false)
   const [importStatus, setImportStatus] = useState('')
@@ -84,7 +84,7 @@ export default function SettingsPage() {
             <h2 id="settings-modules-title">Modules</h2>
             {settings.timerModules.map((value, slot) => <Field key={slot} label={`Module ${slot + 1}`}>{(id) => <SettingSelect id={id} value={value} options={MODULE_OPTIONS} onValueChange={(v) => set('timerModules', settings.timerModules.map((current, i) => i === slot ? v as TimerModule : current))} />}</Field>)}
             <Button variant="outline" onClick={() => setCustomizeStats(true)}>Customize statistics blocks</Button>
-            {customizeStats && <StatsPanel solves={solves} times={times} averages={settings.averages} precision={settings.precision} event={session?.event} customize onCustomizeClose={() => setCustomizeStats(false)} />}
+            {customizeStats && <StatsPanel solves={solves} precision={settings.precision} event={session?.event} customize onCustomizeClose={() => setCustomizeStats(false)} />}
           </section>}
           {(category === 'Data' || search.trim()) && <section className="settings-section" aria-labelledby="settings-data-title">
             <h2 id="settings-data-title">Data</h2>

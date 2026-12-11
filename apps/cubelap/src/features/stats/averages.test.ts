@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { averageStat, currentAverage, mean, pbHistory, rollingAverages, sessionSummary, trimCount, trimmedAverage } from './averages'
+import { mean, rollingAverages, sessionSummary, trimCount, trimmedAverage } from './averages'
+import { blockResult } from '../timer/moduleStats'
 import { effectiveTime, formatAverage, formatTime, parseTimeInput } from '@rubik/shared/lib/format'
 
 const D = Infinity
@@ -37,15 +38,6 @@ describe('mean', () => {
   it('mo3 có DNF', () => expect(mean([1000, D, 3000])).toBe(D))
 })
 
-describe('currentAverage', () => {
-  it('chưa đủ số lần giải trả NaN', () => {
-    expect(currentAverage([1000, 2000], 5)).toBeNaN()
-  })
-  it('lấy n lần cuối', () => {
-    expect(currentAverage([99000, 1000, 2000, 3000, 4000, 5000], 5)).toBe(3000)
-  })
-})
-
 describe('rollingAverages', () => {
   it('khớp với tính trực tiếp từng cửa sổ', () => {
     const times = Array.from({ length: 60 }, (_, i) => (i % 7 === 3 ? D : 8000 + ((i * 937) % 5000)))
@@ -64,23 +56,6 @@ describe('rollingAverages', () => {
   })
 })
 
-describe('averageStat', () => {
-  it('tìm best ao5', () => {
-    const times = [20000, 20000, 20000, 20000, 20000, 10000, 10000, 10000, 10000, 10000, 30000]
-    const s = averageStat(times, 5)
-    expect(s.best).toBe(10000)
-    // Cửa sổ [20,10,10,10,10] (kết thúc ở chỉ số 8) đã cho 10.00 sau khi bỏ 20
-    expect(s.bestIndex).toBe(8)
-    expect(s.current).toBe(10000)
-  })
-})
-
-describe('pbHistory', () => {
-  it('đánh dấu các lần phá kỷ lục', () => {
-    expect(pbHistory([5, 6, 4, D, 4, 3])).toEqual([0, 2, 5])
-  })
-})
-
 describe('formatTime', () => {
   it('định dạng giây, phút, cắt bớt thay vì làm tròn', () => {
     expect(formatTime(12345)).toBe('12.34')
@@ -95,8 +70,7 @@ describe('statistics regression cases', () => {
   it('session mean excludes DNF, but mo3 still counts it', () => {
     const times = [10000, D, 14000]
     expect(sessionSummary(times)).toMatchObject({ count: 3, solved: 2, best: 10000, worst: 14000, mean: 12000 })
-    expect(currentAverage(times, 3)).toBe(D)
-    expect(averageStat(times, 3)).toEqual({ n: 3, current: D, best: D, bestIndex: 2 })
+    expect(rollingAverages(times, 3).at(-1)).toBe(D)
     for (const empty of [[], [D, D]]) {
       const summary = sessionSummary(empty)
       expect(summary.count).toBe(empty.length)
@@ -109,17 +83,17 @@ describe('statistics regression cases', () => {
 
   it.each([5, 12])('ao%i trims one DNF but not two', (n) => {
     const times = [1000, ...Array<number>(n - 2).fill(10000), D]
-    expect(currentAverage(times, n)).toBe(10000)
-    expect(averageStat(times, n)).toMatchObject({ current: 10000, best: 10000, bestIndex: n - 1 })
+    expect(rollingAverages(times, n).at(-1)).toBe(10000)
     times[1] = D
-    expect(currentAverage(times, n)).toBe(D)
-    expect(averageStat(times, n)).toMatchObject({ current: D, best: D, bestIndex: n - 1 })
+    expect(rollingAverages(times, n).at(-1)).toBe(D)
   })
 
   it.each([3, 5, 12])('best rolling %i remains earlier when the current window slows down', (n) => {
     const times = [...Array<number>(n).fill(10000), ...Array<number>(n).fill(20000)]
-    expect(averageStat(times, n)).toEqual({ n, current: 20000, best: 10000, bestIndex: n - 1 })
-    expect(currentAverage(times, n)).toBe(20000)
+    const solves = times.map((time, i) => ({ id: String(i), sessionId: 's', time, penalty: 'none' as const, createdAt: i, scramble: '' }))
+    const block = { statType: 'average', averageCount: n, session: true, color: 'text' } as const
+    expect(blockResult(solves, { ...block, sortBy: 'best' })).toEqual({ value: 10000, solves: solves.slice(0, n) })
+    expect(blockResult(solves, { ...block, sortBy: 'current' })).toEqual({ value: 20000, solves: solves.slice(n) })
   })
 
   it('applies +2 before sorting and trimming the average', () => {
@@ -131,21 +105,21 @@ describe('statistics regression cases', () => {
       effectiveTime({ time: 14000, penalty: 'DNF' }),
     ]
     expect(times).toEqual([11000, 10000, 12000, 13000, D])
-    expect(currentAverage(times, 5)).toBe(12000)
+    expect(rollingAverages(times, 5).at(-1)).toBe(12000)
     expect(sessionSummary(times).mean).toBe(11500)
   })
 
   it.each([[50, 3], [100, 5]])('ao%i permits exactly %i DNFs', (n, k) => {
     const times = Array.from({ length: n }, (_, i) => i < k ? D : 10000)
-    expect(currentAverage(times, n)).toBe(10000)
+    expect(rollingAverages(times, n).at(-1)).toBe(10000)
     times[k] = D
-    expect(currentAverage(times, n)).toBe(D)
+    expect(rollingAverages(times, n).at(-1)).toBe(D)
   })
 
   it('a DNF rolling window recovers when the DNF leaves', () => {
     expect(rollingAverages([D, D, 10000, 10000, 10000, 10000], 5).slice(4)).toEqual([D, 10000])
-    expect(averageStat([D, 12000, 10000, D], 1)).toMatchObject({ current: D, best: 10000, bestIndex: 2 })
-    expect(averageStat([10000, 12000], 5).best).toBeNaN()
+    expect(rollingAverages([D, 12000, 10000, D], 1)).toEqual([D, 12000, 10000, D])
+    expect(rollingAverages([10000, 12000], 5)).toEqual([NaN, NaN])
   })
 
   it('rounds averages, keeps singles truncated, and carries into minutes', () => {
