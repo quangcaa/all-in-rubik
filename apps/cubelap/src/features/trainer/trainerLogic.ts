@@ -91,30 +91,3 @@ export function pickWeighted(
   }
   return pool[pool.length - 1]
 }
-
-/** Tạo 4 đáp án cho chế độ nhận diện: 1 đáp án đúng + các case khác */
-export function buildChoices(
-  correct: AlgCase,
-  pool: AlgCase[],
-  sameSet: AlgCase[],
-  size = 4,
-  random: () => number = Math.random,
-): AlgCase[] {
-  const seen = new Set<string>([correct.id])
-  const candidates: AlgCase[] = []
-  for (const c of [...pool, ...sameSet]) {
-    if (seen.has(c.id)) continue
-    seen.add(c.id)
-    candidates.push(c)
-  }
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[candidates[i], candidates[j]] = [candidates[j], candidates[i]]
-  }
-  const out = [correct, ...candidates.slice(0, Math.max(0, size - 1))]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}

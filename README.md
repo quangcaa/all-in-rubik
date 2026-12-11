@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# All in Rubik
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Monorepo (npm workspaces) for the Rubik's cube apps.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```text
+apps/
+  cubelap/       Timer app (sessions, stats, smart cube / smart timer, trainer)
+  cubelore/      Learning app (CFOP catalog, academy lessons, PLL recognition)
+  cubelore-api/  Small API server for cubelore
+packages/
+  shared/        Shared UI components, algorithm data, formula utilities, global CSS
+docs/            Design notes
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Scripts
+
+```bash
+npm install
+npm run dev            # cubelap + cubelore
+npm run build
+npm test
+npm run lint
+```
+
+Per app: `dev:cubelap`, `build:cubelap`, `test:cubelap`, `dev:cubelore`, `dev:cubelore:full`, ...
