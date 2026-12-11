@@ -44,7 +44,7 @@ afterEach(() => {
   captured.root = undefined
   captured.trigger = undefined
   captured.content = undefined
-  useFocusMode.setState({ focus: false, manualFocus: false })
+  useFocusMode.setState({ manualFocus: false })
 })
 
 describe('Timer actions layout transitions', () => {
@@ -105,7 +105,7 @@ describe('Timer actions focus mode transition', () => {
     const onCloseAutoFocus = captured.content?.onCloseAutoFocus
     expect(onCloseAutoFocus).toBeTypeOf('function')
     for (const manualFocus of [false, true, false]) {
-      useFocusMode.setState({ focus: true, manualFocus })
+      useFocusMode.setState({ manualFocus })
       const event = new Event('closeAutoFocus', { cancelable: true })
       onCloseAutoFocus?.(event)
       expect(event.defaultPrevented).toBe(manualFocus)

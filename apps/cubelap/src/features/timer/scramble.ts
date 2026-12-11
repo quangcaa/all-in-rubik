@@ -8,7 +8,7 @@ import { eventInfo } from '@rubik/shared/lib/events'
  */
 const queues = new Map<EventId, Promise<string>[]>()
 
-export function generateScramble(event: EventId): Promise<string> {
+function generateScramble(event: EventId): Promise<string> {
   if (event === 'other') return Promise.resolve('')
   return randomScrambleForEvent(eventInfo(event).scrambleEvent).then((alg) => alg.toString())
 }

@@ -3,8 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Layout } from './Layout'
-import { useFocusMode } from './focusMode'
+import { Layout, SiteHeader } from './Layout'
 
 let host: HTMLDivElement
 let root: Root
@@ -15,7 +14,10 @@ const activeLinks = () => links().filter((link) => link.getAttribute('aria-curre
 
 function RoutedLayout() {
   const { pathname, search, hash } = useLocation()
-  return <Layout><button data-page={`${pathname}${search}${hash}`}>Page content</button></Layout>
+  return <Layout>
+    {pathname === '/' && <SiteHeader><span>Timer controls</span></SiteHeader>}
+    <button data-page={`${pathname}${search}${hash}`}>Page content</button>
+  </Layout>
 }
 
 async function renderRoute(path: string) {
@@ -30,7 +32,6 @@ async function navigateTo(path: string) {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  useFocusMode.setState({ focus: false, manualFocus: false })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -39,7 +40,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => { root.unmount() })
   host.remove()
-  useFocusMode.setState({ focus: false, manualFocus: false })
   vi.unstubAllGlobals()
 })
 
@@ -62,7 +62,7 @@ describe('CubeLap compact navigation', () => {
     expect(brand.textContent).toBe('CubeLap')
     expect(brand.querySelector('a, button, [tabindex]')).toBeNull()
     expect(links().map((link) => [link.textContent, link.getAttribute('href')])).toEqual(
-      isTimer ? primaryLinks : [['Timer', '/'], ...primaryLinks],
+      isTimer ? [] : [['Timer', '/'], ...primaryLinks],
     )
     expect(activeLinks().map((link) => link.getAttribute('href'))).toEqual(activePath ? [activePath] : [])
     expect(host.querySelector('aside')).toBeNull()
@@ -70,43 +70,21 @@ describe('CubeLap compact navigation', () => {
     expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe(path)
   })
 
-  it('preserves the same shell, header and focused links during navigation', async () => {
-    await renderRoute('/')
+  it('preserves the app shell and renders one header when navigating between Timer and Settings', async () => {
+    await renderRoute('/trainer')
     const originalShell = shell()
-    const originalHeader = header()
-    for (const path of ['/settings']) {
-      const link = links().find((entry) => entry.getAttribute('href') === path)!
-      link.focus()
-      await navigateTo(path)
-      expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe(path)
-      expect(shell()).toBe(originalShell)
-      expect(header()).toBe(originalHeader)
-      expect(activeLinks()).toEqual([link])
-      expect(document.activeElement).toBe(link)
-    }
+    await navigateTo('/settings')
+    expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/settings')
+    expect(shell()).toBe(originalShell)
+    expect(host.querySelectorAll('header')).toHaveLength(1)
+    expect(activeLinks().map((link) => link.getAttribute('href'))).toEqual(['/settings'])
     await navigateTo('/')
     expect(host.querySelector('[data-page]')?.getAttribute('data-page')).toBe('/')
-    expect(header()).toBe(originalHeader)
-    expect(links()).toHaveLength(1)
+    expect(host.querySelectorAll('header')).toHaveLength(1)
+    expect(links()).toHaveLength(0)
   })
 
-  it.each(['focus', 'manualFocus'] as const)('scopes %s to the Timer and restores its header afterward', async (field) => {
-    await renderRoute('/settings')
-    const originalHeader = header()
-    await act(async () => { useFocusMode.setState({ [field]: true }) })
-    expect(header().hidden).toBe(false)
-    await navigateTo('/stats')
-    expect(header().hidden).toBe(false)
-    await navigateTo('/')
-    expect(header()).toBe(originalHeader)
-    expect(header().hidden).toBe(true)
-    expect(host.querySelector('main button')?.textContent).toBe('Page content')
-    expect(host.querySelector('main')?.hasAttribute('inert')).toBe(false)
-    await act(async () => { useFocusMode.setState({ [field]: false }) })
-    expect(header().hidden).toBe(false)
-  })
-
-  it.each(['/', '/trainer'])('isolates keyboard shortcuts at %s without canceling native link actions', async (path) => {
+  it.each(['/settings', '/trainer'])('isolates keyboard shortcuts at %s without canceling native link actions', async (path) => {
     await renderRoute(path)
     const listener = vi.fn()
     window.addEventListener('keydown', listener)

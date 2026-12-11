@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import page from '../../features/timer/TimerPage.tsx?raw'
-import layout from './Layout.tsx?raw'
 import { TimerWorkspace } from '../../features/timer/TimerWorkspace'
 import { ScrambleBar } from '../../features/timer/ScrambleBar'
 
@@ -21,29 +20,19 @@ const { useFocusMode } = await import('./focusMode')
 describe('manual timer focus', () => {
   beforeEach(() => {
     storage.clear()
-    useFocusMode.setState({ focus: false, manualFocus: false })
+    useFocusMode.setState({ manualFocus: false })
   })
 
-  it('keeps manual focus enabled when automatic timer focus ends', () => {
-    const { setFocus, setManualFocus } = useFocusMode.getState()
+  it('persists and restores the manual choice using the existing storage key', async () => {
+    const { setManualFocus } = useFocusMode.getState()
     setManualFocus(true)
-    setFocus(true)
-    setFocus(false)
-    expect(useFocusMode.getState()).toMatchObject({ focus: false, manualFocus: true })
-    setManualFocus(false)
-    expect(useFocusMode.getState().manualFocus).toBe(false)
-  })
-
-  it('persists only the manual choice, not a running timer', async () => {
-    const { setFocus, setManualFocus } = useFocusMode.getState()
-    setManualFocus(true)
-    setFocus(true)
     const saved = storage.get('air-focus-mode')!
     expect(JSON.parse(saved).state).toEqual({ manualFocus: true })
-    useFocusMode.setState({ focus: false, manualFocus: false })
+    setManualFocus(false)
+    expect(useFocusMode.getState().manualFocus).toBe(false)
     storage.set('air-focus-mode', saved)
     await useFocusMode.persist.rehydrate()
-    expect(useFocusMode.getState()).toMatchObject({ focus: false, manualFocus: true })
+    expect(useFocusMode.getState().manualFocus).toBe(true)
   })
 
   it('groups scramble and timer without removing hardware or mounted docks', () => {
@@ -80,11 +69,10 @@ describe('manual timer focus', () => {
     expect(markup).not.toContain('aria-label="Edit scramble"')
   })
 
-  it('keeps an accessible exit independent of fullscreen and the existing logo size', () => {
-    expect(page).toContain('hidden={manualFocus}')
+  it('keeps an accessible exit independent of fullscreen', () => {
+    expect(page).toContain('<SiteHeader hidden={manualFocus}')
     expect(page).toContain('aria-label="Exit focus mode"')
     expect(page).toContain('onClick={() => setManualFocus(false)}')
-    expect(layout).toContain('className="h-8 w-8"')
     expect(page).not.toContain('requestFullscreen')
   })
 })

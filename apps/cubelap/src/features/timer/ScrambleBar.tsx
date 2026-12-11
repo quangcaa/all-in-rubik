@@ -56,7 +56,7 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
     return (
       <form
         ref={editorRef}
-        className="mx-auto w-full max-w-4xl"
+        className="scramble-layout mx-auto w-full max-w-4xl"
         onSubmit={(e) => {
           e.preventDefault()
           save()
@@ -83,7 +83,7 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
             }
           }}
         />
-        <div className="mt-1 flex items-center justify-center gap-0.5">
+        <div className="scramble-actions mt-1 flex items-center justify-center gap-0.5">
           <TinyButton label="Cancel editing (Esc)" onClick={() => setEditing(false)}>
             <path d="m6 6 12 12M6 18 18 6" />
           </TinyButton>
@@ -96,14 +96,14 @@ export function ScrambleBar({ scramble, loading, error, manual, fontSize, canPre
   }
 
   return (
-    <div className="scramble-display mx-auto w-full">
+    <div className="scramble-layout scramble-display mx-auto w-full">
       <p
-        className="text-center font-mono leading-relaxed break-words text-slate-700 dark:text-slate-200"
+        className="text-center font-mono leading-relaxed text-slate-700 dark:text-slate-200"
         style={scrambleStyle}
       >
-        {error ? <span role="alert" className="text-rose-400">{error}</span> : manual && !loading && !scramble ? <span>Use Edit to enter your scramble</span> : loading || !scramble ? <span className="text-slate-400 dark:text-slate-500">Generating scramble…</span> : scramble.trim().split(/\s+/).map((move, index) => <span key={index} className="inline-block whitespace-nowrap">{move}{'\u00a0'}</span>)}
+        {error ? <span role="alert" className="text-rose-400">{error}</span> : manual && !loading && !scramble ? <span>Use Edit to enter your scramble</span> : loading || !scramble ? <span className="text-slate-400 dark:text-slate-500">Generating scramble…</span> : scramble.trim().split(/\s+/).map((move, index) => <span key={index} className="scramble-move">{move}{'\u00a0'}</span>)}
       </p>
-      {(!focused || error) && <div className="mt-1 flex items-center justify-center gap-0.5">
+      {(!focused || error) && <div className="scramble-actions mt-1 flex items-center justify-center gap-0.5">
         {!focused && <TinyButton onClick={onPrev} disabled={!canPrev} label="Previous scramble">
           <path d="m12 19-7-7 7-7M5 12h14" />
         </TinyButton>}

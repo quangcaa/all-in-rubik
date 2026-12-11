@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { db, uid } from '../../db/db'
 import { useSettings, type TimerInput } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
+import { SiteHeader } from '../../components/layout/Layout'
 import { useModalCount } from '@rubik/shared/components/Modal'
 import { confirmDialog } from '@rubik/shared/components/dialogs'
 import { eventInfo, type EventId } from '@rubik/shared/lib/events'
@@ -26,7 +27,6 @@ import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
 import { TimerToolsMenu } from './TimerToolsMenu'
-import { supportsStepScrambles } from './timer-tool-scrambles'
 import { useMetronome } from './use-metronome'
 import { Button } from '@rubik/shared/components/ui/button'
 import { FullscreenIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
@@ -56,7 +56,6 @@ export default function TimerPage() {
   const { sessions, session, solves, times, setCurrent } = useCurrentSession()
   const event = session?.event ?? '333'
   const modalOpen = useModalCount((s) => s.count > 0)
-  const setFocus = useFocusMode((s) => s.setFocus)
   const manualFocus = useFocusMode((s) => s.manualFocus)
   const setManualFocus = useFocusMode((s) => s.setManualFocus)
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
@@ -278,20 +277,6 @@ export default function TimerPage() {
     return phase === 'idle' || phase === 'stopped'
   }
   const canOpenTools = () => phaseAllowsTools() && !saveBusyRef.current && !unsaved && useModalCount.getState().count === 0
-  const applyStepScramble = (sourceEvent: typeof event, sourceSessionId: string, value: string) => {
-    if (!phaseAllowsTools() || saveBusyRef.current || unsaved || sourceEvent !== event || !supportsStepScrambles(event)
-      || sourceSessionId !== session?.id || sourceSessionId !== useSettings.getState().currentSessionId) return false
-    ++reqRef.current
-    setLoading(false)
-    setScrambleError(null)
-    setHistory(scramble ? [scramble, value] : [value])
-    setIndex(scramble ? 1 : 0)
-    return true
-  }
-  useEffect(() => {
-    setFocus(active)
-    return () => setFocus(false)
-  }, [active, setFocus])
   useEffect(() => {
     const onFocusKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || modalOpen || active || saving || unsaved || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
@@ -349,20 +334,20 @@ export default function TimerPage() {
   return (
     <div className={`timer-page min-h-full min-w-0${manualFocus ? ' timer-page-focus' : ''}`}>
       {manualFocus && <button type="button" className="timer-focus-exit icon-action" aria-label="Exit focus mode" title="Exit focus mode" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={() => setManualFocus(false)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M6 18 18 6" /></svg></button>}
-      <header hidden={manualFocus} inert={active || manualFocus || saving || !!unsaved} className={`timer-page-header timer-controls ${active ? 'invisible' : ''}`}>
+      <SiteHeader hidden={manualFocus} inert={active || saving || !!unsaved} invisible={active}>
         <div className="timer-session-controls"><SessionSelector sessions={sessions} session={session} onSelect={setCurrent} /></div>
         <div className="timer-input-controls">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
-          <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
-            <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
-            <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
-            <TimerActionsMenu />
-          </div>
-          <TimerToolsMenu event={event} sessionId={session?.id} disabled={active || manualFocus || saving || !!unsaved} canOpen={canOpenTools} onApply={applyStepScramble} metronome={metronome} />
-          {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
+          <TimerToolsMenu disabled={active || manualFocus || saving || !!unsaved} canOpen={canOpenTools} metronome={metronome} />
         </div>
-      </header>
+        <div className="timer-site-actions flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
+          <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
+          <button type="button" data-visible={inspectionIndicatorVisible} disabled={!inspectionIndicatorVisible} tabIndex={inspectionIndicatorVisible ? 0 : -1} aria-hidden={!inspectionIndicatorVisible} aria-label="Disable inspection" className="timer-inspection-indicator" onClick={() => settings.set('inspection', false)} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><TimerIcon /></button>
+          <TimerActionsMenu />
+        </div>
+        {fullscreenError && <span role="status" className="timer-actions-error">{fullscreenError}</span>}
+      </SiteHeader>
       <TimerWorkspace active={active} focused={manualFocus && !unsaved} busy={saving || !!unsaved} solves={solves} times={times} event={event} widgets={{
         scramble: scrambleWidget,
         timer: <div className="flex min-h-full min-w-0 flex-1 flex-col [container-type:inline-size]">

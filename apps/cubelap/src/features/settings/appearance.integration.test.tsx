@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
 import TimerPage from '../timer/TimerPage'
@@ -17,7 +18,7 @@ let container: HTMLDivElement
 let root: Root
 const longScramble = Array(70).fill('R U').join(' ')
 function AppearanceIntegration() {
-  return <><SettingsPage /><TimerPage /></>
+  return <MemoryRouter><SettingsPage /><TimerPage /></MemoryRouter>
 }
 const click = async (selector: string) => { await act(async () => { container.querySelector<HTMLButtonElement>(selector)!.click() }) }
 function inputFor(label: string) {

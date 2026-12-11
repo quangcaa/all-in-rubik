@@ -183,7 +183,7 @@
 .cube-desk { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - 48px); }
 .cube-desk-stage { flex: 1; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px 24px 24px; }
 .cube-desk-scramble { align-self: stretch; width: 100%; }
-.cube-desk-scramble > div { padding: 0 !important; }
+.cube-desk-scramble > div { display: flex; flex: 1; min-width: 0; padding: 0 !important; }
 .cube-desk-scramble p { color: var(--timer-ink); }
 .cube-desk-scramble button { color: var(--timer-muted); font-size: 0.875rem; min-height: 44px; padding: 8px 14px; }
 .cube-desk-clock { flex: 1; justify-content: center; width: min(100%, 800px); display: flex; flex-direction: column; }
@@ -369,7 +369,11 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .timer-page-header { flex: 0 0 auto; }
 .cube-desk { min-height: 0; flex: 1 1 0; overflow: hidden; }
 .cube-desk-stage { min-height: 0; flex: 1 1 0; padding-bottom: 12px; overflow: hidden; }
-.cube-desk-scramble { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow: auto; scrollbar-width: none; }
+.cube-desk-scramble { display: flex; flex: 0 1 auto; min-height: 0; max-height: max(86px, 45%); }
+.cube-desk-scramble .scramble-layout { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
+.scramble-layout :is(p, textarea) { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.scramble-move { display: inline-block; max-width: 100%; }
+.scramble-actions { flex-shrink: 0; }
 .cube-desk-scramble p { line-height: 1.55; }
 .cube-desk-clock { min-height: 0; }
 .cube-desk-clock .font-mono.leading-none { font-size: clamp(4.25rem, min(15vw, 25dvh), 12rem) !important; }
@@ -412,7 +416,6 @@ body:has(.timer-page) { overflow: hidden; overscroll-behavior: none; }
 .hardware-timer-controls select { min-height: 44px; max-width: min(80vw, 20rem); }
 
 .cube-desk-main { display: contents; }
-.timer-page-focus .timer-page-header { display: none; }
 body:has(.timer-page-focus) { overflow: hidden; }
 .timer-page.timer-page-focus { position: fixed; inset: 0; height: 100dvh; min-height: 0; overflow: hidden; }
 .timer-page-focus .cube-desk-stage {
@@ -488,17 +491,49 @@ body:has(.timer-page-focus) { overflow: hidden; }
   .timer-site-links { gap: 2px; }
   .timer-site-links a { padding-inline: 5px; }
 }
-.app-shell--timer .timer-controls {
-  display: flex;
-  justify-content: space-between;
-  min-height: 44px;
-  gap: 4px 12px;
-  padding: 4px clamp(8px, 2vw, 24px);
-  background: var(--timer-bg);
+.timer-site-nav--controls {
+  position: relative;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: clamp(4px, 1vw, 12px);
+  padding-block: 4px;
 }
-.app-shell--timer .timer-controls[hidden] { display: none; }
-.app-shell--timer .timer-controls > .timer-input-controls { display: flex; align-items: center; width: auto; min-width: 0; flex-wrap: wrap; gap: 4px; }
-.timer-session-controls { min-width: 0; }
+.timer-site-nav--controls > .timer-site-brand { flex-shrink: 0; }
+.timer-site-nav--controls > .timer-input-controls { flex: none; margin-inline-start: auto; }
+.timer-site-nav--controls .timer-session-controls,
+.timer-site-nav--controls .timer-input-controls { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.timer-site-nav--controls .timer-session-controls > div { flex: 0 1 auto; flex-wrap: nowrap; gap: 4px; }
+.timer-site-nav--controls [aria-label="Session"].navbar-dropdown-trigger { min-width: 44px; }
+.timer-site-nav--controls .timer-session-controls [data-slot="select-trigger"] { flex: none; max-width: min(11rem, calc(100% - 48px)); }
+.timer-site-nav--controls [data-slot="select-value"] { display: block; }
+.timer-site-nav--controls .timer-input-controls [data-slot="select-trigger"] { flex: none; max-width: none; }
+.timer-site-nav--controls :is(.timer-actions-error, .timer-session-controls [role=alert]) {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 100%;
+  inset-inline-start: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+}
+@media (max-width: 640px) {
+  .timer-site-nav--controls .timer-site-brand span { display: none; }
+  .timer-site-nav--controls .timer-site-brand img { width: 22px; height: 22px; }
+  .timer-site-nav--controls .navbar-dropdown-trigger { gap: 2px; padding-inline: 3px; font-size: 0.75rem !important; }
+  .timer-site-nav--controls .navbar-dropdown-trigger > svg { width: 12px; height: 12px; }
+}
+@media (max-width: 420px) {
+  .timer-site-nav--controls .timer-inspection-indicator { display: none; }
+  .timer-site-nav--controls [aria-label="Session"].navbar-dropdown-trigger { gap: 1px; padding-inline: 1px; }
+  .timer-site-nav--controls [aria-label="Session"].navbar-dropdown-trigger > svg { width: 10px; height: 10px; }
+  .timer-site-nav--controls .timer-session-controls [data-slot="select-trigger"] > svg { display: none; }
+}
+@media (pointer: coarse) {
+  .timer-site-actions > button[aria-haspopup=menu] { min-width: 44px; }
+}
 .app-shell--timer .cube-desk-stage { padding: 6px clamp(8px, 2vw, 24px); }
 .app-shell--timer .cube-desk-clock .no-select { gap: 4px; padding-block: 6px; }
 .app-shell--timer .cube-desk-clock .no-select > .timer-last-penalties { margin-top: 0; }
@@ -517,7 +552,7 @@ body:has(.timer-page-focus) { overflow: hidden; }
 @media (max-height: 500px) {
   .app-shell--timer .cube-desk .cube-desk-panels { flex-basis: 30dvh; }
   .app-shell--timer .cube-desk:not(.cube-desk-active, .cube-desk-focused) .cube-desk-stage { overflow-y: auto; }
-  .app-shell--timer .cube-desk:not(.cube-desk-active, .cube-desk-focused) .cube-desk-scramble { flex-shrink: 0; max-height: 55%; }
+  .app-shell--timer .cube-desk:not(.cube-desk-active, .cube-desk-focused) .cube-desk-scramble { flex-shrink: 0; max-height: max(86px, 55%); }
   .app-shell--timer .cube-desk:not(.cube-desk-active, .cube-desk-focused) .cube-desk-clock { min-height: 80px; }
   .app-shell--timer .cube-desk:not(.cube-desk-active, .cube-desk-focused) .cube-desk-clock .timer-digits { font-size: min(var(--timer-fit, 100cqw), calc(clamp(2.25rem, 13dvh, 4.25rem) * var(--timer-scale, 1))) !important; }
 }

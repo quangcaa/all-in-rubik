@@ -1,28 +1,35 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { useFocusMode } from '../../components/layout/focusMode'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, useSettings } from '../../store/settings'
 import type { KPattern } from 'cubing/kpuzzle'
 import type { EventId } from '@rubik/shared/lib/events'
+import type { Solve } from '@rubik/shared/lib/types'
 import { scrambledPattern, useSmartCube, type SmartMove } from '../bluetooth/smartCube'
 import type { HardwareTimerEvent } from './hardware-timer-state'
-import TimerPage from './TimerPage'
+import { Layout } from '../../components/layout/Layout'
+import Timer from './TimerPage'
 
-const { state, put, get, transaction, generate } = vi.hoisted(() => ({
-  state: { event: '333' as EventId }, put: vi.fn(), get: vi.fn(), generate: vi.fn(),
+function TimerPage() {
+  return <MemoryRouter><Layout><Timer /></Layout></MemoryRouter>
+}
+
+const { state, put, get, update, transaction } = vi.hoisted(() => ({
+  state: { event: '333' as EventId, solves: [] as Solve[] }, put: vi.fn(), get: vi.fn(), update: vi.fn(),
   transaction: vi.fn(async (_mode, _sessions, _solves, action: () => Promise<void>) => action()),
 }))
 vi.mock('./useCurrentSession', () => ({ useCurrentSession: () => {
   const session = { id: 'practice', name: 'Practice', event: state.event }
-  return { session, sessions: [session], solves: [], times: [], setCurrent: vi.fn() }
+  return { session, sessions: [session], solves: state.solves, times: [], setCurrent: vi.fn() }
 } }))
 vi.mock('./ScramblePreview', () => ({ ScramblePreview: () => null }))
 vi.mock('./scramble', () => ({
   nextScramble: async (event: EventId) => event === 'other' ? '' : event === '222' ? 'U F2' : "R U R' F2",
-  generateScramble: generate,
 }))
-vi.mock('../../db/db', () => ({ db: { transaction, sessions: { get }, solves: { put } }, uid: () => 'solve-id' }))
+vi.mock('../../db/db', () => ({ db: { transaction, sessions: { get }, solves: { put, update } }, uid: () => 'solve-id' }))
 let hardwareEvent: (event: HardwareTimerEvent) => void
 vi.mock('./hardware-timer-connection', () => {
   const connect = async (emit: typeof hardwareEvent) => {
@@ -51,7 +58,6 @@ const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[rol
 const currentScramble = () => container.querySelector('.scramble-display p')?.textContent?.trim().replace(/\s+/g, ' ')
 const key = (target: EventTarget, type: string, value: string, code: string) => target.dispatchEvent(new KeyboardEvent(type, { key: value, code, bubbles: true, cancelable: true }))
 const openTools = async () => { await act(async () => { key(button('Tools')!, 'keydown', ' ', 'Space') }) }
-const choose = async (label: string) => { await openTools(); await act(async () => { item(label)!.click() }) }
 const click = async (label: string) => { await act(async () => { button(label)!.click() }) }
 
 beforeEach(async () => {
@@ -60,6 +66,7 @@ beforeEach(async () => {
   put.mockReset().mockResolvedValue(undefined)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   state.event = '333'
+  state.solves = []
   useSettings.setState({ ...DEFAULT_SETTINGS, currentSessionId: 'practice', inspection: false, holdTime: 0 })
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
@@ -75,63 +82,112 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-it('opens Tools by keyboard without arming the timer and applies the generated scramble to Timer history', async () => {
-  expect(currentScramble()).toBe("R U R' F2")
-  await choose('Scramble by step')
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('not competition scrambles')
-  await click('F2L')
-  await click('Generate')
-  const practice = document.querySelector('[aria-label="Practice scramble"]')?.textContent
-  expect(practice).toBeTruthy()
-  await click('Use in Timer')
-  expect(currentScramble()).toBe(practice)
-  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Previous scramble"]')!.click() })
+it('keeps navigation and timer controls in one header and hides it in focus mode', async () => {
+  const headers = container.querySelectorAll('header')
+  expect(headers).toHaveLength(1)
+  const header = headers[0]
+  for (const label of ['Session', 'Cube type', 'Timer input method', 'Timer actions']) {
+    expect(header.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
+  }
+  expect(header.contains(button('Tools')!)).toBe(true)
+  await act(async () => useFocusMode.getState().setManualFocus(true))
+  expect(header.hidden).toBe(true)
+  await act(async () => useFocusMode.getState().setManualFocus(false))
+  expect(header.hidden).toBe(false)
+})
+
+it('opens Settings from the rightmost Timer menu with the keyboard', async () => {
+  const header = container.querySelector('header')!
+  const trigger = header.lastElementChild!.querySelector<HTMLButtonElement>('button[aria-label="Timer actions"]')!
+  expect(header.querySelector('a[href="/settings"]')).toBeNull()
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => { key(trigger, 'keydown', 'Enter', 'Enter') })
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  const settings = item('Settings')!
+  expect(settings.getAttribute('href')).toBe('/settings')
+  await act(async () => { key(settings, 'keydown', 'Enter', 'Enter') })
+  expect(container.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/settings')
+  expect(document.querySelector('[role="menu"][aria-label="Timer actions"]')).toBeNull()
+})
+
+it('opens Tools by keyboard without arming the timer and lists only Metronome', async () => {
+  await act(async () => useSettings.setState({ inspection: true }))
+  await openTools()
+  const menu = document.querySelector('[role="menu"][aria-label="Tools"]')!
+  await act(async () => { key(menu, 'keyup', ' ', 'Space') })
+  expect([...menu.querySelectorAll('[role="menuitem"]')].map((node) => node.textContent)).toEqual(['Metronome'])
+  expect(button('Tools')?.disabled).toBe(false)
+  await act(async () => { key(item('Metronome')!, 'keydown', 'Enter', 'Enter') })
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Metronome')
+  expect(document.querySelector('[role="menu"][aria-label="Tools"]')).toBeNull()
   expect(currentScramble()).toBe("R U R' F2")
 })
 
-it('blocks an unsupported step and does not offer automatic batches for Other', async () => {
+it('keeps Metronome available for Other', async () => {
   state.event = 'other'
   await act(async () => root.render(<TimerPage />))
   await openTools()
-  expect(item('Scramble by step')?.getAttribute('aria-disabled')).toBe('true')
-  expect(item('Bulk scrambles')?.getAttribute('aria-disabled')).toBe('true')
   expect(item('Metronome')?.hasAttribute('aria-disabled')).toBe(false)
 })
 
-it('generates, copies and downloads a bulk list without replacing the Timer scramble', async () => {
-  generate.mockResolvedValue('D R F')
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:scrambles')
-  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  vi.stubGlobal('navigator', { clipboard: { writeText } })
-  await choose('Bulk scrambles')
-  await click('Generate')
-  expect(generate.mock.calls.every((call) => call[0] === '333')).toBe(true)
-  expect(generate).toHaveBeenCalledTimes(10)
-  await click('Copy')
-  const expected = Array(10).fill('D R F').join('\n')
-  expect(writeText).toHaveBeenCalledWith(expected)
-  await click('Download .txt')
-  const blob = createObjectURL.mock.calls[0]?.[0] as Blob
-  expect(await blob.text()).toBe(`${expected}\n`)
-  expect(download.mock.contexts[0]).toMatchObject({ download: 'scrambles-333.txt', href: 'blob:scrambles' })
-  expect(currentScramble()).toBe("R U R' F2")
+const touch = (target: Element, type: string, x = 30, y = 30) => {
+  const point = new Touch({ identifier: 1, target, clientX: x, clientY: y })
+  const touches = type === 'touchend' ? [] : [point]
+  return target.dispatchEvent(new TouchEvent(type, { touches, changedTouches: [point], bubbles: true, cancelable: true }))
+}
+
+it('leaves Space to a focused Next scramble button instead of opening inspection', async () => {
+  await act(async () => useSettings.setState({ inspection: true }))
+  const next = container.querySelector<HTMLButtonElement>('button[aria-label="Next scramble"]')!
+  next.focus()
+  await act(async () => {
+    expect(key(next, 'keydown', ' ', 'Space')).toBe(true)
+    expect(key(next, 'keyup', ' ', 'Space')).toBe(true)
+    // Synthetic key events do not issue the browser's native click.
+    next.click()
+  })
+  expect(button('Tools')?.disabled).toBe(false)
+  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Previous scramble"]')?.disabled).toBe(false)
 })
 
-it('drops a pending batch when the event changes and does not reopen it on return', async () => {
-  let finish!: (scramble: string) => void
-  generate.mockReturnValueOnce(new Promise<string>((resolve) => { finish = resolve }))
-  await choose('Bulk scrambles')
-  await click('Generate')
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Generating scrambles')
-  state.event = '222'
-  await act(async () => root.render(<TimerPage />))
-  await act(async () => finish('old scramble'))
-  expect(generate).toHaveBeenCalledTimes(1)
-  state.event = '333'
-  await act(async () => root.render(<TimerPage />))
-  expect(document.querySelector('[aria-label="Generated scrambles"]')).toBeNull()
-  expect(button('Generate')).toBeUndefined()
+it.each(['+2', 'DNF'] as const)('leaves the nested %s penalty button tappable without starting inspection', async (penalty) => {
+  state.solves = [{ id: 'previous', sessionId: 'practice', time: 1234, penalty: 'none', scramble: 'R U', createdAt: 1 }]
+  await act(async () => {
+    useSettings.setState({ inspection: true })
+    root.render(<TimerPage />)
+  })
+  const control = [...container.querySelectorAll<HTMLButtonElement>('.timer-last-penalties button')].find((button) => button.textContent === penalty)!
+  await act(async () => {
+    expect(touch(control, 'touchstart')).toBe(true)
+    expect(touch(control, 'touchend')).toBe(true)
+    control.click()
+  })
+  expect(button('Tools')?.disabled).toBe(false)
+  expect(update).toHaveBeenCalledExactlyOnceWith('previous', { penalty })
+})
+
+it('cancels a timer swipe and still supports tap, hold, and touch stop', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  await act(async () => useSettings.setState({ inspection: true, holdTime: 100 }))
+  const area = container.querySelector('.cube-desk-clock .no-select')!
+  const digits = () => area.querySelector('.timer-digits')?.textContent
+  const gesture = (type: string, x?: number, y?: number) => touch(area, type, x, y)
+  vi.advanceTimersByTime(1)
+  await act(async () => { gesture('touchstart'); gesture('touchmove', 70); gesture('touchend', 70) })
+  expect(digits()).toMatch(/^0\.0+$/)
+  expect(button('Tools')?.disabled).toBe(false)
+  expect(put).not.toHaveBeenCalled()
+  await act(async () => { gesture('touchstart'); gesture('touchend', 32) })
+  expect(digits()).toBe('15')
+  await act(async () => { gesture('touchstart'); vi.advanceTimersByTime(101); gesture('touchmove', 30, 70); gesture('touchend', 30, 70) })
+  expect(digits()).toBe('15')
+  expect(put).not.toHaveBeenCalled()
+  await act(async () => { gesture('touchstart'); vi.advanceTimersByTime(101); gesture('touchend') })
+  expect(digits()).toMatch(/^0\.0+$/)
+  expect(button('Tools')?.disabled).toBe(true)
+  vi.advanceTimersByTime(1234)
+  await act(async () => { gesture('touchstart'); gesture('touchend') })
+  expect(put).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ time: 1234, penalty: 'none' }))
 })
 
 it('locks Tools while timing and refuses to insert a solve for a deleted session', async () => {

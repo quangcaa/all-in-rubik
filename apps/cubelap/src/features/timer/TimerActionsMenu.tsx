@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSettings } from '../../store/settings'
 import { useFocusMode } from '../../components/layout/focusMode'
-import { ChevronDownIcon, FullscreenIcon, TargetIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
+import { ChevronDownIcon, FullscreenIcon, SettingsIcon, TargetIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
 import { Button } from '@rubik/shared/components/ui/button'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuTrigger } from '@rubik/shared/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@rubik/shared/components/ui/dropdown-menu'
 
 export function TimerActionsMenu() {
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
@@ -33,6 +34,8 @@ export function TimerActionsMenu() {
           <DropdownMenuCheckboxItem checked={manualFocus} onCheckedChange={setManualFocus}><TargetIcon />Focus Mode</DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem checked={inspection} onCheckedChange={(checked) => set('inspection', checked)}><TimerIcon />Inspection</DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link to="/settings"><SettingsIcon />Settings</Link></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
     {error && <span className="timer-actions-error" role="status">{error}</span>}
