@@ -325,8 +325,8 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toMatch(/button\[aria-pressed=true\] \{[^}]*font-weight: 700/)
     expect(moduleStyles).toMatch(/\.module-last-actions \{[^}]*flex-wrap: wrap;[^}]*margin-top: auto/)
     expect(moduleStyles).not.toContain('.module-last-scramble')
-    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty="+2"][aria-pressed=true] { color: #facc15; }')
-    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty=DNF][aria-pressed=true] { color: #ef4444; }')
+    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty="+2"][aria-pressed=true] { color: var(--timer-warning); }')
+    expect(moduleStyles).toContain('.module-last-solve .module-penalties button[data-penalty=DNF][aria-pressed=true] { color: var(--timer-danger); }')
     expect(moduleStyles).toMatch(/@media \(max-width: 1023px\), \(pointer: coarse\) \{\s*\.module-last-info, \.module-last-delete, \.module-last-solve \.module-penalties button \{ min-width: 44px; min-height: 44px;/)
   })
   it('renders seven default metrics in four rows with current and PB averages paired without changing settings', () => {

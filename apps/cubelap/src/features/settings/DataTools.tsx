@@ -95,7 +95,7 @@ export function DataTools({ sessionId, sessionName }: { sessionId: string | null
           }}
         />
       </div>
-      <p className="mt-2 text-xs modal-muted">CubeLap backups include Trainer custom cases, favorites and layout. Merge combines cases and favorites (the file wins for matching case IDs) and keeps this device’s layout. Replace restores the file’s catalog when present.</p>
+      <p className="mt-2 text-xs modal-muted">Merge keeps this device’s Trainer layout; Replace restores the file’s.</p>
       {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-[var(--app-success)]' : 'text-[var(--app-danger)]'}`}>{msg.text}</p>}
     </section>
   )
