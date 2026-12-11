@@ -5,7 +5,7 @@ import { CUBEDESK_EVENTS, eventInfo, type EventId } from '@rubik/shared/lib/even
 import type { Session } from '@rubik/shared/lib/types'
 import { useArrowScroll } from '@rubik/shared/lib/useArrowScroll'
 import { Modal } from '@rubik/shared/components/Modal'
-import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
+import { PuzzleIcon } from './PuzzleIcon'
 import { ChevronDownIcon } from '@rubik/shared/components/layout/icons'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@rubik/shared/components/ui/dropdown-menu'
 
@@ -130,6 +130,9 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
     { id: 'rename', label: 'Rename session', icon: PencilIcon, disabled: !session, destructive: false },
     { id: 'delete', label: 'Delete session', icon: Trash2Icon, disabled: !session || sessions.length <= 1, destructive: true },
   ] as const
+  const currentId = session?.event ?? '333'
+  const currentEvent = CUBEDESK_EVENTS.find((event) => event.id === currentId) ?? { id: currentId, name: eventInfo(currentId).name }
+  const puzzleOptions = CUBEDESK_EVENTS.some((event) => event.id === currentId) ? CUBEDESK_EVENTS : [currentEvent, ...CUBEDESK_EVENTS]
 
   return (
     <div className="flex min-w-0 basis-full flex-wrap items-center gap-1.5 sm:flex-1 sm:basis-0">
@@ -167,20 +170,29 @@ export function SessionSelector({ sessions, session, onSelect }: Props) {
           </SessionMenuViewport>
         </DropdownMenuContent>
       </DropdownMenu>
-      <NavbarDropdown
-        label="Cube type"
-        value={session?.event ?? '333'}
-        onChange={(value) => {
-          setError('')
-          if (session) void changeSessionEvent(session.id, value as EventId).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not change puzzle. Please try again.'))
-        }}
-        disabled={!session}
-        options={[
-          ...(session && !CUBEDESK_EVENTS.some((event) => event.id === session.event)
-            ? [{ value: session.event, label: `${eventInfo(session.event).name} (saved session)` }] : []),
-          ...CUBEDESK_EVENTS.map((event) => ({ value: event.id, label: event.name })),
-        ]}
-      />
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger className="navbar-dropdown-trigger puzzle-trigger pointer-coarse:min-h-11" aria-label="Cube type"
+          title={currentEvent.name} disabled={!session}
+          onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+          <PuzzleIcon event={currentEvent.id} className="puzzle-icon" />
+          <ChevronDownIcon className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="Cube type" align="start" className="puzzle-grid-menu"
+          onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+          <DropdownMenuRadioGroup value={currentEvent.id} aria-label="Cube types" className="puzzle-grid"
+            onValueChange={(value) => {
+              setError('')
+              if (session) void changeSessionEvent(session.id, value as EventId).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not change puzzle. Please try again.'))
+            }}>
+            {puzzleOptions.map((event) => (
+              <DropdownMenuRadioItem key={event.id} value={event.id} aria-label={event.name} title={event.name}
+                textValue={event.name} className="puzzle-tile">
+                <PuzzleIcon event={event.id} className="puzzle-icon" />
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {error && !action && <span role="alert" className="w-full text-xs text-rose-400">{error}</span>}
       {action && (
         <Modal open={dialogOpen} title={title} closeDisabled={busy} onClose={() => { if (!busy) setDialogOpen(false) }} onExited={() => setAction(null)}>

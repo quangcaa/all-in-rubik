@@ -17,19 +17,20 @@ const { captured } = vi.hoisted(() => ({ captured: {
   actions: [] as ComponentProps<typeof Menu.DropdownMenuItem>[],
   labels: [] as ComponentProps<typeof Menu.DropdownMenuLabel>[],
   actionGroup: undefined as ComponentProps<typeof Menu.DropdownMenuGroup> | undefined,
+  puzzle: { tiles: [] } as { trigger?: ComponentProps<typeof Menu.DropdownMenuTrigger>; content?: ComponentProps<typeof Menu.DropdownMenuContent>; radioGroup?: ComponentProps<typeof Menu.DropdownMenuRadioGroup>; tiles: ComponentProps<typeof Menu.DropdownMenuRadioItem>[] },
 } }))
 
 vi.mock('@rubik/shared/components/ui/dropdown-menu', () => {
   const children = ({ children }: { children?: ReactNode }) => <>{children}</>
   return {
-    DropdownMenu: (props: ComponentProps<typeof Menu.DropdownMenu>) => { captured.root = props; return children(props) },
-    DropdownMenuTrigger: (props: ComponentProps<typeof Menu.DropdownMenuTrigger>) => { captured.trigger = props; return <button title={props.title}>{props.children}</button> },
-    DropdownMenuContent: (props: ComponentProps<typeof Menu.DropdownMenuContent>) => { captured.content = props; return children(props) },
+    DropdownMenu: (props: ComponentProps<typeof Menu.DropdownMenu>) => { captured.root ??= props; return children(props) },
+    DropdownMenuTrigger: (props: ComponentProps<typeof Menu.DropdownMenuTrigger>) => { if (props['aria-label'] === 'Cube type') captured.puzzle.trigger = props; else captured.trigger = props; return <button title={props.title}>{props.children}</button> },
+    DropdownMenuContent: (props: ComponentProps<typeof Menu.DropdownMenuContent>) => { if (props['aria-label'] === 'Cube type') captured.puzzle.content = props; else captured.content = props; return children(props) },
     DropdownMenuGroup: (props: ComponentProps<typeof Menu.DropdownMenuGroup>) => { captured.actionGroup = props; return children(props) },
     DropdownMenuLabel: (props: ComponentProps<typeof Menu.DropdownMenuLabel>) => { captured.labels.push(props); return children(props) },
     DropdownMenuSeparator: () => <hr />,
-    DropdownMenuRadioGroup: (props: ComponentProps<typeof Menu.DropdownMenuRadioGroup>) => { captured.radioGroup = props; return children(props) },
-    DropdownMenuRadioItem: (props: ComponentProps<typeof Menu.DropdownMenuRadioItem>) => { captured.radios.push(props); return children(props) },
+    DropdownMenuRadioGroup: (props: ComponentProps<typeof Menu.DropdownMenuRadioGroup>) => { if (props.className === 'puzzle-grid') captured.puzzle.radioGroup = props; else captured.radioGroup = props; return children(props) },
+    DropdownMenuRadioItem: (props: ComponentProps<typeof Menu.DropdownMenuRadioItem>) => { (props.className === 'puzzle-tile' ? captured.puzzle.tiles : captured.radios).push(props); return children(props) },
     DropdownMenuItem: (props: ComponentProps<typeof Menu.DropdownMenuItem>) => { captured.actions.push(props); return children(props) },
   }
 })
@@ -42,6 +43,8 @@ const sessions: Session[] = [
 ]
 
 beforeEach(() => {
+  captured.root = undefined
+  captured.puzzle = { tiles: [] }
   captured.radios = []
   captured.actions = []
   captured.labels = []
@@ -170,8 +173,33 @@ describe('Session menu', () => {
     }
   })
 
+  it('picks the puzzle from an icon-only square grid', () => {
+    renderToStaticMarkup(<SessionSelector sessions={sessions} session={sessions[1]} onSelect={vi.fn()} />)
+    const { trigger, content, radioGroup, tiles } = captured.puzzle
+    expect(trigger?.title).toBe('2x2')
+    expect(trigger?.className).toContain('puzzle-trigger')
+    expect(content?.className).toBe('puzzle-grid-menu')
+    expect(radioGroup?.value).toBe('222')
+    expect(tiles).toHaveLength(16)
+    expect(tiles.map((tile) => tile['aria-label'])).toEqual(tiles.map((tile) => tile.title))
+    expect(tiles[0]['aria-label']).toBe('2x2')
+    for (const tile of tiles) expect(renderToStaticMarkup(<>{tile.children}</>)).toMatch(/^<svg[^>]*data-puzzle="[^"]+"/)
+  })
+
+  it('keeps a legacy saved puzzle selectable at the start of the grid', () => {
+    renderToStaticMarkup(<SessionSelector sessions={sessions} session={{ ...sessions[0], event: '333fm' }} onSelect={vi.fn()} />)
+    expect(captured.puzzle.tiles).toHaveLength(17)
+    expect(captured.puzzle.tiles[0].value).toBe('333fm')
+    expect(captured.puzzle.trigger?.title).toBe('3x3 Fewest Moves')
+  })
+
   it('isolates trigger and content keyboard events without preventing Radix activation', () => {
     renderToStaticMarkup(<SessionSelector sessions={sessions} session={sessions[0]} onSelect={vi.fn()} />)
+    for (const props of [captured.puzzle.trigger, captured.puzzle.content]) {
+      const event = { stopPropagation: vi.fn() }
+      props?.onKeyDown?.(event as unknown as KeyboardEvent<HTMLButtonElement> & KeyboardEvent<HTMLDivElement>)
+      expect(event.stopPropagation).toHaveBeenCalledOnce()
+    }
     for (const props of [captured.trigger, captured.content]) {
       for (const handler of ['onKeyDown', 'onKeyUp'] as const) {
         const event = { stopPropagation: vi.fn(), preventDefault: vi.fn() }
