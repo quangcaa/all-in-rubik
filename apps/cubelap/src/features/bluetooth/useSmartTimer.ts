@@ -122,5 +122,5 @@ export function useSmartTimer(opts: {
     setNotice('')
     publish()
   }
-  return { ...snapshot, getPhase: () => engine.current.phase, clock, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
+  return { ...snapshot, clock, scrambleMoves, forceReady, cancel, connected: status === 'connected', targetError, targetReady, notice }
 }

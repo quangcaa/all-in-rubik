@@ -491,8 +491,8 @@ body:has(.timer-page-focus) { overflow: hidden; }
 }
 .timer-site-nav--controls > .timer-site-brand { flex-shrink: 0; }
 .timer-site-nav--controls > .timer-input-controls { flex: none; margin-inline-start: auto; }
-.timer-site-nav--controls .timer-session-controls,
-.timer-site-nav--controls .timer-input-controls { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.timer-site-nav--controls .timer-session-controls { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.timer-site-nav--controls .timer-input-controls { display: flex; align-items: center; min-width: 0; }
 .timer-site-nav--controls .timer-session-controls > div { flex: 0 1 auto; flex-wrap: nowrap; gap: 4px; }
 .timer-site-nav--controls [aria-label="Session"].navbar-dropdown-trigger { min-width: 44px; }
 .timer-site-nav--controls .timer-session-controls [data-slot="select-trigger"] { flex: none; max-width: min(11rem, calc(100% - 48px)); }

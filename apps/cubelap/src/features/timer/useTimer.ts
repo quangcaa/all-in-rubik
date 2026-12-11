@@ -281,5 +281,5 @@ export function useTimer(opts: TimerOptions) {
   // Đọc ref lúc render là an toàn ở đây: mọi thay đổi inspectStartRef đều đi kèm đổi phase
   const inInspection = phase === 'inspecting' || ((phase === 'holding' || phase === 'ready') && inspectStartRef.current !== 0)
 
-  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel, cancelPress, getPhase: () => phaseRef.current }
+  return { phase, elapsed, clock, inspectionLeft, inspectionState, inInspection, press, release, cancel, cancelPress }
 }

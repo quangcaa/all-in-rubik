@@ -26,9 +26,6 @@ import { INPUT_METHODS } from './input-methods'
 import { useHardwareTimer } from './use-hardware-timer'
 import { HardwareTimerControls } from './hardware-timer-controls'
 import { TimerActionsMenu } from './TimerActionsMenu'
-import { TimerToolsMenu } from './TimerToolsMenu'
-import { useMetronome } from './use-metronome'
-import { Button } from '@rubik/shared/components/ui/button'
 import { FullscreenIcon, TimerIcon } from '@rubik/shared/components/layout/icons'
 
 import { inspectionAlert } from './inspection-audio'
@@ -270,13 +267,6 @@ export default function TimerPage() {
   const active = mode === 'timer' ? timer.phase !== 'idle' && timer.phase !== 'stopped'
     : hardwareMode ? hardware.phase !== 'idle' && hardware.phase !== 'stopped'
     : mode === 'smartcube' && smart.phase === 'running'
-  const metronome = useMetronome()
-  const phaseAllowsTools = () => {
-    if (mode === 'smartcube') return smart.getPhase() !== 'running'
-    const phase = hardwareMode ? hardware.getPhase() : mode === 'timer' ? timer.getPhase() : 'idle'
-    return phase === 'idle' || phase === 'stopped'
-  }
-  const canOpenTools = () => phaseAllowsTools() && !saveBusyRef.current && !unsaved && useModalCount.getState().count === 0
   useEffect(() => {
     const onFocusKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || modalOpen || active || saving || unsaved || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
@@ -339,7 +329,6 @@ export default function TimerPage() {
         <div className="timer-input-controls">
           <NavbarDropdown label="Timer input method" value={mode} onChange={(value) => settings.set('timerInput', value as TimerInput)}
             options={INPUT_METHODS.map(({ value, label }) => ({ value, label, disabled: value === 'smartcube' && !smartCompatible }))} />
-          <TimerToolsMenu disabled={active || manualFocus || saving || !!unsaved} canOpen={canOpenTools} metronome={metronome} />
         </div>
         <div className="timer-site-actions flex shrink-0 items-center overflow-hidden rounded-md border border-[var(--timer-border)] transition-colors [&>button]:!rounded-none [&>button[aria-haspopup]]:!border-0 [&>button]:!ring-0 [&>button]:!shadow-none">
           <button type="button" data-visible={fullscreen} disabled={!fullscreen} tabIndex={fullscreen ? 0 : -1} aria-hidden={!fullscreen} aria-label="Exit full screen" className="timer-inspection-indicator" onClick={() => { void exitFullscreen() }} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}><FullscreenIcon /></button>
@@ -406,10 +395,6 @@ export default function TimerPage() {
             {sessionError !== 'deleted' && <button type="button" className="btn-primary" disabled={saving} onClick={() => { void persistSolve(unsaved) }}>Retry save</button>}
             <button type="button" className="btn-primary" disabled={saving} onClick={() => { setUnsaved(null); setSessionError(null) }}>Discard unsaved solve</button>
           </div>}
-          {(metronome.starting || metronome.playingBpm !== null) && <Button type="button" variant="outline" size="sm" className="mb-2 self-center" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onClick={metronome.stop}>
-            Stop metronome{metronome.playingBpm !== null ? ` (${metronome.playingBpm} BPM)` : ''}
-          </Button>}
-
         </div>,
         preview: previewWidget,
         history: historyWidget,

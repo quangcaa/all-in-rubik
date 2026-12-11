@@ -187,7 +187,7 @@ export function useHardwareTimer(options: {
 
   const left = (options.inspectionDuration ?? 15) * 1000 - (state.inspectionAt == null ? 0 : now - state.inspectionAt)
   return {
-    phase: state.phase, getPhase: () => stateRef.current.phase, status, notice, error, connect, disconnect, clock,
+    phase: state.phase, status, notice, error, connect, disconnect, clock,
     elapsed: state.startedAt == null ? state.elapsed : Math.max(0, now - state.startedAt),
     inspectionLeft: left,
     inspectionState: (left < -2000 ? 'DNF' : left < 0 ? '+2' : 'none') as Penalty,

@@ -57,7 +57,7 @@ const button = (label: string) => [...document.querySelectorAll('button')].find(
 const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) => node.textContent === label)
 const currentScramble = () => container.querySelector('.scramble-display p')?.textContent?.trim().replace(/\s+/g, ' ')
 const key = (target: EventTarget, type: string, value: string, code: string) => target.dispatchEvent(new KeyboardEvent(type, { key: value, code, bubbles: true, cancelable: true }))
-const openTools = async () => { await act(async () => { key(button('Tools')!, 'keydown', ' ', 'Space') }) }
+const headerLocked = () => container.querySelector('header')!.hasAttribute('inert')
 const click = async (label: string) => { await act(async () => { button(label)!.click() }) }
 
 beforeEach(async () => {
@@ -89,7 +89,7 @@ it('keeps navigation and timer controls in one header and hides it in focus mode
   for (const label of ['Session', 'Cube type', 'Timer input method', 'Timer actions']) {
     expect(header.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
   }
-  expect(header.contains(button('Tools')!)).toBe(true)
+  expect(button('Tools')).toBeUndefined()
   await act(async () => useFocusMode.getState().setManualFocus(true))
   expect(header.hidden).toBe(true)
   await act(async () => useFocusMode.getState().setManualFocus(false))
@@ -110,26 +110,6 @@ it('opens Settings from the rightmost Timer menu with the keyboard', async () =>
   expect(document.querySelector('[role="menu"][aria-label="Timer actions"]')).toBeNull()
 })
 
-it('opens Tools by keyboard without arming the timer and lists only Metronome', async () => {
-  await act(async () => useSettings.setState({ inspection: true }))
-  await openTools()
-  const menu = document.querySelector('[role="menu"][aria-label="Tools"]')!
-  await act(async () => { key(menu, 'keyup', ' ', 'Space') })
-  expect([...menu.querySelectorAll('[role="menuitem"]')].map((node) => node.textContent)).toEqual(['Metronome'])
-  expect(button('Tools')?.disabled).toBe(false)
-  await act(async () => { key(item('Metronome')!, 'keydown', 'Enter', 'Enter') })
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Metronome')
-  expect(document.querySelector('[role="menu"][aria-label="Tools"]')).toBeNull()
-  expect(currentScramble()).toBe("R U R' F2")
-})
-
-it('keeps Metronome available for Other', async () => {
-  state.event = 'other'
-  await act(async () => root.render(<TimerPage />))
-  await openTools()
-  expect(item('Metronome')?.hasAttribute('aria-disabled')).toBe(false)
-})
-
 const touch = (target: Element, type: string, x = 30, y = 30) => {
   const point = new Touch({ identifier: 1, target, clientX: x, clientY: y })
   const touches = type === 'touchend' ? [] : [point]
@@ -146,7 +126,7 @@ it('leaves Space to a focused Next scramble button instead of opening inspection
     // Synthetic key events do not issue the browser's native click.
     next.click()
   })
-  expect(button('Tools')?.disabled).toBe(false)
+  expect(headerLocked()).toBe(false)
   expect(container.querySelector<HTMLButtonElement>('button[aria-label="Previous scramble"]')?.disabled).toBe(false)
 })
 
@@ -162,7 +142,7 @@ it.each(['+2', 'DNF'] as const)('leaves the nested %s penalty button tappable wi
     expect(touch(control, 'touchend')).toBe(true)
     control.click()
   })
-  expect(button('Tools')?.disabled).toBe(false)
+  expect(headerLocked()).toBe(false)
   expect(update).toHaveBeenCalledExactlyOnceWith('previous', { penalty })
 })
 
@@ -175,7 +155,7 @@ it('cancels a timer swipe and still supports tap, hold, and touch stop', async (
   vi.advanceTimersByTime(1)
   await act(async () => { gesture('touchstart'); gesture('touchmove', 70); gesture('touchend', 70) })
   expect(digits()).toMatch(/^0\.0+$/)
-  expect(button('Tools')?.disabled).toBe(false)
+  expect(headerLocked()).toBe(false)
   expect(put).not.toHaveBeenCalled()
   await act(async () => { gesture('touchstart'); gesture('touchend', 32) })
   expect(digits()).toBe('15')
@@ -184,25 +164,25 @@ it('cancels a timer swipe and still supports tap, hold, and touch stop', async (
   expect(put).not.toHaveBeenCalled()
   await act(async () => { gesture('touchstart'); vi.advanceTimersByTime(101); gesture('touchend') })
   expect(digits()).toMatch(/^0\.0+$/)
-  expect(button('Tools')?.disabled).toBe(true)
+  expect(headerLocked()).toBe(true)
   vi.advanceTimersByTime(1234)
   await act(async () => { gesture('touchstart'); gesture('touchend') })
   expect(put).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ time: 1234, penalty: 'none' }))
 })
 
-it('locks Tools while timing and refuses to insert a solve for a deleted session', async () => {
+it('locks the header while timing and refuses to insert a solve for a deleted session', async () => {
   vi.useFakeTimers()
   get.mockResolvedValueOnce(undefined)
   await act(async () => { key(window, 'keydown', ' ', 'Space'); vi.advanceTimersByTime(1) })
   await act(async () => { key(window, 'keyup', ' ', 'Space') })
-  expect(button('Tools')?.disabled).toBe(true)
+  expect(headerLocked()).toBe(true)
   await act(async () => { key(window, 'keydown', ' ', 'Space') })
   expect(transaction).toHaveBeenCalledWith('rw', expect.objectContaining({ get }), expect.objectContaining({ put }), expect.any(Function))
   expect(get).toHaveBeenCalledWith('practice')
   expect(put).not.toHaveBeenCalled()
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('session was deleted')
   await click('Discard unsaved solve')
-  expect(button('Tools')?.disabled).toBe(false)
+  expect(headerLocked()).toBe(false)
 })
 
 it.each([true, false])('keeps the original result when another tab changes the event (live update before stop: %s)', async (liveUpdate) => {
