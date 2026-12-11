@@ -4,7 +4,7 @@ import { useCurrentSession } from '../timer/useCurrentSession'
 import { DataTools } from './DataTools'
 import { DEFAULT_SETTINGS, exportPreferences, parsePreferences, useSettings, type ScramblePreview, type TimerInput } from '../../store/settings'
 import { downloadJson, exportCubeLoreProgress } from '../../db/importExport'
-import { MODULE_OPTIONS, type TimerModule } from '../../store/timerModules'
+import { MODULE_OPTIONS, TIMER_ZONES, ZONE_LABELS, defaultLayout, type TimerModule } from '../../store/timerModules'
 import { StatsPanel } from '../timer/StatsPanel'
 import { TimerDisplay } from '../timer/TimerDisplay'
 import { INPUT_METHODS } from '../timer/input-methods'
@@ -95,7 +95,8 @@ export default function SettingsPage({ title = <h1>Settings</h1>, onClose }: { t
           </section>}
           {(category === 'Modules' || search.trim()) && <section className="settings-section" aria-labelledby="settings-modules-title">
             <h2 id="settings-modules-title">Modules</h2>
-            {settings.timerModules.map((value, slot) => <Field key={slot} label={`Module ${slot + 1}`}>{(id) => <SettingSelect id={id} value={value} options={MODULE_OPTIONS} onValueChange={(v) => set('timerModules', settings.timerModules.map((current, i) => i === slot ? v as TimerModule : current))} />}</Field>)}
+            {TIMER_ZONES.flatMap((zone) => settings.timerLayout[zone].map((card) => ({ zone, card }))).map(({ zone, card }, slot) => <Field key={card.id} label={`Module ${slot + 1}`} hint={`${ZONE_LABELS[zone]} zone`}>{(id, hint) => <SettingSelect id={id} hintId={hint} value={card.type} options={MODULE_OPTIONS} onValueChange={(v) => set('timerLayout', { ...settings.timerLayout, [zone]: settings.timerLayout[zone].map((current) => current.id === card.id ? { ...current, type: v as TimerModule } : current) })} />}</Field>)}
+            <Button variant="outline" type="button" onClick={() => set('timerLayout', defaultLayout())}>Reset card layout</Button>
             <Button variant="outline" onClick={() => setCustomizeStats(true)}>Customize statistics blocks</Button>
             {customizeStats && <StatsPanel solves={solves} precision={settings.precision} event={session?.event} customize onCustomizeClose={() => setCustomizeStats(false)} />}
           </section>}

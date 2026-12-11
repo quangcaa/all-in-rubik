@@ -25,13 +25,13 @@ import type { Solve } from '@rubik/shared/lib/types'
 import { TimerWorkspace } from './TimerWorkspace'
 const widgets = { history: <div>History content</div>, preview: <div>Preview content</div> }
 const render = (types: TimerModule[], disabled = false) => {
-  useSettings.setState({ timerModules: types })
+  useSettings.setState({ timerLayout: { left: [], bottom: types.map((type, i) => ({ id: `${type}-${i}`, type })), right: [] } })
   return renderToStaticMarkup(<TimerModules disabled={disabled} widgets={widgets} />)
 }
 beforeEach(() => useSettings.setState({ ...DEFAULT_SETTINGS }))
 describe('selectable timer modules', () => {
   it.each(MODULE_OPTIONS)('renders $label without a missing-module fallback', ({ value, label }) => {
-    const markup = render([value, 'none', 'none'])
+    const markup = render([value])
     expect(markup).toContain(`module-type-${value}`)
     expect(markup).toContain(`title="${label}"`)
     expect(markup).toContain('data-slot="select-trigger"')
@@ -53,30 +53,30 @@ describe('selectable timer modules', () => {
   it('exposes a switch for every persisted slot, including the third and duplicate modules', () => {
     const markup = render(['stats', 'stats', 'scramble'])
     expect(markup).toContain('aria-label="Visible module"')
-    expect(markup.match(/aria-controls=/g)).toHaveLength(3)
+    expect(markup.match(/aria-controls="[^"]*-panel-/g)).toHaveLength(3)
     expect(markup.match(/data-mobile-selected="true"/g)).toHaveLength(1)
     expect(markup.match(/data-mobile-selected="false"/g)).toHaveLength(2)
     expect(markup).toContain('3. Scramble')
     expect(markup).toContain('Preview content')
-    expect(useSettings.getState().timerModules).toEqual(['stats', 'stats', 'scramble'])
+    expect(useSettings.getState().timerLayout.bottom.map((card) => card.type)).toEqual(['stats', 'stats', 'scramble'])
   })
-  it('names panels without persistent headings and keeps selectors disabled with an empty None panel', () => {
-    const markup = render(['none', 'stats', 'scramble'], true)
+  it('names panels without persistent headings and keeps selectors disabled while busy', () => {
+    const markup = render(['solves', 'stats', 'scramble'], true)
     expect(markup.match(/class="timer-module-toolbar"/g)).toHaveLength(3)
     expect(markup).not.toContain('timer-module-controls')
-    expect(markup).toContain('aria-label="Module 1: None"')
+    expect(markup).toContain('aria-label="Module 1: Solves"')
     expect(markup).toContain('aria-label="Module 2: Stats"')
     expect(markup).toContain('aria-label="Module 3: Scramble"')
     expect(markup).not.toContain('<h2')
     expect(markup).not.toContain('module-slot-number')
-    expect(markup).not.toContain('Space for your practice')
-    expect(markup).not.toContain('Choose module')
-    expect(markup).toMatch(/<div\b[^>]*class="timer-module-body module-type-none"[^>]*>\s*<\/div>/)
+    expect(markup).not.toContain('module-type-none')
     expect(markup.match(/role="combobox"[^>]*disabled=""/g)).toHaveLength(3)
+    expect(markup.match(/aria-label="Move [^"]+ card"/g)).toHaveLength(3)
+    expect(markup.match(/aria-label="[^"]+ card options"/g)).toHaveLength(3)
     expect(markup).not.toContain('Current scramble ·')
     expect(markup).toContain('aria-label="Customize Stats"')
   })
-  it('uses theme-aware module surfaces including scramble while preserving the None page background', () => {
+  it('uses theme-aware module surfaces including scramble', () => {
     for (const selector of [
       '.cube-desk-panels > .timer-module-slot',
       '.timer-module-slot > .timer-module-body.module-type-scramble',
@@ -85,8 +85,6 @@ describe('selectable timer modules', () => {
       const rule = moduleStyles.split(`${selector} {`)[1]?.split('}')[0]
       expect(rule).toContain('background: var(--timer-surface);')
     }
-    const none = moduleStyles.split('.cube-desk-panels > .timer-module-slot:has(> .module-type-none) {')[1]?.split('}')[0]
-    expect(none).toContain('background: var(--timer-bg);')
   })
   it('keeps compact selectors discoverable by hover, keyboard, open state and touch', () => {
     expect(moduleStyles).toContain('@media (hover: hover) and (pointer: fine)')
@@ -96,10 +94,7 @@ describe('selectable timer modules', () => {
     expect(moduleStyles).toContain('.timer-module-toolbar:has([aria-expanded=true])')
     expect(moduleStyles).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.timer-module-slot > \.timer-module-toolbar \{ opacity: 1; pointer-events: auto; \}/)
     expect(moduleStyles).not.toContain('min-height: 48px')
-    const markup = render(['none', 'none', 'none'])
-    expect(markup).not.toContain('Space for your practice')
-    expect(markup).not.toContain('Choose module')
-    expect(markup.match(/<div\b[^>]*class="timer-module-body module-type-none"[^>]*>\s*<\/div>/g)).toHaveLength(3)
+    const markup = render(['solves', 'stats', 'scramble'])
     const triggers = markup.match(/<button\b[^>]*role="combobox"[^>]*>/g) ?? []
     expect(triggers).toHaveLength(3)
     for (const trigger of triggers) expect(trigger).not.toMatch(/\sdisabled=""/)

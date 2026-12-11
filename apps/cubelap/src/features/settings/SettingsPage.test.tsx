@@ -185,7 +185,7 @@ describe('Settings controls', () => {
   })
 
   it('cancels reset, clears pending confirmation on navigation, and confirms full defaults while keeping the selected session', async () => {
-    await act(async () => { useSettings.setState({ holdTime: 500, timerModules: [], statsBlocks: [] }) })
+    await act(async () => { useSettings.setState({ holdTime: 500, timerLayout: { left: [], bottom: [], right: [] }, statsBlocks: [] }) })
     await click(button('Reset'))
     expect(container.textContent).toContain('statistics blocks')
     await click(button('Reset to defaults'))

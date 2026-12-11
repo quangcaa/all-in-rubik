@@ -522,7 +522,7 @@ body:has(.timer-page-focus) { overflow: hidden; }
 .app-shell--timer .cube-desk-clock .no-select > .timer-last-penalties { margin-top: 0; }
 .app-shell--timer .cube-desk .cube-desk-panels { flex-basis: clamp(148px, 24dvh, 230px); }
 @media (min-width: 1024px) {
-  .app-shell--timer .cube-desk-panels { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.8fr); }
+  .app-shell--timer .cube-desk-panels[data-cols="3"] { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.8fr); }
 }
 @media (max-width: 1023px) {
   .app-shell--timer .cube-desk .cube-desk-panels { flex-basis: clamp(168px, 30dvh, 260px); row-gap: 24px; }

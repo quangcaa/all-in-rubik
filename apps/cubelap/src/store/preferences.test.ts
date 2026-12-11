@@ -14,7 +14,8 @@ describe('portable preferences', () => {
 
   it('allowlists keys and defaults invalid values without coercion', () => {
     const result = sanitizePreferences({ currentSessionId: 'other', set: 'malicious', reset: 'malicious', extra: true, theme: 'unknown', inspection: 'false', inspectionDuration: 0, audioVolume: Infinity, holdTime: -1, accentColor: 'url(javascript:alert(1))', backgroundColor: '#fff', averages: [2], timerModules: ['none', 'stats', 'scramble'] })
-    expect(result).toMatchObject({ theme: 'dark', inspection: true, inspectionDuration: 15, audioVolume: 100, holdTime: 300, accentColor: '', backgroundColor: '', averages: DEFAULT_SETTINGS.averages, timerModules: ['none', 'stats', 'scramble'] })
+    expect(result.timerLayout.bottom.map((card) => card.type)).toEqual(['stats', 'scramble'])
+    expect(result).toMatchObject({ theme: 'dark', inspection: true, inspectionDuration: 15, audioVolume: 100, holdTime: 300, accentColor: '', backgroundColor: '', averages: DEFAULT_SETTINGS.averages })
     for (const key of ['currentSessionId', 'set', 'reset', 'extra']) expect(result).not.toHaveProperty(key)
   })
 
@@ -27,7 +28,7 @@ describe('portable preferences', () => {
     expect(result.averages).toEqual(DEFAULT_SETTINGS.averages)
     expect(result.averages).not.toBe(DEFAULT_SETTINGS.averages)
     expect(result.statsBlocks).not.toBe(DEFAULT_SETTINGS.statsBlocks)
-    expect(result.timerModules).not.toBe(DEFAULT_SETTINGS.timerModules)
+    expect(result.timerLayout).not.toBe(DEFAULT_SETTINGS.timerLayout)
   })
 
   it('accepts valid boundaries and rejects fractional integer controls', () => {

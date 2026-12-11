@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { DEFAULT_MODULES, DEFAULT_STATS_BLOCKS, sanitizeModules, sanitizeStatsBlocks, type TimerModule, type StatsBlock } from './timerModules'
+import { DEFAULT_STATS_BLOCKS, defaultLayout, sanitizeLayout, sanitizeStatsBlocks, type TimerLayout, type StatsBlock } from './timerModules'
 
 export type Theme = 'dark' | 'light' | 'system'
 export type TimerInput = 'timer' | 'typing' | 'smartcube' | 'stackmat' | 'smarttimer'
@@ -32,7 +32,7 @@ export interface Settings {
   confirmBeforeDelete: boolean
   manualEntryRequireDecimal: boolean
   timerSize: number
-  timerModules: TimerModule[]
+  timerLayout: TimerLayout
   statsBlocks: StatsBlock[]
 }
 
@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scramblePreview: '2D', scrambleFontSize: 22, averages: [5, 12, 50, 100],
   currentSessionId: null, animationSpeed: 1, zeroOutAfterSolve: false,
   confirmBeforeDelete: true, manualEntryRequireDecimal: false, timerSize: 100,
-  timerModules: [...DEFAULT_MODULES], statsBlocks: DEFAULT_STATS_BLOCKS.map((block) => ({ ...block })),
+  timerLayout: defaultLayout(), statsBlocks: DEFAULT_STATS_BLOCKS.map((block) => ({ ...block })),
 }
 
 const ENUMS: Partial<Record<keyof Settings, readonly unknown[]>> = {
@@ -76,7 +76,7 @@ export function sanitizePreferences(value: unknown): Omit<Settings, 'currentSess
       if (typeof item === 'number' && Number.isFinite(item) && item >= min && item <= max && (key === 'animationSpeed' || Number.isInteger(item))) Object.assign(result, { [key]: item })
     } else if (key === 'accentColor' || key === 'backgroundColor') {
       if (typeof item === 'string' && (item === '' || /^#[0-9a-f]{6}$/i.test(item))) result[key] = item
-    } else if (key === 'timerModules') result.timerModules = sanitizeModules(item)
+    } else if (key === 'timerLayout') result.timerLayout = sanitizeLayout(item, source.timerModules)
     else if (key === 'statsBlocks') result.statsBlocks = sanitizeStatsBlocks(item)
     else if (key === 'averages') {
       result.averages = Array.isArray(item) && item.length > 0 && item.length <= 12 && item.every((n) => Number.isInteger(n) && n >= 3 && n <= 10000) ? [...new Set(item)] : [...DEFAULT_SETTINGS.averages]
