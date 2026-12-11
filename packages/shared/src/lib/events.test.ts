@@ -5,7 +5,7 @@ const wcaEvents = ['222', '333', '444', '555', '666', '777', '333bf', '333oh', '
 
 describe('event catalogue', () => {
   it('matches the live CubeDesk menu order and maps 2x2 OH correctly', () => {
-    expect(CUBEDESK_EVENTS.map((entry) => entry.name)).toEqual(['2x2', '3x3', '4x4', '5x5', '6x6', '7x7', 'Square-1', 'Pyraminx', 'Clock', 'Skewb', 'Megaminx', '3x3 Mirror', '2x2 One-Handed', '3x3 One-Handed', '3x3 Blind', 'Other'])
+    expect(CUBEDESK_EVENTS.map((entry) => entry.name)).toEqual(['2x2', '3x3', '4x4', '5x5', '6x6', '7x7', 'Square-1', 'Pyraminx', 'Clock', 'Skewb', 'Megaminx', '3x3 Mirror', '3x3 Blind', '4x4 Blind', '5x5 Blind', 'Other'])
     expect(eventInfo('222oh').scrambleEvent).toBe('222')
     expect(eventInfo('other').scrambleEvent).toBe('')
   })

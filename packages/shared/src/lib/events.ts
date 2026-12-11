@@ -64,8 +64,8 @@ export const CUBEDESK_EVENTS: { id: EventId; name: string }[] = [
   { id: 'sq1', name: 'Square-1' }, { id: 'pyram', name: 'Pyraminx' },
   { id: 'clock', name: 'Clock' }, { id: 'skewb', name: 'Skewb' },
   { id: 'minx', name: 'Megaminx' }, { id: '333mirror', name: '3x3 Mirror' },
-  { id: '222oh', name: '2x2 One-Handed' }, { id: '333oh', name: '3x3 One-Handed' },
-  { id: '333bf', name: '3x3 Blind' }, { id: 'other', name: 'Other' },
+  { id: '333bf', name: '3x3 Blind' }, { id: '444bf', name: '4x4 Blind' },
+  { id: '555bf', name: '5x5 Blind' }, { id: 'other', name: 'Other' },
 ]
 
 export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e])) as Record<EventId, EventInfo>
