@@ -224,7 +224,7 @@
 .typing-timer:has(.typing-numpad:not([hidden])) .typing-actions { display: none; }
 .timer-mode-error, .timer-save-error { color: var(--timer-danger); text-align: center; font-size: var(--ui-text-xs); }
 .timer-save-error { display: grid; justify-items: center; gap: 12px; padding: 16px; }
-.timer-mode-hint, .timer-mode-error, .timer-save-error, .timer-actions-error, .module-error {
+.timer-mode-hint, .timer-mode-error, .timer-save-error, .timer-actions-error {
   animation: var(--app-notice-animation);
 }
 .smart-timer, .hardware-timer.smart-timer { flex-direction: row; width: min(100%, 42rem); align-self: center; gap: 24px; padding-inline: 16px; }
@@ -596,7 +596,7 @@ body:has(.timer-page-focus) { overflow: hidden; }
   .trainer-session .cube-desk .trainer-panels { flex-basis: 92px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .timer-mode-hint, .timer-mode-error, .timer-save-error, .timer-actions-error, .module-error {
+  .timer-mode-hint, .timer-mode-error, .timer-save-error, .timer-actions-error {
     animation: none !important;
     transition: none !important;
   }

@@ -1,6 +1,6 @@
 export const MODULE_OPTIONS = [
   { value: 'solves', label: 'Solves' }, { value: 'stats', label: 'Stats' },
-  { value: 'last-solve', label: 'Last Solve' }, { value: 'scramble', label: 'Scramble' },
+  { value: 'scramble', label: 'Scramble' },
   { value: 'consistency', label: 'Consistency' }, { value: 'time-graph', label: 'Time Graph' },
   { value: 'time-distribution', label: 'Time Distribution' }, { value: 'none', label: 'None' },
 ] as const

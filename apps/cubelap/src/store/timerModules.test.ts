@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_MODULES, DEFAULT_STATS_BLOCKS, MODULE_OPTIONS, sanitizeModules, sanitizeStatsBlocks } from './timerModules'
 describe('timer module preferences', () => {
-  it('exposes all eight choices and keeps original defaults', () => {
-    expect(MODULE_OPTIONS.map((option) => option.label)).toEqual(['Solves', 'Stats', 'Last Solve', 'Scramble', 'Consistency', 'Time Graph', 'Time Distribution', 'None'])
+  it('exposes all seven choices and keeps original defaults', () => {
+    expect(MODULE_OPTIONS.map((option) => option.label)).toEqual(['Solves', 'Stats', 'Scramble', 'Consistency', 'Time Graph', 'Time Distribution', 'None'])
     expect(sanitizeModules(undefined)).toEqual(['solves', 'stats', 'scramble'])
   })
   it('allows duplicate modules, sanitizes per slot and fixes slot count', () => {
