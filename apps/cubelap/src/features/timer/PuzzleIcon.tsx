@@ -44,13 +44,26 @@ function FlatCube({ cols, rows = cols, colors }: { cols: number[]; rows?: number
 
 const even = (n: number) => Array.from({ length: n }, () => 1)
 
+// Deterministic "scrambled" sticker colour so every icon looks mid-solve instead of solved.
+const mix = (palette: string[], i: number) => palette[(i * 7 + ((i * i) % 5) + 3) % palette.length]
+const SKEWB = ['#f4f4f5', '#facc15', '#dc2626', '#f97316', '#2563eb', '#16a34a']
+const PYRA = ['#16a34a', '#dc2626', '#2563eb', '#facc15']
+const MINX = ['#9333ea', '#f4f4f5', '#facc15', '#dc2626', '#16a34a', '#2563eb', '#f97316', '#ec4899']
+const SQ1 = ['#dc2626', '#f97316', '#2563eb', '#16a34a', '#facc15', '#f4f4f5']
+
 function Skewb() {
   return (
     <g stroke={LINE} strokeWidth={1.1} strokeLinejoin="round">
-      {cubeFaces('#f4f4f5', '#2563eb', '#f97316').map((face, index) => {
+      {cubeFaces('', '', '').map((face, index) => {
         const c = corners(face)
         const mid = c.map((p, i) => add(p, [(c[(i + 1) % 4][0] - p[0]), (c[(i + 1) % 4][1] - p[1])], 0.5))
-        return <g key={index}><polygon points={pts(c)} fill={face.fill} strokeWidth={1.4} /><polygon points={pts(mid)} fill="none" /></g>
+        return (
+          <g key={index}>
+            {c.map((p, i) => <polygon key={i} points={pts([p, mid[i], mid[(i + 3) % 4]])} fill={mix(SKEWB, index * 5 + i)} />)}
+            <polygon points={pts(mid)} fill={mix(SKEWB, index * 5 + 4)} />
+            <polygon points={pts(c)} fill="none" strokeWidth={1.4} />
+          </g>
+        )
       })}
     </g>
   )
@@ -58,16 +71,19 @@ function Skewb() {
 
 function Pyraminx() {
   const top: Point = [16, 3.5], left: Point = [3, 27], right: Point = [29, 27]
-  const along = (p: Point, q: Point, t: number): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
-  const lines = [1 / 3, 2 / 3].flatMap((t) => [
-    [along(top, left, t), along(top, right, t)],
-    [along(left, top, t), along(left, right, t)],
-    [along(right, top, t), along(right, left, t)],
-  ])
+  const at = (i: number, j: number): Point => [
+    top[0] + (left[0] - top[0]) * i / 3 + (right[0] - left[0]) * j / 3,
+    top[1] + (left[1] - top[1]) * i / 3 + (right[1] - left[1]) * j / 3,
+  ]
+  const tris: Point[][] = []
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j <= i; j++) tris.push([at(i, j), at(i + 1, j), at(i + 1, j + 1)])
+    for (let j = 0; j < i; j++) tris.push([at(i, j), at(i, j + 1), at(i + 1, j + 1)])
+  }
   return (
-    <g stroke={LINE} strokeLinejoin="round" strokeLinecap="round">
-      <polygon points={pts([top, right, left])} fill="#16a34a" strokeWidth={1.4} />
-      {lines.map(([p, q], i) => <line key={i} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} strokeWidth={1.1} />)}
+    <g stroke={LINE} strokeLinejoin="round">
+      {tris.map((t, i) => <polygon key={i} points={pts(t)} fill={mix(PYRA, i)} strokeWidth={1.1} />)}
+      <polygon points={pts([top, right, left])} fill="none" strokeWidth={1.4} />
     </g>
   )
 }
@@ -79,29 +95,37 @@ const polar = (radius: number, degrees: number, cx = 16, cy = 16.6): Point => {
 
 function Megaminx() {
   const outer = [0, 72, 144, 216, 288].map((d) => polar(13.5, d))
-  const star = [0, 144, 288, 72, 216].map((d) => polar(13.5 * 1.2, d))
+  const tip = (d: number) => polar(13.5 * 1.2, d)
+  const inner = (d: number) => polar(13.5 * 1.2 * Math.cos(72 * Math.PI / 180) / Math.cos(36 * Math.PI / 180), d)
+  const pieces = [0, 72, 144, 216, 288].flatMap((d) => [
+    [tip(d), inner(d + 36), inner(d - 36)],
+    [inner(d + 36), tip(d), polar(30, d + 36), tip(d + 72)],
+  ])
   return (
     <g stroke={LINE} strokeLinejoin="round">
       <clipPath id="puzzle-minx-clip"><polygon points={pts(outer)} /></clipPath>
-      <polygon points={pts(outer)} fill="#9333ea" strokeWidth={1.4} />
-      <polygon points={pts(star)} fill="none" strokeWidth={1.1} clipPath="url(#puzzle-minx-clip)" />
+      <g clipPath="url(#puzzle-minx-clip)" strokeWidth={1.1}>
+        {pieces.map((piece, i) => <polygon key={i} points={pts(piece)} fill={mix(MINX, i + 1)} />)}
+        <polygon points={pts([36, 108, 180, 252, 324].map(inner))} fill={MINX[0]} />
+      </g>
+      <polygon points={pts(outer)} fill="none" strokeWidth={1.4} />
     </g>
   )
 }
 
 function SquareOne() {
-  const edge = (degrees: number): Point => {
-    const r = degrees * Math.PI / 180
-    const t = 12.5 / Math.max(Math.abs(Math.cos(r)), Math.abs(Math.sin(r)))
-    return [16 + t * Math.cos(r), 16 + t * Math.sin(r)]
-  }
+  const cuts = [15, 75, 105, 165, 195, 255, 285, 345]
+  const far = (degrees: number): Point => [16 + 30 * Math.cos(degrees * Math.PI / 180), 16 + 30 * Math.sin(degrees * Math.PI / 180)]
   return (
-    <g stroke={LINE} strokeLinejoin="round" strokeLinecap="round">
-      <rect x={3.5} y={3.5} width={25} height={25} rx={1.5} fill="#eab308" strokeWidth={1.4} />
-      {[15, 75, 105, 165, 195, 255, 285, 345].map((d) => {
-        const [x, y] = edge(d)
-        return <line key={d} x1={16} y1={16} x2={x} y2={y} strokeWidth={1.1} />
-      })}
+    <g stroke={LINE} strokeLinejoin="round">
+      <clipPath id="puzzle-sq1-clip"><rect x={3.5} y={3.5} width={25} height={25} rx={1.5} /></clipPath>
+      <g clipPath="url(#puzzle-sq1-clip)" strokeWidth={1.1}>
+        {cuts.map((from, i) => {
+          const to = i === cuts.length - 1 ? cuts[0] + 360 : cuts[i + 1]
+          return <polygon key={from} points={pts([[16, 16], far(from), far((from + to) / 2), far(to)])} fill={mix(SQ1, i)} />
+        })}
+      </g>
+      <rect x={3.5} y={3.5} width={25} height={25} rx={1.5} fill="none" strokeWidth={1.4} />
     </g>
   )
 }
@@ -111,12 +135,15 @@ function Clock() {
   return (
     <g stroke={LINE} strokeLinecap="round">
       <circle cx={16} cy={16} r={13.5} fill="#1d4ed8" strokeWidth={1.4} />
-      {dials.map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r={2.7} fill="#f4f4f5" strokeWidth={0.8} />
-          <line x1={x} y1={y} x2={x + (i % 3 - 1) * 1.4} y2={y - 1.6} strokeWidth={0.9} />
-        </g>
-      ))}
+      {dials.map(([x, y], i) => {
+        const a = ((i * 5 + ((i * i) % 7)) % 12) * Math.PI / 6
+        return (
+          <g key={i}>
+            <circle cx={x} cy={y} r={2.7} fill="#f4f4f5" strokeWidth={0.8} />
+            <line x1={x} y1={y} x2={x + Math.sin(a) * 1.8} y2={y - Math.cos(a) * 1.8} strokeWidth={0.9} />
+          </g>
+        )
+      })}
     </g>
   )
 }
