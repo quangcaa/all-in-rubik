@@ -4,6 +4,8 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   closestCorners,
   DndContext,
+  type CollisionDetection,
+  type Modifier,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
@@ -17,7 +19,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
+import { CSS, getEventCoordinates } from '@dnd-kit/utilities'
 import { NavbarDropdown } from '@rubik/shared/components/NavbarDropdown'
 import { Button } from '@rubik/shared/components/ui/button'
 import {
@@ -101,7 +103,50 @@ function moveCard(layout: TimerLayout, id: string, to: TimerZone, index?: number
   return { ...next, [to]: target }
 }
 
+/** How far (px) the pointer must travel into another zone before the card switches to it. */
+const ZONE_ENTRY_THRESHOLD = 32
+/** Where the grip icon sits inside the drag chip, so the chip stays under the cursor. */
+const GRIP_OFFSET = { x: 22, y: 20 }
+
+/**
+ * Zone membership follows the pointer: the card's own zone accepts it anywhere inside,
+ * other zones only once the pointer is ZONE_ENTRY_THRESHOLD px past their edge.
+ * Over the timer or in the gaps nothing matches, so the card stays where it is.
+ */
+const zoneCollision: CollisionDetection = (args) => {
+  const pointer = args.pointerCoordinates
+  if (!pointer) return closestCorners(args)
+  const layout = useSettings.getState().timerLayout
+  const own = findZone(layout, String(args.active.id))
+  const zone = TIMER_ZONES.find((z) => {
+    const rect = args.droppableRects.get(`${ZONE_PREFIX}${z}`)
+    if (!rect) return false
+    const inset = z === own ? 0 : Math.min(ZONE_ENTRY_THRESHOLD, rect.width / 4, rect.height / 4)
+    return pointer.x >= rect.left + inset && pointer.x <= rect.right - inset && pointer.y >= rect.top + inset && pointer.y <= rect.bottom - inset
+  })
+  if (!zone) return []
+  let best: { id: string; distance: number } | undefined
+  for (const card of layout[zone]) {
+    const rect = args.droppableRects.get(card.id)
+    if (!rect) continue
+    const distance = Math.hypot(rect.left + rect.width / 2 - pointer.x, rect.top + rect.height / 2 - pointer.y)
+    if (!best || distance < best.distance) best = { id: card.id, distance }
+  }
+  return [{ id: best?.id ?? `${ZONE_PREFIX}${zone}` }]
+}
+
+const snapGripToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  const start = activatorEvent && getEventCoordinates(activatorEvent)
+  if (!start || !draggingNodeRect) return transform
+  return {
+    ...transform,
+    x: transform.x + start.x - draggingNodeRect.left - GRIP_OFFSET.x,
+    y: transform.y + start.y - draggingNodeRect.top - GRIP_OFFSET.y,
+  }
+}
+
 const DisabledContext = createContext(false)
+const OverZoneContext = createContext<TimerZone | null>(null)
 
 /** Shared drag-and-drop context for the three card zones (left, bottom, right). */
 export function TimerLayoutProvider({ disabled, children }: { disabled: boolean; children: ReactNode }) {
@@ -113,10 +158,12 @@ export function TimerLayoutProvider({ disabled, children }: { disabled: boolean;
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  const [overZone, setOverZone] = useState<TimerZone | null>(null)
   const onDragStart = useCallback((e: DragStartEvent) => setActiveId(String(e.active.id)), [])
   const onDragOver = useCallback(({ active, over }: DragOverEvent) => {
-    if (!over) return
     const current = useSettings.getState().timerLayout
+    setOverZone(over ? zoneOf(current, String(over.id)) ?? null : null)
+    if (!over) return
     const id = String(active.id)
     const from = findZone(current, id)
     const to = zoneOf(current, String(over.id))
@@ -127,6 +174,7 @@ export function TimerLayoutProvider({ disabled, children }: { disabled: boolean;
   }, [set])
   const onDragEnd = useCallback(({ active, over }: DragEndEvent) => {
     setActiveId(null)
+    setOverZone(null)
     if (!over) return
     const current = useSettings.getState().timerLayout
     const zone = findZone(current, String(active.id))
@@ -136,15 +184,19 @@ export function TimerLayoutProvider({ disabled, children }: { disabled: boolean;
     if (from < 0 || to < 0 || from === to) return
     set('timerLayout', { ...current, [zone]: arrayMove(current[zone], from, to) })
   }, [set])
-  const onDragCancel = useCallback(() => setActiveId(null), [])
+  const onDragCancel = useCallback(() => {
+    setActiveId(null)
+    setOverZone(null)
+  }, [])
 
   const activeCard = activeId ? TIMER_ZONES.flatMap((zone) => layout[zone]).find((c) => c.id === activeId) : undefined
 
   return (
     <DisabledContext.Provider value={disabled}>
+     <OverZoneContext.Provider value={activeId ? overZone : null}>
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={zoneCollision}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
@@ -152,7 +204,7 @@ export function TimerLayoutProvider({ disabled, children }: { disabled: boolean;
         accessibility={{ screenReaderInstructions: { draggable: 'To move a card, press Space. Use the arrow keys to move it, Space to drop, Escape to cancel.' } }}
       >
         {children}
-        <DragOverlay dropAnimation={null}>
+        <DragOverlay dropAnimation={null} modifiers={[snapGripToCursor]}>
           {activeCard ? (
             <div className="timer-card-overlay">
               <GripVerticalIcon size={16} aria-hidden="true" />
@@ -161,6 +213,7 @@ export function TimerLayoutProvider({ disabled, children }: { disabled: boolean;
           ) : null}
         </DragOverlay>
       </DndContext>
+     </OverZoneContext.Provider>
     </DisabledContext.Provider>
   )
 }
@@ -320,7 +373,8 @@ export function TimerSideZone({ zone, hidden, inert, ...props }: ZoneProps & { z
   const desktop = useIsDesktop()
   const ctxDisabled = useContext(DisabledContext)
   const { active } = useDndContext()
-  const { setNodeRef, isOver } = useDroppable({ id: `${ZONE_PREFIX}${zone}`, disabled: !desktop })
+  const { setNodeRef } = useDroppable({ id: `${ZONE_PREFIX}${zone}`, disabled: !desktop })
+  const isOver = useContext(OverZoneContext) === zone
   const id = useId()
   const cards = layout[zone]
   const numbers = useMemo(() => cardNumbers(layout), [layout])
@@ -364,7 +418,8 @@ export const TimerModules = memo(function TimerModules({ disabled, inert, widget
   const [selected, setSelected] = useState(0)
   const id = useId()
   const numbers = useMemo(() => cardNumbers(layout), [layout])
-  const { setNodeRef, isOver } = useDroppable({ id: `${ZONE_PREFIX}bottom`, disabled: !desktop })
+  const { setNodeRef } = useDroppable({ id: `${ZONE_PREFIX}bottom`, disabled: !desktop })
+  const isOver = useContext(OverZoneContext) === 'bottom'
   const { active } = useDndContext()
 
   const entries = desktop
