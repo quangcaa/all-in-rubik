@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="apps/cubelap/public/brand/cube-responsive-3x3-color.svg" alt="All in Rubik logo" width="96" height="96" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/air-horizontal-dark.svg" />
+  <img src="docs/assets/air-horizontal-light.svg" alt="AIR logo" width="320" />
+</picture>
 
 # All in Rubik
 
