@@ -66,27 +66,25 @@ Both apps install as PWAs and keep all data in the browser (IndexedDB). No accou
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="docs/assets/screenshots/cubelap-timer.gif" alt="CubeLap timer: hold space, release to start, press to stop" width="800" />
+  <img src="docs/assets/screenshots/drag.gif" alt="Dragging timer cards between the left, right and bottom zones" width="860" />
   <br />
-  <sub><b>CubeLap</b> · hold <kbd>Space</kbd>, release to start, press to stop. The interface hides while the timer runs.</sub>
+  <sub><b>Drag and drop layout</b> · grab a card by its grip and drop it in the left, right or bottom zone. Empty zones show a drop target while you drag.</sub>
 </p>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/screenshots/cubelap-timer.png" alt="CubeLap after a few solves" /></td>
-<td width="50%"><img src="docs/assets/screenshots/cubelore-home.png" alt="CubeLore home" /></td>
+<td width="50%"><img src="docs/assets/screenshots/timer.gif" alt="CubeLap timer: hold space, release to start, press to stop" /></td>
+<td width="50%"><img src="docs/assets/screenshots/cards.gif" alt="Card menu with move, add and remove options" /></td>
 </tr>
 <tr>
-<td align="center"><sub>CubeLap: solve list, stats and scramble preview</sub></td>
-<td align="center"><sub>CubeLore: puzzles and tools</sub></td>
+<td align="center"><sub><b>Timer</b> · hold <kbd>Space</kbd>, release to start, press to stop. The interface hides while timing.</sub></td>
+<td align="center"><sub><b>Card menu</b> · move a card to another zone, add a card or remove one.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/screenshots/cubelore-3x3.png" alt="CubeLore 3x3 algorithm sets" /></td>
-<td width="50%"><img src="docs/assets/screenshots/cubelore-roadmap.png" alt="CubeLore learning roadmap" /></td>
+<td colspan="2" align="center"><img src="docs/assets/screenshots/cubelore.gif" alt="Browsing CubeLore from the home page into 3x3 algorithm sets" width="860" /></td>
 </tr>
 <tr>
-<td align="center"><sub>CubeLore: 3×3 algorithm sets</sub></td>
-<td align="center"><sub>CubeLore: learning roadmap</sub></td>
+<td colspan="2" align="center"><sub><b>CubeLore</b> · pick a puzzle and browse its algorithm sets (CFOP, Roux, ZBLL and more).</sub></td>
 </tr>
 </table>
 
