@@ -16,7 +16,7 @@
 [![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
 [![PWA](https://img.shields.io/badge/PWA-offline_ready-5A0FC8?logo=pwa&logoColor=white)](#)
 
-[Apps](#-apps) · [Quick start](#-quick-start) · [Scripts](#-scripts) · [Project structure](#-project-structure) · [Tech stack](#-tech-stack)
+[Apps](#-apps) · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [Scripts](#-scripts) · [Project structure](#-project-structure) · [Tech stack](#-tech-stack)
 
 </div>
 
@@ -62,6 +62,33 @@ Learn methods and drill algorithms.
 </table>
 
 Both apps install as PWAs and keep all data in the browser (IndexedDB). No account is needed.
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="docs/assets/screenshots/cubelap-timer.gif" alt="CubeLap timer: hold space, release to start, press to stop" width="800" />
+  <br />
+  <sub><b>CubeLap</b> · hold <kbd>Space</kbd>, release to start, press to stop. The interface hides while the timer runs.</sub>
+</p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/screenshots/cubelap-timer.png" alt="CubeLap after a few solves" /></td>
+<td width="50%"><img src="docs/assets/screenshots/cubelore-home.png" alt="CubeLore home" /></td>
+</tr>
+<tr>
+<td align="center"><sub>CubeLap: solve list, stats and scramble preview</sub></td>
+<td align="center"><sub>CubeLore: puzzles and tools</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/screenshots/cubelore-3x3.png" alt="CubeLore 3x3 algorithm sets" /></td>
+<td width="50%"><img src="docs/assets/screenshots/cubelore-roadmap.png" alt="CubeLore learning roadmap" /></td>
+</tr>
+<tr>
+<td align="center"><sub>CubeLore: 3×3 algorithm sets</sub></td>
+<td align="center"><sub>CubeLore: learning roadmap</sub></td>
+</tr>
+</table>
 
 ## 🚀 Quick start
 
