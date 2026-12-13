@@ -36,3 +36,6 @@ plans/
 *.njsproj
 *.sln
 *.sw?
+
+.vercel
+.env*

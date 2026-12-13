@@ -15,6 +15,10 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
 [![PWA](https://img.shields.io/badge/PWA-offline_ready-5A0FC8?logo=pwa&logoColor=white)](#)
+[![Deployed on Vercel](https://img.shields.io/badge/deployed_on-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com)
+
+<a href="https://air-cubelap.vercel.app"><img src="https://img.shields.io/badge/⏱️_Open_CubeLap-air--cubelap.vercel.app-2563EB?style=for-the-badge" alt="Open CubeLap" /></a>
+<a href="https://air-cubelore.vercel.app"><img src="https://img.shields.io/badge/📚_Open_CubeLore-air--cubelore.vercel.app-16A34A?style=for-the-badge" alt="Open CubeLore" /></a>
 
 [Apps](#-apps) · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [Scripts](#-scripts) · [Project structure](#-project-structure) · [Tech stack](#-tech-stack)
 

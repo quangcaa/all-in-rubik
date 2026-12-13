@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { ALG_SETS, F2L_CASES, OLL_CASES, PLL_CASES, casesOfSet, type AlgCase } from '@rubik/shared/data/algs'
+import { ALG_SETS, F2L_CASES, OLL_CASES, PLL_CASES, casesOfSet, type AlgCase } from '../../packages/shared/src/data/algs/index.ts'
 
 const migrations = [function importInitialCatalog(db: DatabaseSync) {
   db.exec(`

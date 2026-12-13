@@ -31,19 +31,27 @@ function sendJson(response: ServerResponse, status: number, body: CatalogRespons
   response.end(JSON.stringify(body))
 }
 
+export function handleCatalogRequest(
+  catalog: ReturnType<typeof openCatalog>,
+  method: string | undefined,
+  path: string,
+  response: ServerResponse,
+) {
+  const entry = findCatalogEntry(catalog, path)
+  if (!entry) return sendJson(response, 404, { error: 'Not found' })
+
+  if (method !== 'GET') {
+    response.setHeader('Allow', 'GET')
+    return sendJson(response, 405, { error: 'Method not allowed' })
+  }
+
+  sendJson(response, 200, entry)
+}
+
 export function createCatalogServer({ databasePath }: { databasePath?: string } = {}) {
   const catalog = openCatalog(databasePath)
   const server = createServer((request, response) => {
-    const path = (request.url ?? '').split('?', 1)[0]
-    const entry = findCatalogEntry(catalog, path)
-    if (!entry) return sendJson(response, 404, { error: 'Not found' })
-
-    if (request.method !== 'GET') {
-      response.setHeader('Allow', 'GET')
-      return sendJson(response, 405, { error: 'Method not allowed' })
-    }
-
-    sendJson(response, 200, entry)
+    handleCatalogRequest(catalog, request.method, (request.url ?? '').split('?', 1)[0], response)
   })
   server.once('close', catalog.close)
   return server
